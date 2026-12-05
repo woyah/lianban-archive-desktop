@@ -372,6 +372,7 @@ class Handler(SimpleHTTPRequestHandler):
         if not parsed.path.startswith("/api/"):
             if parsed.path in ("/", "/index.html", "/styles.css", "/boardui-home.css", "/ui-theme.js", "/app.js",
                                "/intraday-compare.css", "/intraday-compare.js", "/abnormal.css", "/abnormal.js",
+                               "/stock-card-charts.js", "/stock-card-charts.css",
                                "/trading-calendar.css", "/trading-calendar.js", "/personal-preferences.js", "/favicon.ico") or parsed.path in FONT_ASSETS | IMAGE_ASSETS:
                 return super().do_GET()
             return self.reply({"error": "页面不存在"}, 404)

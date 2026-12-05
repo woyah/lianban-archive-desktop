@@ -1622,6 +1622,7 @@ function renderDateDetails(up = state.dateQuery === String(getDateQuery()) ? sta
       data?.coverage_note || (down ? "选择交易日查看跌停明细。" : "这个日期可能不是交易日、尚未收录，或没有满足当前筛选条件的股票。"), "calendar");
   document.querySelectorAll("[data-grouping]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.grouping === state.grouping)));
   updateIndustryNavigation();
+  if (typeof StockCardCharts !== "undefined") StockCardCharts.mount(area, down ? "" : data?.date, down ? [] : rows, requestMinuteData, state.meta?.minute_dates || []);
 }
 
 function updateIndustryNavigation() {
@@ -2106,6 +2107,7 @@ function toggleIndustryCellSort(button) {
   button.title = flat ? "默认排序" : "按细分排序";
   button.setAttribute("aria-label", button.title);
   button.setAttribute("aria-pressed", String(flat));
+  if (typeof StockCardCharts !== "undefined") StockCardCharts.mount($("date-table-area"), down ? "" : data?.date, down ? [] : data?.rows || [], requestMinuteData, state.meta?.minute_dates || []);
   updateIndustryNavigation();
 }
 
@@ -4167,7 +4169,10 @@ function excludeMinuteStock(code, hide = false) {
   return sectors;
 }
 
-async function requestMinuteData(day, code, channel, current = () => true) {
+async function requestMinuteData(day, code, channel, current = () => true, {force = false} = {}) {
+  if (force && state.meta?.capabilities?.edit_tags === true) {
+    return request("/api/intraday/collect", channel, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({date: day, code, force: true})});
+  }
   const matchedDetail = state.minuteMatchDetails?.get(code);
   if (matchedDetail?.date === day) return matchedDetail;
   let data = await request(`/api/intraday/stock?date=${encodeURIComponent(day)}&code=${encodeURIComponent(code)}`, channel);

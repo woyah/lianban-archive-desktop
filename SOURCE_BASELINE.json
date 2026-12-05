@@ -8,7 +8,7 @@
     "abnormal_events.py": "a06cb6c50e35cf678766863e4368eac40309d33f0a221aca91a548aa64a8755e",
     "abnormal_feed.py": "780f11c05cf2ac0f63ac256509d2f51b1c2fb6690bd5a05e4e6b57ee314dca72",
     "abnormal_quotes.py": "c264152f46ffd695edd283cd7be47bab7cc502df0ac0f739c9f9cc25308da6b2",
-    "app.py": "3c5f2cc2b8d4993c44cdc686690d2f5b4b47def4ab4539054fa53d84d579db3a",
+    "app.py": "6412306a0342a9783af1ea700d61b38c397adcdeed36a8a01f9303b939a68d2d",
     "app_version.py": "b96cf7196fe2080507bfb3d492c57e27b2cbffdc4edd2a2fa0a634dbdf5c6ef8",
     "backup_db.py": "541b45b764d721fbaed7a2ad6ca39d7936ef7c115d33f154967c1e054c71a914",
     "closing_speed.py": "59038739250ebd9a1eda694c260b2185bf057cabb21884c1a4674188b7f6971f",
@@ -55,20 +55,22 @@
     "tdx_report_files.py": "b84c849e23e45bdae25d1e6cc21f4f839b176f9d98f1d1c6c978517b6f0e29a5",
     "web/abnormal.css": "bd6a4e4a42ce2e77161403b4b5353d88f01ef190e805a7d9bbf90070522ba8c2",
     "web/abnormal.js": "4892f5432b632f6f40990619a42ee5778e0d25003f849616b3c242cee7e96add",
-    "web/app.js": "21a92792b665e5936c0ae2acf2d73373e9998022e049014f89fde6df2beb6e47",
+    "web/app.js": "0ee458f6e7aa72c3cd23684be64d024b41be1f70e92b04f018df86b38ec3f1cb",
     "web/boardui-home.css": "c3ef9e1832ed88abdea2d9939a065046cf54c17a3d0b1c5688165ef643dbccb7",
     "web/fonts/NotoSansSC-VF.woff2": "7fabc1ef45ba1bd4d8dea904f51f408cfb515cf56c5ad813836df34c01171159",
     "web/fonts/OFL.txt": "1c05c68c34f9708415aada51f17e1b0092d2cea709bf4a94cd38114f9e73d7d9",
     "web/fonts/SOURCE.md": "59c7342b9060486786ac37f018f9f20d7f6cbf6763aaad1fe439086c02f7503c",
     "web/images/title-companions.jpg": "c69048e24698593955967ee22f2982235ee2b0fec1df9c67940f27a34f79dc67",
-    "web/index.html": "cd241e32a262641f3b008a1bb4f13f74eb4f1fcd123f4acb6534db9a199c3c58",
+    "web/index.html": "197aa691f89877223d0f5d4e723b97b311a291ee6774cc17d2a17740b237e982",
     "web/intraday-compare.css": "2b58e96b2684a799f6d4cd36198db788de3f59c80beb779826682d02b815ddf4",
     "web/intraday-compare.js": "f043a4eec27842b82bfa49df254f4b3a85f84a1cda2122dbcb3bc901ba613f2a",
     "web/personal-preferences.js": "bd1b127ae18b219322eca1bdb6b6d91b7d2694b89463d95dbd3ecd396031f000",
     "web/styles.css": "cd787360635adb468d80ded9d4fb04f11fc12848937e8db11b176ef2bf4560f5",
     "web/trading-calendar.css": "4b95bd9b921cc3c0f1478431b978246dc2c6e2c2e1f7b4ce6ab91ccd218cda40",
     "web/trading-calendar.js": "a17c9ee32c0470e7f292437d12237b2ee86ce764f34b714762c880e2196111fe",
-    "web/ui-theme.js": "1ff4448da2f56a8f7db7d7ba76f5697ad3a7d43598db552605b4c0327775a7ad"
+    "web/ui-theme.js": "1ff4448da2f56a8f7db7d7ba76f5697ad3a7d43598db552605b4c0327775a7ad",
+    "web/stock-card-charts.js": "2723d47b225e85c329e3473875295e1af66d65a9cfbe70d750b4e562c8680372",
+    "web/stock-card-charts.css": "3ac9e5568f85a133fa52efdb1e4535dfe7fef4c657768d10e143e620f465f6cd"
   },
   "excluded_personal_tables": [
     "stock_tag_overrides",
@@ -78,11 +80,11 @@
     "stock_note_entries",
     "stock_note_options"
   ],
-  "description": "Shared v2026.12.02 adds folder-based preferences from local-test 799c967 and imports visitor data from online migration files.",
+  "description": "Shared v2026.12.02 adds folder-based preferences from local-test 799c967 and imports visitor data from online migration files. Shared v2026.12.05 source preview adds stock-card charts and adjacent trading-day navigation; full indicative auction history remains unavailable.",
   "published_tags_included": true,
   "authorized_adaptations": {
     "app.py": {
-      "reason": "Preserve the shared launcher, storage lifecycle and existing public capabilities.",
+      "reason": "Preserve the shared launcher, storage lifecycle and existing public capabilities. Add the user-requested stock-card auction/minute chart preview and independent trading-day navigation (2026-12-05); retain explicit missing-auction evidence.",
       "source_sha256": "5d74e2129ee99e581f210f9019bdcfc3edb88651fde547230877a5443290b057"
     },
     "app_version.py": {
@@ -162,7 +164,7 @@
       "reason": "Reusable standard report-file protocol for public Tongdaxin data."
     },
     "web/app.js": {
-      "reason": "Keep shared announcement delivery and the shared shareholder defaults.",
+      "reason": "Keep shared announcement delivery and the shared shareholder defaults. Add the user-requested stock-card auction/minute chart preview and independent trading-day navigation (2026-12-05); retain explicit missing-auction evidence.",
       "source_sha256": "4acd673c20b92de9983cbee218d54ce83a71703f8c28a62377afc2690d033b28"
     },
     "web/boardui-home.css": {
@@ -170,12 +172,18 @@
       "source_sha256": "95ba2ccd85c250d77e72f3fecdc74f12fbb943609834603fe09edc44a020045a"
     },
     "web/index.html": {
-      "reason": "Keep the shared announcement history while serving the new application views.",
+      "reason": "Keep the shared announcement history while serving the new application views. Add the user-requested stock-card auction/minute chart preview and independent trading-day navigation (2026-12-05); retain explicit missing-auction evidence.",
       "source_sha256": "aa09308bc206e8142f0772f447b3e4eaf0234bdd6ec5dd7cb153726c9b13f825"
     },
     "web/styles.css": {
       "reason": "Preserve the shared announcement and installation UI styles.",
       "source_sha256": "3c768ededdaa16ad474ba9ea7ee683a4e50d0b2762ebf708929c722522b804bc"
+    },
+    "web/stock-card-charts.js": {
+      "reason": "Add the user-requested stock-card auction/minute chart preview and independent trading-day navigation (2026-12-05); retain explicit missing-auction evidence."
+    },
+    "web/stock-card-charts.css": {
+      "reason": "Add the user-requested stock-card auction/minute chart preview and independent trading-day navigation (2026-12-05); retain explicit missing-auction evidence."
     }
   }
 }
