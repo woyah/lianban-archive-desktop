@@ -205,6 +205,8 @@ def collect_requested(archive_path, day, code, *, force=False):
                 previous = conn.execute("SELECT status FROM auctions WHERE date=? AND code=?", (day, code)).fetchone()
                 if points or not previous or previous[0] != "match_only":
                     conn.execute("INSERT OR REPLACE INTO auctions VALUES (?,?,?,?,?,?,?,?)", (day, code, "match_only" if points else "unavailable", json.dumps(points, ensure_ascii=False, allow_nan=False), note, source, db.now_iso(), raw_path))
+        import auction_history
+        auction_history.collect(archive_path, day, code, force=force)
         return intraday.stock_view(archive_path, day, code, include_live=True)
 
 

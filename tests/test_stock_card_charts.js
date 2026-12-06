@@ -41,6 +41,18 @@ const days = ['2026-12-07', '2026-12-03', '2026-12-04'];
 assert.equal(adjacentDay(days, '2026-12-04', 1), '2026-12-07', 'navigation skips the weekend');
 assert.equal(adjacentDay(days, '2026-12-04', -1), '2026-12-03');
 assert.equal(adjacentDay(days, '2026-12-07', 1), '');
+const withHistory = {...detail, auction: {...detail.auction, history: {status:'full_fields', unmatched_available:true, points:[
+  {time:'09:15:00',price:10.1,matched_volume:10000,unmatched_volume:6000,unmatched_side:'buy'},
+  {time:'09:24:57',price:10.2,matched_volume:20000,unmatched_volume:3000,unmatched_side:'sell'},
+  {time:'09:25:00',price:10.2,matched_volume:300,unmatched_volume:0,unmatched_side:'none'}]}}};
+const historyHTML = chartHTML(withHistory);
+assert.match(historyHTML,/class="card-chart-auction-line"/);
+assert.match(historyHTML,/09:15:00 匹配量 100\.00 手/);
+assert.match(historyHTML,/09:24:57 未匹配卖量 30\.00 手/);
+assert.doesNotMatch(historyHTML,/竞价过程暂无数据/);
+const matchedOnly = chartHTML({...withHistory,auction:{...withHistory.auction,history:{...withHistory.auction.history, unmatched_available:false,points:withHistory.auction.history.points.map(({unmatched_volume,unmatched_side,...point})=>point)}}});
+assert.match(matchedOnly,/未匹配量暂无数据/);
+assert.doesNotMatch(matchedOnly,/未匹配卖量/);
 
 (async () => {
   const calls = [], pending = [];

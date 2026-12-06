@@ -21,6 +21,7 @@
 .card-chart-single{fill:#168e99}
 .card-chart-volume{fill:#168e99}
 .card-chart-svg .card-chart-volume-up{fill:#d64b53}.card-chart-svg .card-chart-volume-down{fill:#168e99}.card-chart-svg .card-chart-match-volume{fill:#d64b53}
+.card-chart-svg .card-chart-unmatched-buy{fill:#d64b53}.card-chart-svg .card-chart-unmatched-sell{fill:#219b66}
 .card-chart-svg .card-chart-axis.up{fill:#d64b53}.card-chart-svg .card-chart-axis.down{fill:#219b66}.card-chart-svg .card-chart-axis.flat{fill:#333}
 .card-chart-svg .card-chart-gap{font-size:7px;fill:#777}
 .stock-card-chart .card-chart-minor-label{display:none}

@@ -405,7 +405,9 @@ def stock_view(archive_path, day, code, *, include_live=False, cached_match=Fals
                 if context:
                     result["reference_basis"] = context[0]
     result["auction"] = auction_view(archive_path, day, code)
-    result["needs_collection"] = not cached_match and (not result["points"] or result["auction"]["status"] == "unchecked")
+    import auction_history
+    result["auction"]["history"] = auction_history.view(archive_path, day, code)
+    result["needs_collection"] = not cached_match and (not result["points"] or result["auction"]["status"] == "unchecked" or result["auction"]["history"]["needs_collection"])
     result["refresh_error"] = errors.get((day, code))
     result["needs_refresh"] = not cached_match and include_live and live_pool.minute_refresh_due(day, result.get("refresh_checked_at"))
     result["provisional"] = bool(snapshot)
