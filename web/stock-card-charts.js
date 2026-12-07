@@ -10,7 +10,7 @@
     const history = data.auction?.history;
     const historyPoints = (history?.points || []).filter(point => Number.isFinite(point.price) && /^09:(1[5-9]|2[0-4]):[0-5]\d$|^09:25:00$/.test(point.time));
     const actual = data.auction?.points?.find(point => point.time === "09:25");
-    const final = historyPoints.find(point => point.time === "09:25:00");
+    const final = historyPoints.find(point => point.time === "09:25:00" && point.kind !== "indicative");
     const auction = actual || (final ? {...final, time: "09:25", volume: final.matched_volume, amount: final.matched_volume * final.price} : null);
     const auctionPoints = historyPoints.length ? historyPoints : auction ? [auction] : [];
     if (!points.length && !auctionPoints.length) return '<p class="card-chart-empty">竞价与分时暂无数据</p>';
@@ -62,7 +62,7 @@
         <path class="card-chart-price" d="${path("price")}"/>
         ${points.length === 1 ? `<circle cx="${number(x(points[0].slot))}" cy="${number(y(points[0].price))}" r="1.5" class="card-chart-single"/>` : ""}
         ${auctionPoints.length > 1 ? `<path class="card-chart-auction-line" d="${auctionPath}"/>` : '<text class="card-chart-gap" x="86" y="104" text-anchor="middle">竞价过程暂无数据</text>'}
-        ${auction ? `<circle class="card-chart-auction" cx="${number(auctionX(auction.time))}" cy="${number(y(auction.price))}" r="2"><title>09:25 竞价 ${number(auction.price)} 元，${percent(change(auction.price))}</title></circle>${historyPoints.length ? "" : bar(auctionX(auction.time), auction, "09:25 撮合量", "card-chart-match-volume")}` : ""}
+        ${auction ? `<circle class="card-chart-auction" cx="${number(auctionX(auction.time))}" cy="${number(y(auction.price))}" r="2"><title>09:25 竞价 ${number(auction.price)} 元，${percent(change(auction.price))}</title></circle>${bar(auctionX(auction.time), auction, "09:25 撮合量", "card-chart-match-volume")}` : ""}
         ${auctionVolumes}${historyPoints.length && !history?.unmatched_available ? '<text class="card-chart-gap" x="86" y="188" text-anchor="middle">未匹配量暂无数据</text>' : ""}
         ${volumes.map((point, i) => bar(x(point.slot), point, `${escape(point.time)} 成交量`, point.price >= (i ? volumes[i - 1].price : data.previous_close) ? "card-chart-volume-up" : "card-chart-volume-down")).join("")}
         <text x="32" y="238" text-anchor="middle">09:15</text><text x="86" y="238" text-anchor="middle">09:20</text><text x="146" y="238" text-anchor="middle">09:30</text><text x="256" y="238" text-anchor="middle">11:30</text><text x="366" y="238" text-anchor="end">15:00</text>
@@ -72,6 +72,17 @@
   function adjacentDay(dates, day, step) {
     const calendar = [...new Set(dates)].sort();
     return step < 0 ? calendar.filter(date => date < day).at(-1) || "" : calendar.find(date => date > day) || "";
+  }
+
+  function auctionHoverPoint(data, second) {
+    const actual = data.auction?.points?.find(point => point.time === "09:25");
+    if (actual && second >= 565 * 60 - 1) return actual;
+    const nearest = (data.auction?.history?.points || []).reduce((best, point) => {
+      const [hour, minute, sec = 0] = point.time.split(":").map(Number);
+      const distance = Math.abs(hour * 3600 + minute * 60 + sec - second);
+      return !best || distance < best.distance ? {point, distance} : best;
+    }, null);
+    return nearest?.distance <= 10 ? nearest.point : null;
   }
 
   function createLoader(load, concurrency = 2) {
@@ -121,7 +132,7 @@
     };
   }
 
-  if (typeof module === "object" && module.exports) module.exports = {chartHTML, createLoader, adjacentDay};
+  if (typeof module === "object" && module.exports) module.exports = {chartHTML, createLoader, adjacentDay, auctionHoverPoint};
   if (!root.document) return;
 
   let loader, observer, container, selectedDay = "", rowsByCode = new Map(), revision = 0, calendar = [], dialogRevision = 0, dialogNode = null;
@@ -210,16 +221,8 @@
       const box = svg.getBoundingClientRect(), xx = (event.clientX - box.left) / box.width * 400;
       const auction = xx < 143;
       const slot = Math.max(0, Math.min(240, Math.round((xx - 146) / 220 * 240)));
-      const auctionMinute = 555 + Math.max(0, Math.min(10, Math.round((xx - 32) / 108 * 10)));
-      const clock = `${String(Math.floor(auctionMinute / 60)).padStart(2, "0")}:${String(auctionMinute % 60).padStart(2, "0")}`;
       const second = 555 * 60 + Math.max(0, Math.min(600, (xx - 32) / 108 * 600));
-      const historyPoints = data.auction?.history?.points || [];
-      const auctionPoint = historyPoints.reduce((nearest, point) => {
-        const [hour, minute, sec = 0] = point.time.split(":").map(Number);
-        const distance = Math.abs(hour * 3600 + minute * 60 + sec - second);
-        return !nearest || distance < nearest.distance ? {point, distance} : nearest;
-      }, null);
-      const point = auction ? auctionPoint?.distance <= 10 ? auctionPoint.point : data.auction?.points?.find(p => p.time.slice(0, 5) === clock) : data.points?.find(p => p.slot === slot);
+      const point = auction ? auctionHoverPoint(data, second) : data.points?.find(p => p.slot === slot);
       let text = auction ? "竞价暂无数据" : "该分钟暂无数据";
       if (point) {
         const match = data.auction?.points?.find(p => p.time === "09:25");

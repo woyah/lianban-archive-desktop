@@ -20,6 +20,9 @@ class AuctionHistoryTests(unittest.TestCase):
         self.assertTrue(MODULE.exists(), "a dated auction-history collector is needed")
         import auction_history
         self.history = auction_history
+        historical_source = patch('tdx_auction.history', side_effect=OSError('fixture has no process'))
+        historical_source.start()
+        self.addCleanup(historical_source.stop)
         self.path = Path(tempfile.mkdtemp(prefix="auction-history-")) / "archive.sqlite3"
         with closing(db.connect(self.path)) as conn:
             db.save_day(conn, "2026-12-04", [{"date": "2026-12-04", "code": "002298", "name": "中电鑫龙", "boards": 1, "close": 8.69, "pct_change": 10}], "test")

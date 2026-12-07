@@ -4,7 +4,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const filename = path.join(__dirname, '../web/stock-card-charts.js');
 assert.ok(fs.existsSync(filename), 'stock cards need an independent chart renderer and shared data loader');
-const {chartHTML, createLoader, adjacentDay} = require(filename);
+const {chartHTML, createLoader, adjacentDay, auctionHoverPoint} = require(filename);
 const detail = {
   date: '2026-12-04', stock: {code: '002682', name: '龙洲股份'}, previous_close: 10,
   status: 'partial', source: '公开分钟数据',
@@ -56,6 +56,20 @@ assert.doesNotMatch(historyHTML,/竞价过程暂无数据/);
 const matchedOnly = chartHTML({...withHistory,auction:{...withHistory.auction,history:{...withHistory.auction.history, unmatched_available:false,points:withHistory.auction.history.points.map(({unmatched_volume,unmatched_side,...point})=>point)}}});
 assert.match(matchedOnly,/未匹配量暂无数据/);
 assert.doesNotMatch(matchedOnly,/未匹配卖量/);
+const indicativeOnly = chartHTML({...detail, auction: {points: [], history: {
+  ...withHistory.auction.history,
+  points: withHistory.auction.history.points.map(point => ({...point, kind: 'indicative'}))
+}}});
+assert.match(indicativeOnly, /card-chart-auction-line/);
+assert.doesNotMatch(indicativeOnly, /class="card-chart-auction"/, '09:25 indicative snapshot is not an actual trade');
+assert.match(indicativeOnly, /09:30 成交量 5\.00 手/, 'indicative volume must not be subtracted from actual minute volume');
+const separated = {...detail, auction: {points: [{time:'09:25', price:10.18, volume:80000, amount:814400}],
+  history: {status:'full_fields', unmatched_available:true, points: [
+    {time:'09:15:00',price:10.16,matched_volume:600,kind:'indicative'},
+    {time:'09:24:57',price:10.16,matched_volume:63700,kind:'indicative'}]}}};
+assert.match(chartHTML(separated), /09:25 撮合量 800\.00 手/, 'actual match remains visible alongside process volumes');
+assert.equal(auctionHoverPoint(separated, 565 * 60), separated.auction.points[0], '09:25 hover prioritizes the actual match');
+assert.equal(auctionHoverPoint(separated, 564 * 60 + 57), separated.auction.history.points[1]);
 
 (async () => {
   const calls = [], pending = [];

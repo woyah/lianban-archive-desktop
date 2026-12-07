@@ -43,6 +43,11 @@ def tick_packet(rows, previous=10):
 
 
 class HistoricalStockChartTests(unittest.TestCase):
+    def setUp(self):
+        historical_source = patch('tdx_auction.history', side_effect=OSError('fixture has no process'))
+        historical_source.start()
+        self.addCleanup(historical_source.stop)
+
     def test_minute_end_samples_have_real_times_units_and_unknown_amount(self):
         with patch.object(tdx, '_history', return_value=minute_packet()):
             data = tdx.stock_history('sz002298', '2025-12-05')

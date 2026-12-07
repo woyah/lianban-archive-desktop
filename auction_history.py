@@ -9,6 +9,7 @@ import sqlite3
 
 import database as db
 import tdx_minutes
+import tdx_auction
 
 QUOTE_URL = "https://push2.eastmoney.com/api/qt/stock/get"
 DETAIL_URL = "https://push2.eastmoney.com/api/qt/stock/details/get"
@@ -34,7 +35,9 @@ def view(archive_path, day, code):
     age = (datetime.now(db.TZ) - datetime.fromisoformat(row[1])).total_seconds()
     today = day == datetime.now(db.TZ).date().isoformat()
     result["needs_collection"] = result["status"] != "full_fields" and (today and age >= 60 or bool(row[2]) and age >= 600)
-    if day < db.now_iso()[:10] and result["status"] != "full_fields" and not result.get("historical_match_checked"):
+    if result.get("precision") == "indicative_ticks" and row[2] and age >= 600:
+        result["needs_collection"] = True
+    if day < db.now_iso()[:10] and result["status"] != "full_fields" and not result.get("historical_series_checked"):
         result["needs_collection"] = True
     if row[2]:
         result["refresh_error"] = row[2]
@@ -121,10 +124,16 @@ def fetch(url, params, archive_path, label):
 def collect(archive_path, day, code, *, force=False):
     _identity(day, code)
     previous = view(archive_path, day, code)
-    if previous["status"] == "full_fields" or not force and not previous["needs_collection"]:
+    if previous["status"] == "full_fields" and previous.get("precision") != "indicative_ticks":
+        return previous
+    if not force and not previous["needs_collection"]:
         return previous
     if day < db.now_iso()[:10]:
-        return collect_historical_match(archive_path, day, code, previous)
+        if not previous.get("historical_match_checked") or previous.get("refresh_error") or force:
+            previous = collect_historical_match(archive_path, day, code, previous)
+        if previous["status"] == "full_fields":
+            return previous
+        return collect_historical_series(archive_path, day, code, previous)
     raw_paths = []
     try:
         secid = f"{1 if code.startswith('6') else 0}.{code}"
@@ -159,6 +168,43 @@ def collect(archive_path, day, code, *, force=False):
     return view(archive_path, day, code)
 
 
+def collect_historical_series(archive_path, day, code, previous):
+    """Upgrade old missing/match-only caches without changing actual trades."""
+    data = {key: value for key, value in previous.items() if key not in ("needs_collection", "refresh_error")}
+    raw_path = ""
+    error = ""
+    try:
+        symbol = ("sh" if code.startswith("6") else "bj" if code.startswith(("4", "8", "92")) else "sz") + code
+        evidence = tdx_auction.history(symbol, day)
+        if evidence["date"] != day or evidence["code"] != code:
+            raise ValueError("竞价过程日期或代码不符")
+        directory = _path(archive_path).parent / "intraday_raw"
+        directory.mkdir(parents=True, exist_ok=True)
+        digest = hashlib.sha256(evidence["raw"]).hexdigest()[:16]
+        raw_path = str(directory / f"tdx_auction_series_{day}_{code}_{digest}.bin")
+        Path(raw_path).write_bytes(evidence["raw"])
+        points = evidence["points"]
+        data = {"date": day, "code": code, "status": "full_fields", "source": tdx_auction.SOURCE,
+                "points": points, "historical_match_checked": True, "unmatched_available": True,
+                "precision": "indicative_ticks", "fetched_at": db.now_iso(),
+                "note": f"已取得 {points[0]['time']}—{points[-1]['time']} 的 {len(points)} 个竞价快照，含价格、虚拟匹配量及未匹配量；按来源实际时刻展示，缺少的时刻不补造。09:25 正式成交单独核验。"}
+        if previous.get("points"):
+            data["previous_evidence"] = {key: previous[key] for key in
+                ("source", "precision", "points", "fetched_at", "previous_evidence") if key in previous}
+            incoming_times = {point["time"] for point in points}
+            retained = [{**point, "source": previous.get("source", "已有竞价缓存")}
+                        for point in previous["points"] if point["time"] not in incoming_times]
+            data["points"] = sorted(points + retained, key=lambda point: point["time"])
+            if retained:
+                data["note"] += f"另保留已有来源的 {len(retained)} 个独有时刻，缺少字段留空。"
+        error = previous.get("refresh_error", "")
+    except (OSError, ValueError) as exc:
+        error = "；".join(filter(None, [previous.get("refresh_error"), str(exc)]))[:500]
+    data["historical_series_checked"] = True
+    _save(archive_path, day, code, data, raw_path, error)
+    return view(archive_path, day, code)
+
+
 def collect_historical_match(archive_path, day, code, previous):
     import intraday
     source = "通达信历史成交（09:25 撮合）"
@@ -173,7 +219,7 @@ def collect_historical_match(archive_path, day, code, previous):
         matches = evidence["points"]
         if not matches:
             raise ValueError("所选日历史成交未包含 09:25 撮合记录")
-        final = next((point for point in previous.get("points", []) if point["time"] == "09:25:00"), None)
+        final = next((point for point in previous.get("points", []) if point["time"] == "09:25:00" and point.get("kind") != "indicative"), None)
         if final and len(previous["points"]) > 1:
             if abs(final["price"] - matches[0]["price"]) > .011 or abs(final["matched_volume"] - matches[0]["volume"]) > 100:
                 raise ValueError("历史撮合价量与已有竞价过程不一致，保留已有记录")

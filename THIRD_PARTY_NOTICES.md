@@ -13,7 +13,9 @@
 
 ## 历史股票分时及开盘撮合（2026.12.07）
 
-通过公开通达信行情连接按交易日读取历史分时（0x0fb4）和历史成交（0x0fb5），只保存可核验日期的公开价量。报文事实参考 [pytdx 历史成交解析说明](https://github.com/rainx/pytdx/blob/master/pytdx/parser/get_history_transaction_data.py)；项目未引入该依赖或分发其代码。原有 `tdx_minutes.py` 保留 tdxrs 的完整 MIT 许可声明。不包含 Level-2 付费资料、完整虚拟竞价过程或未匹配委托量。
+通过公开通达信行情连接按交易日读取历史分时（0x0fb4）和历史成交（0x0fb5），只保存可核验日期的公开价量。报文事实参考 [pytdx 历史成交解析说明](https://github.com/rainx/pytdx/blob/master/pytdx/parser/get_history_transaction_data.py)；项目未引入该依赖或分发其代码。原有 `tdx_minutes.py` 保留 tdxrs 的完整 MIT 许可声明。
+
+v2026.12.07.3 增加公开历史竞价过程（0x056a），报文布局、数量单位和专用节点事实参考 [ELTDX 公开接口说明](https://github.com/electkismet/eltdx/blob/main/docs/methods/7709-%E9%9B%86%E5%90%88%E7%AB%9E%E4%BB%B7%E6%98%8E%E7%BB%86.md)，以标准库独立实现并通过真实历史响应核验。本项目没有引入、复制或分发该库的实现及二进制，不包含付费 Level-2 资料。使用者取得的竞价快照和原始响应只保存在本地，不随安装包分发。实测范围和缺失边界见 docs/STOCK-CARD-CHARTS.md。
 # Mac 运行环境补充（2026.11.03）
 
 Mac 完整安装包另附 Astral 维护的 [Python Standalone Builds](https://github.com/astral-sh/python-build-standalone)，固定来源和 SHA-256 见 `macos-runtimes.json`。它包含 CPython 和其构建所需组件；原有许可随运行环境一并提供，解压后保留，不改变本项目代码或既有依赖的许可。

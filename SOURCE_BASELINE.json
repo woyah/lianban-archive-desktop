@@ -10,7 +10,7 @@
     "abnormal_quotes.py": "c264152f46ffd695edd283cd7be47bab7cc502df0ac0f739c9f9cc25308da6b2",
     "app.py": "6412306a0342a9783af1ea700d61b38c397adcdeed36a8a01f9303b939a68d2d",
     "app_version.py": "b96cf7196fe2080507bfb3d492c57e27b2cbffdc4edd2a2fa0a634dbdf5c6ef8",
-    "auction_history.py": "49d48b7d2dabc18ef8fe4a5f99be93927c904425a70a7ddf91165dd577706d32",
+    "auction_history.py": "4861b76b22fd074ca3e722bcf952bee9e5d42aaa44946cd52e826abf8e341251",
     "backup_db.py": "541b45b764d721fbaed7a2ad6ca39d7936ef7c115d33f154967c1e054c71a914",
     "closing_speed.py": "59038739250ebd9a1eda694c260b2185bf057cabb21884c1a4674188b7f6971f",
     "collect_intraday.py": "953cf2c5a1b68bac22a2626d96fd37aad16627c7cac00e624ed76249cda93bc9",
@@ -62,17 +62,18 @@
     "web/fonts/OFL.txt": "1c05c68c34f9708415aada51f17e1b0092d2cea709bf4a94cd38114f9e73d7d9",
     "web/fonts/SOURCE.md": "59c7342b9060486786ac37f018f9f20d7f6cbf6763aaad1fe439086c02f7503c",
     "web/images/title-companions.jpg": "c69048e24698593955967ee22f2982235ee2b0fec1df9c67940f27a34f79dc67",
-    "web/index.html": "611fab4171cc72213d7bb87805d8c6d971df2ca84373ba8f869e09cbe13339bf",
+    "web/index.html": "917abb75bd07e7353610123dcd84a18258b2b138374fa1d962b3b1236fe71580",
     "web/intraday-compare.css": "2b58e96b2684a799f6d4cd36198db788de3f59c80beb779826682d02b815ddf4",
     "web/intraday-compare.js": "f043a4eec27842b82bfa49df254f4b3a85f84a1cda2122dbcb3bc901ba613f2a",
     "web/personal-preferences.js": "bd1b127ae18b219322eca1bdb6b6d91b7d2694b89463d95dbd3ecd396031f000",
     "web/stock-card-charts.css": "142abde035ea63f0468cfe2b545d747bda3e75d0cf2fab2bf4b15bcb2ee62618",
-    "web/stock-card-charts.js": "a749bc6728122f1d1a8cfbe016f9a8a4041e3e0c8e9fe5895e19d5e1498559dd",
+    "web/stock-card-charts.js": "662d60165cb030833d7d7a40234cea372d116a5e17d5f91c5f0a134437ea19f5",
     "web/styles.css": "4aca4de8c0fe9570f3af76d76ca71f378f7964dd1fa276cfa31ac1d16afbec64",
     "web/trading-calendar.css": "4b95bd9b921cc3c0f1478431b978246dc2c6e2c2e1f7b4ce6ab91ccd218cda40",
     "web/trading-calendar.js": "a17c9ee32c0470e7f292437d12237b2ee86ce764f34b714762c880e2196111fe",
     "web/ui-theme.js": "1ff4448da2f56a8f7db7d7ba76f5697ad3a7d43598db552605b4c0327775a7ad",
-    "docs/STOCK-CARD-CHARTS.md": "c062d241000c30998c27f316387dd57d2fd63fbd6072d58877644dcfcab66f89"
+    "docs/STOCK-CARD-CHARTS.md": "6d2078f0a62ce3fcb3dd7470fefd0a42c22dc15586f24210c48e2a1a30ce75f5",
+    "tdx_auction.py": "d1ffd3b46126b02e6ce5daa5e496cfbc9a5474e01f8100d79745a4df4273ed7c"
   },
   "excluded_personal_tables": [
     "stock_tag_overrides",
@@ -82,7 +83,7 @@
     "stock_note_entries",
     "stock_note_options"
   ],
-  "description": "Shared v2026.12.02 adds folder-based preferences from local-test 799c967 and imports visitor data from online migration files. Shared v2026.12.05 source preview adds stock-card charts and adjacent trading-day navigation; full indicative auction history remains unavailable. Shared v2026.12.06 source preview unifies limit-up details into a height ladder with industry/region filters and original pinyin attribute matching; it retains the already committed auction-history collection. No installer release or update notification is published by this source change. Shared v2026.12.07 adds the user-requested native Mac window host and application icon; the native host starts the packaged local service without opening an external browser. Shared v2026.12.07.2 adds on-demand historical stock minute samples and dated 09:25 actual match backfill, verified with four sessions within the previous year. Full historical indicative auction curves remain unavailable. No installer release or update notification is published.",
+  "description": "Shared v2026.12.02 adds folder-based preferences from local-test 799c967 and imports visitor data from online migration files. Shared v2026.12.05 source preview adds stock-card charts and adjacent trading-day navigation; full indicative auction history remains unavailable. Shared v2026.12.06 source preview unifies limit-up details into a height ladder with industry/region filters and original pinyin attribute matching; it retains the already committed auction-history collection. No installer release or update notification is published by this source change. Shared v2026.12.07 adds the user-requested native Mac window host and application icon; the native host starts the packaged local service without opening an external browser. Shared v2026.12.07.2 adds on-demand historical stock minute samples and dated 09:25 actual match backfill, verified with four sessions within the previous year. Full historical indicative auction curves remain unavailable. No installer release or update notification is published. Shared v2026.12.07.3: user-requested free dated opening-auction process backfill through public 0x056a dedicated nodes; retain prior evidence, actual opening trades and personal data. Verified December 2025 samples; earlier-year coverage is not guaranteed. This is a local source/package update, without a public Release or update notification.",
   "published_tags_included": true,
   "authorized_adaptations": {
     "app.py": {
@@ -94,7 +95,7 @@
       "source_sha256": "471e4556640f5334c4bddca60e4a4214a93f79a717a099b4a7966ee2f7a6bd11"
     },
     "auction_history.py": {
-      "reason": "Preserve the dated public auction ticks and explicitly identified imported auction evidence already committed in b00e5f7; distribute code only, with no personal database or raw responses. Shared v2026.12.07.2: user-requested dated historical minute and 09:25 actual-auction backfill with persistent local cache; preserve missing indicative auction fields and existing personal data."
+      "reason": "Preserve the dated public auction ticks and explicitly identified imported auction evidence already committed in b00e5f7; distribute code only, with no personal database or raw responses. Shared v2026.12.07.2: user-requested dated historical minute and 09:25 actual-auction backfill with persistent local cache; preserve missing indicative auction fields and existing personal data. Shared v2026.12.07.3: user-requested free dated opening-auction process backfill through public 0x056a dedicated nodes; retain prior evidence, actual opening trades and personal data. Verified December 2025 samples; earlier-year coverage is not guaranteed."
     },
     "closing_speed.py": {
       "reason": "Use dated public quote observations without distributing ELTDX binaries.",
@@ -185,7 +186,7 @@
       "source_sha256": "95ba2ccd85c250d77e72f3fecdc74f12fbb943609834603fe09edc44a020045a"
     },
     "web/index.html": {
-      "reason": "Keep the shared announcement history while serving the new application views. Add the user-requested stock-card auction/minute chart preview and independent trading-day navigation (2026-12-05); retain explicit missing-auction evidence. Remove the four user-replaced limit-up layout controls and refresh the script/style cache keys for the unified daily ladder (2026-12-06 source preview).",
+      "reason": "Keep the shared announcement history while serving the new application views. Add the user-requested stock-card auction/minute chart preview and independent trading-day navigation (2026-12-05); retain explicit missing-auction evidence. Remove the four user-replaced limit-up layout controls and refresh the script/style cache keys for the unified daily ladder (2026-12-06 source preview). Shared v2026.12.07.3: user-requested free dated opening-auction process backfill through public 0x056a dedicated nodes; retain prior evidence, actual opening trades and personal data. Verified December 2025 samples; earlier-year coverage is not guaranteed.",
       "source_sha256": "aa09308bc206e8142f0772f447b3e4eaf0234bdd6ec5dd7cb153726c9b13f825"
     },
     "web/stock-card-charts.css": {
@@ -193,7 +194,7 @@
       "source_sha256": "3ac9e5568f85a133fa52efdb1e4535dfe7fef4c657768d10e143e620f465f6cd"
     },
     "web/stock-card-charts.js": {
-      "reason": "Add the user-requested stock-card auction/minute chart preview and independent trading-day navigation (2026-12-05); retain explicit missing-auction evidence. Preserve the auction-history chart and matched/unmatched volume presentation already committed in b00e5f7. Shared v2026.12.07.2: user-requested dated historical minute and 09:25 actual-auction backfill with persistent local cache; preserve missing indicative auction fields and existing personal data.",
+      "reason": "Add the user-requested stock-card auction/minute chart preview and independent trading-day navigation (2026-12-05); retain explicit missing-auction evidence. Preserve the auction-history chart and matched/unmatched volume presentation already committed in b00e5f7. Shared v2026.12.07.2: user-requested dated historical minute and 09:25 actual-auction backfill with persistent local cache; preserve missing indicative auction fields and existing personal data. Shared v2026.12.07.3: user-requested free dated opening-auction process backfill through public 0x056a dedicated nodes; retain prior evidence, actual opening trades and personal data. Verified December 2025 samples; earlier-year coverage is not guaranteed.",
       "source_sha256": "2723d47b225e85c329e3473875295e1af66d65a9cfbe70d750b4e562c8680372"
     },
     "web/styles.css": {
@@ -207,7 +208,10 @@
       "reason": " Shared v2026.12.07.2: user-requested dated historical minute and 09:25 actual-auction backfill with persistent local cache; preserve missing indicative auction fields and existing personal data."
     },
     "docs/STOCK-CARD-CHARTS.md": {
-      "reason": " Shared v2026.12.07.2: user-requested dated historical minute and 09:25 actual-auction backfill with persistent local cache; preserve missing indicative auction fields and existing personal data."
+      "reason": " Shared v2026.12.07.2: user-requested dated historical minute and 09:25 actual-auction backfill with persistent local cache; preserve missing indicative auction fields and existing personal data. Shared v2026.12.07.3: user-requested free dated opening-auction process backfill through public 0x056a dedicated nodes; retain prior evidence, actual opening trades and personal data. Verified December 2025 samples; earlier-year coverage is not guaranteed."
+    },
+    "tdx_auction.py": {
+      "reason": " Shared v2026.12.07.3: user-requested free dated opening-auction process backfill through public 0x056a dedicated nodes; retain prior evidence, actual opening trades and personal data. Verified December 2025 samples; earlier-year coverage is not guaranteed."
     }
   }
 }
