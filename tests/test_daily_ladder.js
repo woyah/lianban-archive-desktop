@@ -69,6 +69,10 @@ assert.match(html, /data-ladder-kind="industry" data-ladder-value="电力"/);
 assert.match(html, /data-ladder-kind="region" data-ladder-value="广西"/);
 const firstCard = html.split('data-card-code="000001"')[1].split('</li>')[0];
 assert.match(firstCard, /class="stock-tags"[\s\S]*data-ladder-kind="industry"[\s\S]*class="daily-ladder-ths"[\s\S]*data-ths-industry-code="000001"[\s\S]*class="stock-note-row"/);
+state.meta.capabilities.edit_tags = true;
+const editableCard = context.renderStockCard(rows[1], {ladder: true});
+assert.match(editableCard, /class="daily-ladder-tags"><div class="stock-tags">[\s\S]*?<\/div><button[^>]+data-edit-stock-tags="000001"[^>]*>编辑<\/button><div class="daily-ladder-ths"/);
+state.meta.capabilities.edit_tags = false;
 
 function classList() {
   const values = new Set();
