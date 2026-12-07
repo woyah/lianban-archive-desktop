@@ -36,17 +36,24 @@ def decode(payload):
         # Validate the boundary minute, but keep only the requested opening
         # interval below. Such an update is never an actual 09:25 trade.
         boundary_update = minute in (565, 900)
-        if second > 59 or stamp <= previous or not (opening or closing or boundary_update) or reserved != 0:
+        if second > 59 or stamp < previous or not (opening or closing or boundary_update) or reserved != 0:
             raise ValueError('竞价过程时间、顺序或保留字段无效')
         if not isfinite(price) or price <= 0:
             raise ValueError('竞价过程价格无效')
         previous = stamp
         if opening:
-            points.append({'time': f'{minute // 60:02}:{minute % 60:02}:{second:02}',
+            point = {'time': f'{minute // 60:02}:{minute % 60:02}:{second:02}',
                 'price': round(price, 3), 'matched_volume': matched * 100,
                 'unmatched_volume': abs(unmatched) * 100,
                 'unmatched_side': 'buy' if unmatched > 0 else 'sell' if unmatched < 0 else 'none',
-                'kind': 'indicative'})
+                'kind': 'indicative'}
+            # The public frame has second precision; multiple updates can share
+            # that second. Keep its final observation without adding timestamps.
+            # The full frame, including earlier updates, is archived unchanged.
+            if points and points[-1]['time'] == point['time']:
+                points[-1] = point
+            else:
+                points.append(point)
     return points
 
 

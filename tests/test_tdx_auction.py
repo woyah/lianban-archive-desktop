@@ -53,7 +53,7 @@ class AuctionProcessTests(unittest.TestCase):
     def test_invalid_or_truncated_series_is_rejected(self):
         import tdx_auction
         for bad in [packet(ROWS)[:-1], packet([ROWS[1], ROWS[0]]),
-                    packet([ROWS[0], ROWS[0]]), packet([(555, 60, 10, 1, 0)]),
+                    packet([(555, 60, 10, 1, 0)]),
                     packet([(555, 0, float('nan'), 1, 0)]),
                     packet([(555, 0, -1, 1, 0)]), packet([(570, 0, 10, 1, 0)])]:
             with self.subTest(bad=bad), self.assertRaises(ValueError):
@@ -66,6 +66,17 @@ class AuctionProcessTests(unittest.TestCase):
         points = tdx_auction.decode(packet(rows))
         self.assertEqual([point['time'] for point in points], ['09:15:00', '09:24:57'])
         self.assertTrue(all(point['kind'] == 'indicative' for point in points))
+
+    def test_multiple_updates_in_one_second_keep_final_observation(self):
+        import tdx_auction
+        raw = packet([ROWS[0], (555, 0, 10.2, 8, -20), ROWS[1], ROWS[1]])
+        with patch.object(tdx_auction, '_fetch', return_value=raw):
+            result = tdx_auction.history('sh600272', '2026-08-14')
+        self.assertEqual(result['raw'], raw, 'all original updates remain available')
+        self.assertEqual(len(result['points']), 2)
+        self.assertEqual(result['points'][0]['price'], 10.2)
+        self.assertEqual(result['points'][0]['matched_volume'], 800)
+        self.assertEqual(result['points'][0]['unmatched_side'], 'sell')
 
     def test_dated_request_uses_dedicated_nodes_and_fails_over_empty_history(self):
         import tdx_auction
