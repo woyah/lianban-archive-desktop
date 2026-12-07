@@ -7,7 +7,7 @@
   <meta name="description" content="按交易日期查看 A 股涨跌停和板数，按股票检索连板档案。">
   <title>连板档案 · A 股复盘</title>
   <link rel="preload" href="/fonts/NotoSansSC-VF.woff2?v=20261017-1" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/styles.css?v=20261201-47">
+  <link rel="stylesheet" href="/styles.css?v=20261206-1">
   <link rel="stylesheet" href="/boardui-home.css?v=20261201-41">
   <link rel="stylesheet" href="/intraday-compare.css?v=20261201-25">
   <link rel="stylesheet" href="/abnormal.css?v=20261201-23">
@@ -18,7 +18,7 @@
   <script src="/abnormal.js?v=20261202" defer></script>
   <link rel="stylesheet" href="/stock-card-charts.css?v=20261205">
   <script src="/stock-card-charts.js?v=20261205" defer></script>
-  <script src="/app.js?v=20261205" defer></script>
+  <script src="/app.js?v=20261206-1" defer></script>
   <script src="/intraday-compare.js?v=20261202" defer></script>
 </head>
 <body class="boardui-preview">
@@ -119,7 +119,6 @@
             <button type="button" id="date-detail-up" data-date-detail="up" role="tab" aria-selected="true" aria-label="涨停明细" aria-describedby="date-result-count-up" aria-controls="date-detail-panel" tabindex="0">涨停明细<span class="result-count" id="date-result-count-up">—</span></button>
             <button type="button" id="date-detail-down" data-date-detail="down" role="tab" aria-selected="false" aria-label="跌停明细" aria-describedby="date-result-count-down" aria-controls="date-detail-panel" tabindex="-1">跌停明细<span class="result-count" id="date-result-count-down">—</span></button>
           </div>
-          <div class="grouping-switch" role="group" aria-label="切换布局"><button type="button" data-grouping="industry" aria-pressed="true">按行业</button><button type="button" data-grouping="region" aria-pressed="false">按地区</button><button type="button" data-grouping="pinyin" aria-pressed="false" title="按 4、3、2、1 个连续首字母匹配，股票可在多个匹配组内展示">按拼音</button><button type="button" data-grouping="code" aria-pressed="false" title="仅比较代码后四位，不看顺序，重复数字按出现次数计；共同 4 位或 3 位数字分别归组，组名将数字升序排列，无匹配股票归入未匹配列">按代码</button></div>
         </div>
         <div id="date-detail-panel" role="tabpanel" aria-labelledby="date-detail-up" tabindex="0">
           <div id="date-table-area" class="table-area" aria-live="polite" aria-busy="true"></div>

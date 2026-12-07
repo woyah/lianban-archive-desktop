@@ -144,16 +144,17 @@ element("trade-date").value = first;
     const html = area.innerHTML;
     assert.doesNotMatch(html, /class="suspended-leaders"|aria-label="停牌保留高度"/, grouping);
     assert.match(html, /<strong>1<\/strong> 只涨停 · <strong>2<\/strong> 只停牌/, grouping);
-    const tiers = new Map([...html.matchAll(/data-board-height="(\d+)"([\s\S]*?)(?=<section class="board-height-section"|$)/g)]
+    const tiers = new Map([...html.matchAll(/data-board-height="(\d+)"([\s\S]*?)(?=<section class="daily-ladder-tier"|$)/g)]
       .map(([, height, content]) => [height, content]));
     assert.deepEqual([...tiers.keys()], ["5", "3"], grouping);
     const mixed = tiers.get("5"), heldTier = tiers.get("3");
     assert.match(mixed, /aria-label="5 板，1 只涨停 · 1 只停牌"/, grouping);
     assert.match(mixed, /<h4>5 板<\/h4><span><strong>1<\/strong> 只涨停 · <strong>1<\/strong> 只停牌<\/span>/, grouping);
     assert.match(heldTier, /<h4>3 板<\/h4><span><strong>0<\/strong> 只涨停 · <strong>1<\/strong> 只停牌<\/span>/, grouping);
-    const cell = mixed.split(`data-group-label="${label}"`)[1]?.split('<section class="matrix-cell')[0];
-    assert.ok(cell?.includes('data-card-code="600123"') && cell.includes('data-card-code="000123"'),
-      `${grouping} regular and suspended stocks share their original group and board height`);
+    const cell = mixed;
+    for (const code of ["600123", "000123"]) assert.equal(
+      [...mixed.matchAll(new RegExp(`data-card-code="${code}"`, "g"))].length, 1,
+      "trading and suspended stocks share the same ladder tier exactly once");
     assert.doesNotMatch(mixed, /data-card-code="000321"/, grouping);
     assert.match(heldTier, /data-card-code="000321"/, grouping);
     assert.doesNotMatch(heldTier, /data-card-code="(?:600123|000123)"/, grouping);
@@ -167,8 +168,8 @@ element("trade-date").value = first;
       assert.match(cell, />上 <strong>1<\/strong> 下 <strong>0<\/strong> · 停牌 <strong>1<\/strong><\/span>/);
       assert.match(heldTier, />上 <strong>0<\/strong> 下 <strong>0<\/strong> · 停牌 <strong>1<\/strong><\/span>/);
       assert.doesNotMatch(cell, /未知 <strong>1|上午 2 只|时间暂缺 1 只/);
-      assert.match(cell, /data-industry-sort=/);
-      let sorted = cell;
+      assert.doesNotMatch(cell, /data-industry-sort=/, "the unified ladder has no former per-industry sort controls");
+      let sorted = context.renderIndustryColumns(upData.rows, upData.tag_board_counts, {suspendedRows: upData.suspended_rows}).split('data-board-height="5"')[1].split('<section class="board-height-section"')[0];
       const matrixCell = {
         querySelectorAll(selector) {
           return selector === "[data-card-code]" ? [...sorted.matchAll(/data-card-code="(\d+)"/g)]

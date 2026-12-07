@@ -49,6 +49,12 @@ irm 'https://raw.githubusercontent.com/x107108/lianban-archive-desktop/main/inst
 先按项目的 AI 安装说明安装最新正式版，保留已有个人数据。验证可用后告诉我访问地址与启停方式。
 ```
 
+### Mac 独立窗口应用（源码构建）
+
+独立窗口版使用 macOS 自带 WebKit，在“连板档案”自己的窗口中显示界面，带 Dock 图标、菜单栏及文件导入导出。双击应用启动本机服务；使用菜单“退出连板档案”时关闭本应用的服务。
+
+在 Mac 源码工作区运行 `python3 tools/build_macos_app.py arm64 --app-only` 构建应用，验收后运行 `python3 tools/build_macos_app.py arm64 --package-only` 生成 DMG。构建需要 Xcode Command Line Tools；安装包自带 Python 和业务依赖，使用者无需开发环境。产物位于 `dist/macos/`，公开 Release 的可用格式以实际发布附件为准。
+
 ## 历史数据与个人记录
 
 - 内置历史档案从 **2020-01-02** 开始。安装包内的截止日期和记录数量可查初始档案清单，安装后实际覆盖范围显示在首页右上角。 [初始档案清单](resources/archive-seed.sqlite3.json)

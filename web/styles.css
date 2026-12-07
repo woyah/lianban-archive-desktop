@@ -873,3 +873,36 @@
     grid-template-areas: "stocks" "chart";
   }
 }
+
+/* Unified daily board ladder */
+.daily-ladder{min-width:0}
+.daily-ladder-filters{display:flex;align-items:center;flex-wrap:wrap;gap:12px 18px;padding:16px 22px;border-block:1px solid var(--line);background:var(--surface)}
+.daily-ladder-filters>label{display:flex;align-items:center;gap:10px;min-width:0;font-size:12px;color:var(--muted)}
+.daily-ladder-filters select{width:190px;max-width:100%;min-height:36px;padding:6px 30px 6px 10px;border:1px solid var(--line);border-radius:7px;background:var(--surface);font-size:12px;text-overflow:ellipsis}
+.daily-ladder-filter-hint{margin-inline-start:auto;font-size:11px;color:var(--muted)}
+.daily-ladder-summary{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 20px;padding:14px 22px;font-size:12px;color:var(--ink)}
+.daily-ladder-summary>span:last-child,.daily-ladder-total{font-size:11px;color:var(--muted)}
+.daily-ladder-tier{display:grid;grid-template-columns:110px minmax(0,1fr);border-block-start:1px solid var(--line)}
+.daily-ladder-tier-heading{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:20px 18px;border-inline-end:1px solid var(--line);background:var(--surface)}
+.daily-ladder-tier-heading h4{margin:0;font-size:22px;line-height:1.35;font-weight:650;white-space:nowrap;color:var(--ink)}
+.daily-ladder-tier:first-child .daily-ladder-tier-heading h4{color:var(--red)}
+.daily-ladder-tier-heading>span{font-size:11px;color:var(--muted)}
+.daily-ladder-stocks{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));align-items:start;gap:12px;margin:0;padding:16px;list-style:none;min-width:0}
+body.boardui-preview .daily-ladder .daily-ladder-stock{min-width:0;margin:0;padding:13px 14px;border:1px solid var(--line);border-radius:10px;transition:opacity .12s ease,border-color .12s ease,box-shadow .12s ease}
+body.boardui-preview .daily-ladder .daily-ladder-stock .industry-stock-meta{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin-block-start:6px}
+body.boardui-preview .daily-ladder .daily-ladder-stock.is-ladder-dimmed{opacity:.27;filter:saturate(.3)}
+body.boardui-preview .daily-ladder .daily-ladder-stock.is-ladder-highlighted{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue);opacity:1}
+.daily-ladder .ladder-attribute{cursor:default;display:inline-flex;align-items:center;border-radius:4px;outline-offset:2px}
+body.boardui-preview .daily-ladder .stock-tag.ladder-attribute,body.boardui-preview .daily-ladder .stock-location.ladder-attribute{color:hsl(var(--ladder-hue) 52% 33%);background:hsl(var(--ladder-hue) 55% 95%);border:1px solid hsl(var(--ladder-hue) 38% 82%);padding:1px 5px;font-size:10px;line-height:1.7;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.daily-ladder .ladder-attribute:hover,.daily-ladder .ladder-attribute:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+.daily-ladder .stock-initials{display:inline-flex;white-space:nowrap}
+.daily-ladder .ladder-initial{padding:0;min-width:.65em;justify-content:center;font-size:inherit;line-height:inherit}
+.daily-ladder .daily-ladder-pinyin-groups{display:flex;flex-wrap:wrap;gap:4px;margin-block-start:6px}
+.daily-ladder .daily-ladder-pinyin-groups:empty{display:none}
+.daily-ladder .ladder-pinyin-group{padding:0 5px;background:var(--bg);border:1px solid var(--line);font-size:10px;color:var(--muted);line-height:1.7}
+.daily-ladder .stock-tags{gap:5px;margin-block-start:8px}
+.daily-ladder-tag-path{display:inline-flex;align-items:center;flex-wrap:wrap;gap:3px;min-width:0;max-width:100%}
+.daily-ladder-path-divider{font-size:10px;color:var(--muted)}
+@media(max-width:850px){.daily-ladder-filter-hint{margin-inline-start:0;flex-basis:100%}.daily-ladder-summary>span:last-child{flex-basis:100%}}
+@media(max-width:640px){.daily-ladder-filters{padding:14px;gap:12px}.daily-ladder-filters>label{flex:1 1 130px;flex-direction:column;align-items:stretch;gap:5px}.daily-ladder-filters select{width:100%}.daily-ladder-summary{padding:12px 14px}.daily-ladder-tier{grid-template-columns:minmax(0,1fr)}.daily-ladder-tier-heading{flex-direction:row;align-items:center;justify-content:space-between;padding:12px 14px;border-inline-end:0;border-block-end:1px solid var(--line)}.daily-ladder-tier-heading h4{font-size:19px}.daily-ladder-stocks{padding:12px;gap:10px}}
+@media(prefers-reduced-motion:reduce){body.boardui-preview .daily-ladder .daily-ladder-stock{transition:none}}

@@ -1,0 +1,103 @@
+// Real-browser regression. Requires Playwright and Chrome; all API data is synthetic.
+// Optional: LIANBAN_PLAYWRIGHT_MODULE, LIANBAN_CHROMIUM_EXECUTABLE, LIANBAN_UI_SCREENSHOT_DIR.
+const {chromium} = require(process.env.LIANBAN_PLAYWRIGHT_MODULE || 'playwright');
+const fs = require('node:fs');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+const root = path.resolve(__dirname, '../..');
+const output = process.env.LIANBAN_UI_SCREENSHOT_DIR || require('node:os').tmpdir();
+const version = JSON.parse(fs.readFileSync(path.join(root, 'VERSION.json'), 'utf8')).version;
+const rows=[
+  {code:'000001',name:'华阳国际',boards:5,tags:['电网设备','机器人'],initials:'HYGJ',registered_province:'广西壮族自治区',first_time:'09:31:00',date:'2026-12-04'},
+  {code:'000002',name:'海洋王',boards:2,tags:['光伏'],initials:'HYW',registered_province:'广西壮族自治区',first_time:'09:35:00',date:'2026-12-04'},
+  {code:'000003',name:'合源制造',boards:1,tags:['电力','光伏'],initials:'XXHYZ',registered_province:'广东省',first_time:'09:41:00',date:'2026-12-04'},
+  {code:'000004',name:'资料待补',boards:2,tags:[],initials:'',registered_province:null,first_time:null,date:'2026-12-04'},
+  {code:'000005',name:'医药样本',blacklisted:true,boards:2,tags:['医药'],initials:'YY',registered_province:'浙江省',first_time:'09:30:00',date:'2026-12-04'},
+];
+const suspended={code:'000006',name:'停牌样本',boards:3,tags:['电网设备'],initials:'CCJG',registered_province:'广东省',suspended:true,board_date:'2026-12-03',resume_date:null,date:'2026-12-04'};
+const hierarchy=[{name:'电网设备',parent:'电力'}];
+const data={date:'2026-12-04',rows,suspended_rows:[suspended],stats:{total:5,first_boards:1,consecutive:4,max_boards:5},suspension_status:'ok',sector_pending:false};
+const meta={latest_date:'2026-12-05',latest_limit_ups:[{code:'000002',boards:4}],dates:['2026-12-04','2026-12-05'],minute_dates:['2026-12-04','2026-12-05'],available_start:'2026-12-04',available_end:'2026-12-04',coverage:{days:1,records:5,status:'ok'},tag_hierarchy:hierarchy,app_version:{channel:'共享版',version},capabilities:{edit_tags:false,edit_notes:false,manage_tags:false,personal_preferences:false,limit_down:true}};
+(async()=>{
+  const browser=await chromium.launch({headless:true,...(process.env.LIANBAN_CHROMIUM_EXECUTABLE ? {executablePath:process.env.LIANBAN_CHROMIUM_EXECUTABLE} : {channel:"chrome"})});
+  try {
+    const page=await browser.newPage({viewport:{width:1440,height:1100},deviceScaleFactor:1});
+    const pageErrors=[], unexpectedAPIs=[]; page.on('pageerror',e=>pageErrors.push(e.message));
+    const html=fs.readFileSync(path.join(root,'web/index.html'),'utf8');
+    await page.route('**/*', async route=>{
+      const url=new URL(route.request().url());
+      if(url.hostname!=='ladder.test') return route.abort();
+      if(url.pathname==='/') return route.fulfill({status:200,contentType:'text/html',body:html});
+      if(url.pathname.startsWith('/api/')) {
+        let payload;
+        if(url.pathname==='/api/meta') payload=meta;
+        else if(url.pathname==='/api/date') payload=data;
+        else if(url.pathname==='/api/date/limit-down') payload={date:data.date,data_status:'ok',stats:{total:0},rows:[]};
+        else if(url.pathname==='/api/site-links') payload={links:{}};
+        else if(url.pathname==='/api/shareholder-alerts') payload={rows:[]};
+        else if(url.pathname==='/api/announcement/popup') payload={show:false,cached:true,history:[]};
+        else if(url.pathname==='/api/intraday/stock') payload={date:data.date,stock:rows.find(row=>row.code===url.searchParams.get('code')),previous_close:10,points:[],auction:{status:'unavailable',points:[]},needs_collection:false};
+        else {unexpectedAPIs.push(url.pathname);return route.fulfill({status:404,contentType:'application/json',body:JSON.stringify({error:'Unmocked test endpoint'})});}
+        return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(payload)});
+      }
+      const file=path.join(root,'web',decodeURIComponent(url.pathname));
+      if(!file.startsWith(path.join(root,'web')+path.sep)||!fs.existsSync(file)) return route.fulfill({status:404,body:''});
+      const mime=file.endsWith('.css')?'text/css':file.endsWith('.js')?'application/javascript':file.endsWith('.woff2')?'font/woff2':'application/octet-stream';
+      return route.fulfill({status:200,contentType:mime,body:fs.readFileSync(file)});
+    });
+    await page.goto('http://ladder.test/?date=2026-12-04');
+    await page.waitForFunction(()=>document.querySelectorAll('.daily-ladder-stock').length===6);
+    assert.equal(await page.locator('#error-banner').isVisible(),false,'the complete application initializes successfully');
+    const codes=()=>page.locator('.daily-ladder-stock').evaluateAll(nodes=>nodes.map(node=>node.dataset.cardCode));
+    assert.deepEqual(await codes(),['000001','000006','000005','000002','000004','000003']);
+    assert.equal(await page.locator('[data-grouping]').count(),0,'four removed layout controls must not appear');
+    for (const [code, statusClass] of [['000002','latest-limit-up'], ['000005','blacklisted-stock']]) {
+      const expected = await page.evaluate(statusClass => {
+        const reference = document.createElement('li');
+        reference.className = `industry-stock ${statusClass}`;
+        document.body.append(reference);
+        const background = getComputedStyle(reference).backgroundColor;
+        reference.remove();
+        return background;
+      }, statusClass);
+      const actual = await page.locator(`.daily-ladder-stock[data-card-code="${code}"]`).evaluate(node=>getComputedStyle(node).backgroundColor);
+      assert.equal(actual, expected, `the ladder preserves the existing ${statusClass} background`);
+    }
+    const highCodes=()=>page.locator('.daily-ladder-stock.is-ladder-highlighted').evaluateAll(nodes=>nodes.map(node=>node.dataset.cardCode).sort());
+    await page.locator('[data-ladder-kind="industry"][data-ladder-value="电力"]').first().hover();
+    assert.deepEqual(await highCodes(),['000001','000003','000006']);
+    await page.waitForFunction(()=>Number(getComputedStyle(document.querySelector('.daily-ladder-stock[data-card-code="000002"]')).opacity)<0.5);
+    await page.mouse.move(2,2);
+    assert.equal(await page.locator('.is-ladder-dimmed,.is-ladder-highlighted').count(),0,'moving away restores all stocks');
+    await page.locator('[data-ladder-kind="region"][data-ladder-value="广西"]').first().focus();
+    assert.deepEqual(await highCodes(),['000001','000002'],'keyboard focus shares the same highlighting');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('.is-ladder-dimmed,.is-ladder-highlighted').count(),0);
+    await page.locator('[data-ladder-kind="pinyin"][data-ladder-value="HY"]').first().hover();
+    assert.deepEqual(await highCodes(),['000001','000002','000003']);
+    await page.locator('#daily-ladder-filter-industry').selectOption('光伏');
+    assert.deepEqual(await codes(),['000002','000003']);
+    await page.locator('#daily-ladder-filter-region').selectOption('广西');
+    assert.deepEqual(await codes(),['000002']);
+    assert.equal(await page.locator('#date-result-count-up').textContent(),'1');
+    await page.locator('#daily-ladder-filter-industry').selectOption('医药');
+    assert.deepEqual(await codes(),[]);
+    assert.match(await page.locator('#daily-ladder-results').textContent(),/没有符合筛选条件/);
+    await page.locator('[data-ladder-reset]').click();
+    assert.equal((await codes()).length,6);
+    assert.equal(await page.locator('#daily-ladder-filter-region').inputValue(),'');
+    await page.evaluate(()=>document.fonts.ready);
+    await page.locator('#date-results-panel').screenshot({path:path.join(output,'lianban-daily-ladder-desktop.png')});
+    const industryColor=await page.locator('[data-ladder-kind="industry"][data-ladder-value="电力"]').first().evaluate(node=>getComputedStyle(node).backgroundColor);
+    const regionColor=await page.locator('[data-ladder-kind="region"][data-ladder-value="广西"]').first().evaluate(node=>getComputedStyle(node).backgroundColor);
+    assert.notEqual(industryColor,regionColor,'industry and region metadata are independently colored');
+    await page.setViewportSize({width:390,height:844});
+    const overflow=await page.locator('.daily-ladder').evaluate(node=>({scroll:node.scrollWidth,client:node.clientWidth}));
+    assert.ok(overflow.scroll<=overflow.client+1,`mobile ladder overflow ${JSON.stringify(overflow)}`);
+    await page.locator('#date-results-panel').screenshot({path:path.join(output,'lianban-daily-ladder-mobile.png')});
+    assert.deepEqual(pageErrors,[]);
+    assert.deepEqual(unexpectedAPIs,[],'only expected local test endpoints are requested');
+    console.log('Browser PASS: single ladder; industry/region/pinyin hover; focus/Escape; intersecting filters; empty/reset; counts; desktop/mobile fit.');
+    console.log('Screenshots:',output);
+  } finally {await browser.close();}
+})().catch(error=>{console.error(error);process.exitCode=1;});

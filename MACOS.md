@@ -34,3 +34,9 @@ bash "$HOME/Downloads/lianban-install.sh"
 `macos-runtimes.json` 固定 Astral Python Standalone 20261026 的 CPython 3.13.18 双架构来源及 SHA-256。`tools/build_macos.py` 在完整分发清单的基础上移除 Windows Python 包，放入对应 Mac 运行环境并重新生成该包的 BUNDLE.json；全部原业务基线仍验证。运行环境内包含其许可证和第三方许可。
 
 GitHub Actions 的 `Mac installation acceptance` 分别在 Apple 芯片及 Intel macOS 15 上构建、干净安装、校验、启动、重复启动、端口占用、查询、字体图片、个人数据和停止流程。每个架构单独产出安装包和校验文件。通过自动验收不代表所有 macOS 版本、Safari 触控板操作及下载隔离提示均已实机验收。
+
+## 原生独立窗口
+
+`macos_app/` 保存 AppKit／WKWebView 窗口宿主、导航及服务归属规则和应用图标。`tools/build_macos_app.py arm64 --app-only` 构建签名应用；验收后用 `--package-only` 生成 DMG。默认图标资源已提供；修改矢量图标后可运行 `tools/render_macos_icon.py` 重新生成 PNG／ICNS（渲染阶段需要 Pillow）。
+
+应用内部启动入口始终使用 `--no-browser`。站内新窗口仍属于本应用，外部网站仅在主动点击时打开。退出只停止已校验的本应用服务实例，数据库继续保存在所选目录。发布安装包前需要检查实际 Mac 窗口、图标、导入导出、退出和再次启动；本地临时签名不等于 Apple 公证。

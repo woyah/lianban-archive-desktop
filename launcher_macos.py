@@ -82,6 +82,8 @@ def main():
         args = [sys.executable, str(ROOT / 'desktop.py'), 'serve', '--port', str(port)]
         if options.no_updates:
             args.append('--no-updates')
+        # Runtime logs and lifecycle state stay local even with an external database.
+        (ROOT / 'data').mkdir(exist_ok=True)
         with (ROOT / 'data/server.log').open('ab') as out, (ROOT / 'data/server-error.log').open('ab') as err:
             process = subprocess.Popen(args, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=out, stderr=err,
                                        start_new_session=True)

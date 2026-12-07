@@ -146,7 +146,6 @@ function updateURL({replace = false} = {}) {
   if (state.tab === "abnormal") abnormalPage.urlParams(params);
   if (state.tab === "seven") params.set("view", "777");
   if (state.tab === "tags") { params.set("view", "tags"); if (state.tagManagerName) params.set("tag", state.tagManagerName); }
-  if (state.tab === "date" && ["region", "pinyin", "code"].includes(state.grouping)) params.set("layout", state.grouping);
   const url = `${location.pathname}${params.size ? `?${params}` : ""}`;
   if (url === `${location.pathname}${location.search}`) return;
   if (replace) history.replaceState(null, "", url);
@@ -1603,7 +1602,7 @@ function renderDateDetails(up = state.dateQuery === String(getDateQuery()) ? sta
   const loading = !data && Boolean(down ? entry?.pending : $("trade-date").value && !failedUp);
   const total = down ? data?.stats?.total : data ? rows.length : null;
   const label = !down ? "涨停" : data?.source_excludes_st && !state.excludeST ? "非 ST 跌停" : "跌停";
-  $("date-result-count-up").textContent = numberValue(up ? (up.rows || []).length : null);
+  $("date-result-count-up").textContent = numberValue(up ? dailyLadderRows(up.rows || []).length : null);
   area.setAttribute("aria-busy", String(loading));
   if (down) {
     const time = data?.fetched_at?.slice(11, 19);
@@ -1616,11 +1615,10 @@ function renderDateDetails(up = state.dateQuery === String(getDateQuery()) ? sta
     : !rows.length || ["partial", "incomplete"].includes(state.meta?.coverage?.status));
   const suspendedRows = down ? [] : data?.suspended_rows || [];
   const options = {highlightLatest: !down && !data?.provisional, limitDown: down, suspendedRows};
-  area.innerHTML = loading ? loadingHTML() : rows.length || suspendedRows.length ? renderIndustryColumns(rows, data.tag_board_counts, options)
+  area.innerHTML = loading ? loadingHTML() : rows.length || suspendedRows.length ? (down ? renderIndustryColumns(rows, data.tag_board_counts, options) : renderDailyLadder(rows, options))
     : failedUp ? emptyHTML("未能加载这个交易日", "请检查本地服务或点击上方「重新加载」。", "calendar")
     : emptyHTML(!$("trade-date").value ? "请选择查询日期" : down && total == null ? "暂无可用跌停数据" : `没有符合条件的${label}记录`,
       data?.coverage_note || (down ? "选择交易日查看跌停明细。" : "这个日期可能不是交易日、尚未收录，或没有满足当前筛选条件的股票。"), "calendar");
-  document.querySelectorAll("[data-grouping]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.grouping === state.grouping)));
   updateIndustryNavigation();
   if (typeof StockCardCharts !== "undefined") StockCardCharts.mount(area, down ? "" : data?.date, down ? [] : rows, requestMinuteData, state.meta?.minute_dates || []);
 }
@@ -1920,7 +1918,7 @@ function renderShareholderIcon(stock) {
   return `<button type="button" class="shareholder-icon${active ? " has-shareholder-alert" : ""}" data-shareholder-code="${escapeHTML(stock.code)}" aria-label="查看${escapeHTML(stock.name || stock.code)}的共同股东"${active ? ' aria-description="所选交易日有未屏蔽的共同股东同涨停"' : ""} aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6M21 20v-2a6 6 0 0 0-4-5"/></svg></button>`;
 }
 
-function renderStockCard(row, {highlightLatest = true, detailDate = "", leaderRank = null, leaderDetail = "", showFirstTime = true} = {}) {
+function renderStockCard(row, {highlightLatest = true, detailDate = "", leaderRank = null, leaderDetail = "", showFirstTime = true, ladder = false, pinyinGroups = []} = {}) {
   const location = regionLabel(row);
   const tags = stockTags(row).map(tag => detailDate ? [...tagAncestors(tag).reverse(), tag].join(" / ") : tag);
   const highlighted = highlightLatest && !row.suspended && row.date !== state.meta?.latest_date && latestLimitUp(row);
@@ -1938,7 +1936,7 @@ function renderStockCard(row, {highlightLatest = true, detailDate = "", leaderRa
   const time = escapeHTML(row.first_time || lastLimitDownTime || "");
   const timeLabel = lastLimitDownTime ? "最后跌停" : `首次${direction}`;
   const timeHTML = showFirstTime && !row.suspended ? `<time class="stock-first-time"${time ? ` datetime="${time}"` : ""} title="${time ? `${timeLabel}时间：${time}` : `${timeLabel}时间暂缺`}">${lastLimitDownTime ? "末封 " : ""}${time || "—"}</time>` : "";
-  return `<li class="industry-stock ${highlighted ? "latest-limit-up" : ""}${blacklisted ? " blacklisted-stock" : ""}${leaderRank !== null ? " date-leader-stock" : ""}" data-card-code="${escapeHTML(row.code)}"><div class="industry-stock-top">${leaderRank !== null ? `<span class="date-leader-rank">${leaderRank}</span>` : ""}${stockName}${detailDate || !archiveEntry ? "" : renderShareholderIcon(row)}${row.has_convertible_bond === true ? '<span class="stock-blacklist-badge stock-bond-badge" aria-label="可转债正股" title="可转债正股">债</span>' : ""}${blacklisted ? '<span class="stock-blacklist-badge">黑名单</span>' : ""}${timeHTML}</div>${highlighted ? latestLimitBadge(row) : ""}<div class="industry-stock-meta"><span class="row-stock-code">${escapeHTML(row.code)}</span><span class="stock-initials" title="股票名称首字母：${escapeHTML(initials || "暂未获取")}">${escapeHTML(initials || "—")}</span><span class="stock-location">${escapeHTML(location)}</span></div>${leaderDetail ? `<div class="date-leader-detail">${leaderDetail}</div>` : ""}${sealBadge}${row.suspended ? renderSuspensionNote(row) : ""}<div class="stock-tags">${tags.map(tag => `<span class="stock-tag">${escapeHTML(tag)}</span>`).join("") || '<span class="stock-tag-empty">暂无标签</span>'}${archiveEntry && !detailDate && canEditTags() ? `<button type="button" class="edit-stock-tags" data-edit-stock-tags="${escapeHTML(row.code)}" aria-label="编辑${escapeHTML(row.name)}标签">编辑</button>` : ""}</div>${archiveEntry ? `<div class="stock-note-row" data-note-code="${escapeHTML(row.code)}">${note}</div>` : ""}</li>`;
+  return `<li class="industry-stock ${highlighted ? "latest-limit-up" : ""}${blacklisted ? " blacklisted-stock" : ""}${leaderRank !== null ? " date-leader-stock" : ""}${ladder ? " daily-ladder-stock" : ""}"${ladder ? ` data-ladder-tags="${escapeHTML(JSON.stringify(dailyLadderTags(row)))}" data-ladder-region="${escapeHTML(row.registered_province ? location : "")}" data-ladder-initials="${escapeHTML(initials)}"` : ""} data-card-code="${escapeHTML(row.code)}"><div class="industry-stock-top">${leaderRank !== null ? `<span class="date-leader-rank">${leaderRank}</span>` : ""}${stockName}${detailDate || !archiveEntry ? "" : renderShareholderIcon(row)}${row.has_convertible_bond === true ? '<span class="stock-blacklist-badge stock-bond-badge" aria-label="可转债正股" title="可转债正股">债</span>' : ""}${blacklisted ? '<span class="stock-blacklist-badge">黑名单</span>' : ""}${timeHTML}</div>${highlighted ? latestLimitBadge(row) : ""}<div class="industry-stock-meta"><span class="row-stock-code">${escapeHTML(row.code)}</span><span class="stock-initials" title="股票名称首字母：${escapeHTML(initials || "暂未获取")}">${ladder && initials ? [...initials].map(letter => dailyLadderAttribute("pinyin", letter, "ladder-initial")).join("") : escapeHTML(initials || "—")}</span>${ladder && row.registered_province ? dailyLadderAttribute("region", location, "stock-location") : `<span class="stock-location">${escapeHTML(location)}</span>`}</div>${ladder ? `<div class="daily-ladder-pinyin-groups">${pinyinGroups.filter(([token]) => initials.includes(token)).map(([token]) => dailyLadderAttribute("pinyin", token, "ladder-pinyin-group")).join("")}</div>` : ""}${leaderDetail ? `<div class="date-leader-detail">${leaderDetail}</div>` : ""}${sealBadge}${row.suspended ? renderSuspensionNote(row) : ""}<div class="stock-tags">${tags.map(tag => ladder ? renderDailyLadderTag(tag) : `<span class="stock-tag">${escapeHTML(tag)}</span>`).join("") || '<span class="stock-tag-empty">暂无标签</span>'}${archiveEntry && !detailDate && canEditTags() ? `<button type="button" class="edit-stock-tags" data-edit-stock-tags="${escapeHTML(row.code)}" aria-label="编辑${escapeHTML(row.name)}标签">编辑</button>` : ""}</div>${archiveEntry ? `<div class="stock-note-row" data-note-code="${escapeHTML(row.code)}">${note}</div>` : ""}</li>`;
 }
 
 function renderSuspensionNote(row) {
@@ -2090,6 +2088,136 @@ function renderIndustryColumns(rows, dailyTagBoards = null, {highlightLatest = t
   const aboveHints = `<div class="matrix-above-hints" role="group" aria-label="上方高位股票指引" hidden>${columns.map(({labels}, index) => `<button type="button" data-above-column="${index}" hidden><span class="matrix-above-label">↑ ${escapeHTML(labels.join(" / "))}</span><span class="matrix-above-count"></span></button>`).join("")}</div>`;
   const stockTotal = suspendedRows.length ? `<strong>${rows.length - suspendedRows.length}</strong> 只涨停 · <strong>${suspendedRows.length}</strong> 只停牌` : `<strong>${rows.length}</strong> 只股票`;
   return `<div class="industry-board-summary"><span><strong>${groupCount}</strong> 个${groupType} · ${stockTotal}${matchingMode ? `<span class="multi-tag-note"> · ${matchingHint}</span>` : ""}${mergeHint}${highlightLatest && rows[0]?.date !== state.meta?.latest_date ? latestPriorityNote(false) : ""}</span><div class="industry-board-controls"><span class="industry-scroll-hint">按住 Shift + 滚轮可左右滑动</span><button type="button" class="icon-button" data-industry-scroll="-1" aria-label="查看左侧分组">←</button><button type="button" class="icon-button" data-industry-scroll="1" aria-label="查看右侧分组">→</button></div></div>${aboveHints}<div class="industry-board" role="region" aria-label="按${groupType}分列、按连板高度分行的股票" tabindex="0"><div class="board-comparison" style="--matrix-columns:${columns.length}">${sections}</div></div>`;
+}
+
+function dailyLadderTags(row) {
+  return [...new Set(allStockTags(row).flatMap(tag => [...tagAncestors(tag).reverse(), tag]))];
+}
+
+function dailyLadderRows(rows, filters = state.dailyLadderFilters || {}) {
+  const unique = new Map();
+  for (const row of rows || []) if (!unique.has(String(row.code))) unique.set(String(row.code), row);
+  return [...unique.values()].filter(row => {
+    const tags = dailyLadderTags(row);
+    return (!filters.industry || (filters.industry === "暂无标签" ? !tags.length : tags.includes(filters.industry)))
+      && (!filters.region || regionLabel(row) === filters.region);
+  });
+}
+
+function dailyLadderPinyinGroups(rows) {
+  const groups = new Map();
+  for (const row of dailyLadderRows(rows, {})) {
+    const initials = nameInitials(row) || "#";
+    if (!groups.has(initials)) groups.set(initials, []);
+    groups.get(initials).push(row);
+  }
+  return orderPinyinGroups(groups, "#");
+}
+
+function dailyLadderHue(kind, value) {
+  let hash = 0;
+  for (const letter of `${kind}:${value}`) hash = (Math.imul(hash, 31) + letter.codePointAt(0)) | 0;
+  return (hash >>> 0) % 360;
+}
+
+function dailyLadderAttribute(kind, value, className = "") {
+  const label = {industry: "行业", region: "地区", pinyin: "拼音"}[kind];
+  return `<span class="ladder-attribute ${className}" data-ladder-kind="${kind}" data-ladder-value="${escapeHTML(value)}" style="--ladder-hue:${dailyLadderHue(kind, value)}" tabindex="0" aria-label="${label}：${escapeHTML(value)}，聚焦查看相同属性股票">${escapeHTML(value)}</span>`;
+}
+
+function renderDailyLadderTag(tag) {
+  return `<span class="daily-ladder-tag-path">${[...tagAncestors(tag).reverse(), tag].map(name => dailyLadderAttribute("industry", name, "stock-tag")).join('<span class="daily-ladder-path-divider" aria-hidden="true">/</span>')}</span>`;
+}
+
+function renderDailyLadderFilters(rows) {
+  const selected = state.dailyLadderFilters || {};
+  const industries = new Map(), regions = new Map();
+  for (const row of rows) {
+    const tags = dailyLadderTags(row);
+    for (const tag of tags.length ? tags : ["暂无标签"]) industries.set(tag, (industries.get(tag) || 0) + 1);
+    const region = regionLabel(row);
+    regions.set(region, (regions.get(region) || 0) + 1);
+  }
+  const select = (kind, label, counts) => {
+    const value = selected[kind] || "";
+    if (value && !counts.has(value)) counts.set(value, 0);
+    const options = [...counts].sort((a, b) => (kind === "industry" ? compareTags(a[0], b[0]) : 0) || a[0].localeCompare(b[0], "zh-CN"));
+    return `<label for="daily-ladder-filter-${kind}"><span>${label}</span><select id="daily-ladder-filter-${kind}" data-ladder-filter="${kind}" aria-controls="daily-ladder-results"><option value="">全部${label}</option>${options.map(([name, count]) => `<option value="${escapeHTML(name)}"${name === value ? " selected" : ""}>${escapeHTML(name)}${count ? `（${count}）` : "（当日无记录）"}</option>`).join("")}</select></label>`;
+  };
+  return `<div class="daily-ladder-filters" role="group" aria-label="涨停明细筛选">${select("industry", "行业", industries)}${select("region", "地区", regions)}<button type="button" class="button secondary small" data-ladder-reset${selected.industry || selected.region ? "" : " disabled"}>清空筛选</button><span class="daily-ladder-filter-hint">行业与地区同时选择时取交集</span></div>`;
+}
+
+function renderDailyLadder(rows, {highlightLatest = true, suspendedRows = []} = {}) {
+  const allRows = dailyLadderRows([...rows, ...suspendedRows], {});
+  const visible = dailyLadderRows(allRows);
+  // Keep the full day's matching vocabulary when filters hide some peers.
+  const pinyinGroups = dailyLadderPinyinGroups(allRows).filter(([token, stocks]) => token.length > 1 && stocks.length > 1);
+  const heights = [...new Set(visible.map(row => Math.max(0, Number(row.boards) || 0)))].sort((a, b) => b - a);
+  const sections = heights.map(height => {
+    const tier = visible.filter(row => Math.max(0, Number(row.boards) || 0) === height).sort(compareStockFirstTime);
+    const label = height === 0 ? "板数待核实" : height === 1 ? "首板" : `${height} 板`;
+    return `<section class="daily-ladder-tier" data-board-height="${height}" aria-label="${label}，${boardStockCount(tier, `${tier.length} 只股票`)}"><header class="daily-ladder-tier-heading"><h4>${label}</h4><span>${boardStockCount(tier, `${tier.length} 只股票`).replace(/\d+/g, "<strong>$&</strong>")}</span>${stockSessionSummary(tier)}</header><ul class="daily-ladder-stocks">${tier.map(row => renderStockCard(row, {highlightLatest, ladder: true, pinyinGroups})).join("")}</ul></section>`;
+  }).join("");
+  const suspended = visible.filter(row => row.suspended).length;
+  const total = allRows.filter(row => !row.suspended).length;
+  const count = `<strong>${visible.length - suspended}</strong> 只涨停${suspended ? ` · <strong>${suspended}</strong> 只停牌` : ""}`;
+  return `<div class="daily-ladder">${renderDailyLadderFilters(allRows)}<div class="daily-ladder-summary"><span>连板天梯 · ${count}<span class="daily-ladder-total"> / 当日 ${total} 只涨停</span></span><span data-ladder-highlight-status role="status" aria-live="polite">悬停行业、地区或拼音查看关联股票</span></div><div id="daily-ladder-results">${sections || '<div class="empty-state"><h4>没有符合筛选条件的股票</h4><p>可切换行业、地区，或清空筛选查看全部股票。</p></div>'}</div></div>`;
+}
+
+function setDailyLadderHighlight(area, kind = "", value = "") {
+  const cards = [...area.querySelectorAll(".daily-ladder-stock")];
+  const matching = cards.map(card => {
+    if (!value) return false;
+    if (kind === "industry") return JSON.parse(card.dataset.ladderTags || "[]").includes(value);
+    if (kind === "region") return card.dataset.ladderRegion === value;
+    if (kind === "pinyin") return card.dataset.ladderInitials.includes(value.toUpperCase());
+    return false;
+  });
+  const count = matching.filter(Boolean).length;
+  cards.forEach((card, index) => {
+    card.classList.toggle("is-ladder-highlighted", count > 0 && matching[index]);
+    card.classList.toggle("is-ladder-dimmed", count > 0 && !matching[index]);
+  });
+  const status = area.querySelector("[data-ladder-highlight-status]");
+  if (status) status.textContent = count ? `${{industry: "行业", region: "地区", pinyin: "拼音"}[kind]}：${value} · ${count} 只关联股票` : "悬停行业、地区或拼音查看关联股票";
+  return count;
+}
+
+function bindDailyLadder(area) {
+  const attribute = target => {
+    const node = target?.closest?.("[data-ladder-kind]");
+    return node && area.contains(node) ? node : null;
+  };
+  const highlight = node => setDailyLadderHighlight(area, node?.dataset.ladderKind, node?.dataset.ladderValue);
+  area.addEventListener("pointerover", event => {
+    const node = attribute(event.target);
+    if (node) highlight(node);
+  });
+  area.addEventListener("pointerout", event => {
+    if (!attribute(event.target)) return;
+    highlight(attribute(event.relatedTarget) || attribute(document.activeElement));
+  });
+  area.addEventListener("focusin", event => highlight(attribute(event.target)));
+  area.addEventListener("focusout", event => highlight(attribute(event.relatedTarget)));
+  area.addEventListener("keydown", event => {
+    if (event.key === "Escape" && attribute(event.target)) {
+      event.target.blur();
+      highlight(null);
+    }
+  });
+  area.addEventListener("change", event => {
+    const select = event.target.closest("[data-ladder-filter]");
+    if (!select) return;
+    (state.dailyLadderFilters ||= {})[select.dataset.ladderFilter] = select.value;
+    renderDateDetails(state.dateData);
+    $(select.id)?.focus({preventScroll: true});
+  });
+  area.addEventListener("click", event => {
+    if (!event.target.closest("[data-ladder-reset]")) return;
+    state.dailyLadderFilters = {};
+    renderDateDetails(state.dateData);
+    $("daily-ladder-filter-industry")?.focus({preventScroll: true});
+  });
 }
 
 function toggleIndustryCellSort(button) {
@@ -5648,13 +5776,7 @@ $("date-table-area").addEventListener("click", (event) => {
   const board = $("date-table-area").querySelector(".industry-board");
   if (button && board) board.scrollBy({ left: Number(button.dataset.industryScroll) * (board.clientWidth - 25), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
 });
-document.querySelectorAll("[data-grouping]").forEach(button => button.addEventListener("click", () => {
-  if (state.grouping === button.dataset.grouping) return;
-  state.grouping = button.dataset.grouping;
-  if (state.dateDetail !== "down" && state.dateData && state.dateQuery === String(getDateQuery())) renderDate(state.dateData);
-  else renderDateDetails();
-  updateURL();
-}));
+bindDailyLadder($("date-table-area"));
 $("date-detail-tabs").addEventListener("click", event => {
   const button = event.target.closest("[data-date-detail]");
   if (!button || (state.dateDetail || "up") === button.dataset.dateDetail) return;
@@ -5981,7 +6103,7 @@ async function restoreFromURL({remember = false} = {}) {
     tradeDate.value = resolveDate(archiveDates);
   }
   const layout = params.get("layout");
-  if (view === "date" || layout !== null) state.grouping = ["region", "pinyin", "code"].includes(layout) ? layout : "industry";
+  if (view === "date" || layout !== null) state.grouping = "industry";
   for (const [param, field, id] of STOCK_FILTERS) {
     $(id).checked = state[field] = readStockFilter(param, params.get(param));
   }

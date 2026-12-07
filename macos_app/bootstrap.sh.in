@@ -1,0 +1,73 @@
+#!/bin/bash
+set -euo pipefail
+resources="$(cd -- "$(dirname -- "$0")" && pwd)"
+base="$HOME/Library/Application Support/LianbanArchive"
+version="@VERSION@"
+bundle_id="@BUNDLE_ID@"
+[ "$(uname -s)" = Darwin ]
+arch="$(uname -m)"
+if [ "$(sysctl -n hw.optional.arm64 2>/dev/null || true)" = 1 ]; then arch=arm64; fi
+if [ "$arch" != arm64 ]; then echo '此安装包用于 Apple 芯片 Mac。' >&2; exit 1; fi
+if [ -e "$base" ] && [ ! -f "$base/managed-project.txt" ] && [ -n "$(ls -A "$base")" ]; then
+  echo '不能接管未识别的安装目录。' >&2; exit 1
+fi
+if [ -f "$base/managed-project.txt" ] && [ "$(cat "$base/managed-project.txt")" != lianban-archive-desktop-macos ]; then
+  echo '安装目录属于其他项目。' >&2; exit 1
+fi
+mkdir -p "$base/versions" "$base/snapshots"
+if [ ! -f "$base/managed-project.txt" ]; then printf '%s\n' lianban-archive-desktop-macos > "$base/managed-project.txt"; fi
+exec 3>&1
+exec >>"$base/native-launcher.log" 2>&1
+emit_ready() {
+  "$current/.runtime/macos/python/bin/python3" - "$current" >&3 <<'PYREADY'
+from pathlib import Path
+import json,sys
+root=Path(sys.argv[1]).resolve();sys.path.insert(0,str(root))
+import launcher_macos
+record=launcher_macos.session()
+if not record: raise RuntimeError("The local service is not ready")
+value={key:record[key] for key in ('pid','port','project_key','instance_id')}
+value.update(address=f"http://127.0.0.1:{record['port']}",root=str(root))
+print(json.dumps(value))
+PYREADY
+}
+start_current() {
+  "$current/launcher-macos.command" start --no-browser
+  emit_ready
+}
+compare_versions() {
+  local -a left right
+  local index a b
+  IFS=. read -r -a left <<< "$1"
+  IFS=. read -r -a right <<< "$2"
+  for index in 0 1 2 3; do
+    a=$((10#${left[$index]:-0})); b=$((10#${right[$index]:-0}))
+    if [ "$a" -gt "$b" ]; then echo 1; return; fi
+    if [ "$a" -lt "$b" ]; then echo -1; return; fi
+  done
+  echo 0
+}
+if [ -f "$base/active.txt" ]; then
+  relative="$(cat "$base/active.txt")"
+  case "$relative" in versions/*/lianban-archive-desktop) ;; *) echo '原安装记录无效。' >&2; exit 1 ;; esac
+  case "/$relative/" in */../*|*/./*) echo '原安装记录无效。' >&2; exit 1 ;; esac
+  current="$(cd -- "$base/$relative" && pwd -P)"
+  case "$current" in "$base"/versions/*/lianban-archive-desktop) ;; *) echo '原安装目录无效。' >&2; exit 1 ;; esac
+  installed="$(/usr/bin/plutil -extract version raw -o - "$current/VERSION.json")"
+  if [[ ! "$installed" =~ ^20[0-9]{2}\.[0-9]{2}\.[0-9]{2}(\.[0-9]+)?$ ]]; then echo '原安装版本无效。' >&2; exit 1; fi
+  comparison="$(compare_versions "$installed" "$version")"
+  if [ "$comparison" = 1 ]; then start_current; exit 0; fi
+  if [ "$comparison" = 0 ]; then
+    installed_bundle="$(/usr/bin/plutil -extract id raw -o - "$current/BUNDLE.json")"
+    if [ "$installed_bundle" != "$bundle_id" ]; then echo '同版号的程序内容不同，请使用新的版本号，原安装已保留。' >&2; exit 1; fi
+    start_current; exit 0
+  fi
+fi
+(cd -- "$resources"; /usr/bin/shasum -a 256 -c payload.sha256)
+stage="$(mktemp -d "$base/versions/${version}-arm64.local.XXXXXX")"
+/usr/bin/tar -xzf "$resources/@ARCHIVE@" -C "$stage"
+root="$stage/lianban-archive-desktop"
+"$root/launcher-macos.command" verify
+"$root/.runtime/macos/python/bin/python3" "$root/macos_upgrade.py" "$base" --no-browser
+current="$(cd -- "$base/$(cat "$base/active.txt")" && pwd -P)"
+emit_ready
