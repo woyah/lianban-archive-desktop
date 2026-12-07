@@ -67,22 +67,30 @@ assert.match(html, /data-ladder-kind="pinyin" data-ladder-value="HY"/);
 assert.match(html, /data-ladder-kind="pinyin" data-ladder-value="H"/);
 assert.match(html, /data-ladder-kind="industry" data-ladder-value="电力"/);
 assert.match(html, /data-ladder-kind="region" data-ladder-value="广西"/);
+const firstCard = html.split('data-card-code="000001"')[1].split('</li>')[0];
+assert.match(firstCard, /class="stock-tags"[\s\S]*data-ladder-kind="industry"[\s\S]*class="daily-ladder-ths"[\s\S]*data-ths-industry-code="000001"[\s\S]*class="stock-note-row"/);
 
 function classList() {
   const values = new Set();
   return {contains: name => values.has(name), toggle(name, enabled) {if (enabled) values.add(name); else values.delete(name);}};
 }
+const f10 = {"000001": "电力", "000002": "电力", "000005": "医药"};
 const cards = rows.map(row => ({dataset: {
   ladderTags: JSON.stringify(Array.from(context.dailyLadderTags(row))),
   ladderRegion: row.registered_province ? context.regionLabel(row) : "",
   ladderInitials: context.nameInitials(row),
-}, classList: classList()}));
+}, classList: classList(), querySelector: selector =>
+  selector === '[data-ladder-kind="ths-industry"]' && f10[row.code] ? {dataset: {ladderValue: f10[row.code]}} : null}));
 const status = {textContent: ""};
 const area = {querySelectorAll: () => cards, querySelector: () => status};
 const highlighted = () => rows.filter((_, i) => cards[i].classList.contains("is-ladder-highlighted")).map(row => row.code);
 context.setDailyLadderHighlight(area, "industry", "电力");
 assert.deepEqual(highlighted(), ["000003", "000001"]);
 assert.ok(cards[3].classList.contains("is-ladder-dimmed"), "nonmatching stocks dim instead of disappearing");
+context.setDailyLadderHighlight(area, "ths-industry", "电力");
+assert.deepEqual(highlighted(), ["000001", "000002"]);
+assert.ok(cards[0].classList.contains("is-ladder-dimmed"), "the F10 badge matches stocks using their F10 industry");
+assert.equal(status.textContent, "同花顺行业：电力 · 2 只关联股票");
 context.setDailyLadderHighlight(area, "region", "广西");
 assert.deepEqual(highlighted(), ["000001", "000002"], "switching attributes clears the previous highlight");
 assert.ok(cards[0].classList.contains("is-ladder-dimmed"));

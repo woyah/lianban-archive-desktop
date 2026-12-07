@@ -202,4 +202,15 @@ element("trade-date").value = first;
   assert.equal(element("date-result-count-up").textContent, "0");
   assert.match(area.innerHTML, /data-board-height="3"[\s\S]*data-card-code="000321"/);
   assert.doesNotMatch(area.innerHTML, /没有符合条件的涨停记录/);
+
+  const industry = {dataset: {thsIndustryCode: "000321"}};
+  area.querySelectorAll = selector => selector === "[data-ths-industry-code]" ? [industry] : [];
+  const industryLoad = context.loadDailyLadderIndustries(area);
+  const industryRequest = pending.shift();
+  assert.match(industryRequest.path, /codes=000321$/);
+  industryRequest.resolve({industries: {"000321": {name: "电力<&", stale: true}}});
+  await industryLoad;
+  const hue = context.dailyLadderHue("industry", "电力<&");
+  assert.match(industry.innerHTML, new RegExp(`class="ladder-attribute stock-tag" data-ladder-kind="ths-industry" data-ladder-value="电力&lt;&amp;" style="--ladder-hue:${hue}" tabindex="0"`));
+  assert.match(industry.innerHTML, /<span class="stock-tag-empty">缓存<\/span>/);
 })().catch(error => { console.error(error); process.exitCode = 1; });
