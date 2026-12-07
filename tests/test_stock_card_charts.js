@@ -100,6 +100,12 @@ assert.ok(Math.abs(without1300.dayX(121) - without1300.dayX(120) - without1300.m
 assert.equal(pathCommands(without1300, 'price'), 'MLMLL', 'minute-end data connects directly to 13:01');
 const incompleteLunch = allDay({...joinedDay, points: joinedDay.points.filter(point => point.time !== '11:30')});
 assert.equal(pathCommands(incompleteLunch, 'price'), 'MLMML', 'a missing trading minute near lunch still breaks the line');
+const preview = {svg: chartHTML(joinedDay)};
+assert.equal((preview.svg.match(/class="card-chart-frame"/g) || []).length, 1, 'the card preview has one frame');
+assert.doesNotMatch(preview.svg, /card-chart-session-gap/);
+assert.equal(pathCommands(preview, 'auction-line'), 'MLL', 'the card preview connects the auction to the actual match');
+assert.equal(pathCommands(preview, 'price'), 'MLMLLL', 'the card preview connects the opening and lunch boundaries');
+assert.equal(pathCommands(preview, 'average'), 'MMLLL');
 
 (async () => {
   const calls = [], pending = [];

@@ -60,7 +60,7 @@
 .card-chart-divider {stroke:var(--chart-grid);stroke-width:.8}
 .card-chart-session {stroke:#8f9eb1;stroke-dasharray:3 3}
 .card-chart-frame {stroke:var(--chart-frame);stroke-width:.8}
-.card-chart-auction-zone,.card-chart-session-gap {fill:#f1f4f9}
+.card-chart-auction-zone {fill:#f1f4f9}
 .card-chart-price,.card-chart-average,.card-chart-auction-line {stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round}
 .card-chart-price {stroke:var(--chart-price)}
 .card-chart-average {stroke:var(--chart-average)}

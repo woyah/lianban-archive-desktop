@@ -64,15 +64,14 @@
   }
 
   function chartLayout(mode, width, minutes) {
-    const compact = mode === "overview", combined = mode === "day";
+    const compact = mode === "overview", combined = mode !== "auction";
     const left = compact ? 39 : 49, right = width - (compact ? 43 : 57);
     const auctionShare = compact ? .28 : width < 500 ? .26 : .21;
-    const split = mode === "auction" ? right : left + (right - left) * auctionShare;
+    const split = combined ? left + (right - left) * auctionShare : right;
     // Sources with a 13:00 sample use the same slot as 11:30. Give it the next minute position.
     const afternoonOffset = combined && minutes.some(point => point.time === "13:00") ? 1 : 0;
-    const lunch = compact ? 6 : 0;
-    const minuteStep = combined ? (right - split) / (241 + afternoonOffset) : (right - split - 8 - lunch) / 240;
-    const dayLeft = split + (combined ? minuteStep : 8);
+    const minuteStep = (right - split) / (241 + afternoonOffset);
+    const dayLeft = split + minuteStep;
     const auctionEnd = split - (combined ? 4 : 7);
     const priceTop = compact ? 13 : 22;
     const priceBottom = compact ? 111 : width < 500 ? 206 : 268;
@@ -81,10 +80,10 @@
     const bandMiddle = volumeTop + (volumeBottom - volumeTop) / 2;
     const staggerAuctionTick = combined && split - left < 68;
     const height = volumeBottom + (compact ? 20 : 28) + (staggerAuctionTick ? 14 : 0);
-    return {width, height, left, right, split, dayLeft, minuteStep, lunch, auctionEnd,
+    return {width, height, left, right, split, dayLeft, minuteStep, auctionEnd,
       afternoonOffset, priceTop, priceBottom, volumeTop, bandMiddle, volumeBottom, compact, combined, staggerAuctionTick,
       auctionX: time => left + (clockSecond(time) - AUCTION_START) / (AUCTION_END - AUCTION_START) * (auctionEnd - left),
-      dayX: (slot, afternoon = slot > 120) => dayLeft + (slot + (afternoon ? afternoonOffset : 0)) * minuteStep + (afternoon ? lunch : 0),
+      dayX: (slot, afternoon = slot > 120) => dayLeft + (slot + (afternoon ? afternoonOffset : 0)) * minuteStep,
     };
   }
 
@@ -116,12 +115,11 @@
     const layout = chartLayout(mode, width, minutes);
     const {compact, combined, height, left, right, split, dayLeft, minuteStep, auctionEnd, priceTop, priceBottom,
       volumeTop, bandMiddle, volumeBottom, auctionX, dayX, staggerAuctionTick} = layout;
-    const day = mode !== "auction";
     const previous = data.previous_close;
     const actualX = combined ? split : split - 1.5;
     const prices = [
       ...indicative.map(point => point.price), ...(actual ? [actual.price] : []),
-      ...(day ? minutes.flatMap(point => positive(point.average) ? [point.price, point.average] : [point.price]) : []),
+      ...(combined ? minutes.flatMap(point => positive(point.average) ? [point.price, point.average] : [point.price]) : []),
     ];
     const lines = compact ? 2 : 3;
     const {step, extent} = priceScale(previous, prices, lines);
@@ -136,7 +134,7 @@
     const tick = (xx, label, anchor = "middle", offset = 0) =>
       `<text x="${number(xx)}" y="${volumeBottom + (compact ? 15 : 19) + offset}" text-anchor="${anchor}">${label}</text>`;
     const guide = (xx, type = "") => `<path d="M${number(xx)} ${priceTop}V${volumeBottom}" class="card-chart-divider ${type}"/>`;
-    const frame = (x1, x2) => `<path d="M${x1} ${priceTop}H${x2}V${priceBottom}H${x1}Z M${x1} ${volumeTop}H${x2}V${volumeBottom}H${x1}Z" class="card-chart-frame"/>`;
+    const frame = `<path d="M${left} ${priceTop}H${right}V${priceBottom}H${left}Z M${left} ${volumeTop}H${right}V${volumeBottom}H${left}Z" class="card-chart-frame"/>`;
     const empty = (xx, yy, label) => `<text x="${xx}" y="${yy}" text-anchor="middle" class="card-chart-gap">${label}</text>`;
     const bar = (xx, ww, base, top, value, max, cls, label) => {
       if (!quantity(value) || value === 0) return "";
@@ -155,11 +153,11 @@
     const auctionPrices = combined && actual && lastIndicative && clockSecond(lastIndicative.time) >= AUCTION_END - 10
       ? [...indicative, actual] : indicative;
     const auctionLabels = !combined || split - left >= 150;
-    const showAuctionEmpty = !combined || width >= 640;
-    const actualBarWidth = combined ? Math.min(3, minuteStep * 1.5) : compact ? 2 : 3;
+    const showAuctionEmpty = compact || !combined || width >= 640;
+    const actualBarWidth = combined ? Math.min(3, minuteStep * 1.5) : 3;
     const actualMarker = actual ? `<circle class="card-chart-auction" cx="${actualX}" cy="${number(y(actual.price))}" r="${compact ? 2.4 : 4}"><title>09:25 正式撮合 ${number(actual.price)} 元</title></circle>` : "";
     const auctionPlot = `
-        ${combined ? guide(split, "card-chart-session") : frame(left, split)}${guide(middle, "card-chart-session")}
+        ${combined ? guide(split, "card-chart-session") : ""}${guide(middle, "card-chart-session")}
         <path d="M${left} ${bandMiddle}H${split}" class="card-chart-grid"/>
         ${pricePath(auctionPrices, point => point === actual ? actualX : auctionX(point.time), y, "price", "card-chart-auction-line")}
         ${showAuctionEmpty && !indicative.length ? empty(center, (priceTop + priceBottom) / 2 + (actual ? 12 : 0), "竞价过程暂无数据") : ""}
@@ -171,25 +169,25 @@
         ${compact || !auctionLabels ? "" : `<text x="${left + 8}" y="${volumeTop + 14}" class="card-chart-band-label">未匹配量 / 手</text>
           <text x="${left + 8}" y="${bandMiddle + 14}" class="card-chart-band-label">匹配量 / 手</text>${unmatchedAvailable && auctionMax ? `<text class="card-chart-volume-label" x="${split - 6}" y="${volumeTop + 14}" text-anchor="end">${lots(auctionMax)}</text>` : ""}
           ${auctionMax ? `<text class="card-chart-volume-label" x="${split - 6}" y="${bandMiddle + 14}" text-anchor="end">${lots(auctionMax)}</text>` : ""}`}
-        ${tick(left, "09:15", "start")}${auctionLabels ? tick(middle, "09:20") : ""}
-        ${staggerAuctionTick ? tick(split, "09:25", "middle", 14) : tick(combined ? split - 4 : split, "09:25", day ? "end" : "middle")}`;
+        ${tick(left, "09:15", "start")}${compact || auctionLabels ? tick(middle, "09:20") : ""}
+        ${staggerAuctionTick ? tick(split, "09:25", "middle", 14) : tick(combined ? split - 4 : split, "09:25", combined ? "end" : "middle")}`;
 
     let dayPlot = "";
-    if (day) {
-      const noon = dayX(120), afternoon = combined ? dayX(121 - layout.afternoonOffset, true) : dayX(120, true);
+    if (combined) {
+      const noon = dayX(120), afternoon = dayX(121 - layout.afternoonOffset, true);
       const maxVolume = minutes.reduce((max, point) => Math.max(max, point.volume || 0), 0);
       const minuteX = point => point === actual ? actualX : dayX(point.slot, point.afternoon);
       const barWidth = Math.max(.6, minuteStep * .79);
-      const joinsAuction = combined && actual && minutes[0]?.slot <= 1;
-      const dayPrices = combined ? minutes.map((point, index) => {
+      const joinsAuction = actual && minutes[0]?.slot <= 1;
+      const dayPrices = minutes.map((point, index) => {
         const previousPoint = minutes[index - 1];
         const joinsLunch = point.afternoon && previousPoint?.slot === 120 && !previousPoint.afternoon &&
           point.slot + layout.afternoonOffset === 121;
         return joinsLunch || (!index && joinsAuction) ? {...point, move: false} : point;
-      }) : minutes;
+      });
       dayPlot = `
-        ${combined ? frame(left, right) : frame(dayLeft, noon) + frame(afternoon, right)}${guide(dayX(60))}${guide(dayX(180))}
-        <path d="${combined ? `M${split} ${bandMiddle}H${right}` : `M${dayLeft} ${bandMiddle}H${noon} M${afternoon} ${bandMiddle}H${right}`}" class="card-chart-grid"/>
+        ${guide(dayX(60))}${guide(dayX(180))}
+        <path d="M${split} ${bandMiddle}H${right}" class="card-chart-grid"/>
         ${pricePath(dayPrices, minuteX, y, "average", "card-chart-average")}
         ${pricePath(joinsAuction ? [actual, ...dayPrices] : dayPrices, minuteX, y, "price", "card-chart-price")}
         ${!minutes.length ? empty((dayLeft + right) / 2, (priceTop + priceBottom) / 2, "分时暂无数据") : ""}
@@ -198,8 +196,8 @@
         ${compact ? "" : `<text x="${dayLeft + 8}" y="${volumeTop + 14}" class="card-chart-band-label">成交量 / 手</text>
           <text class="card-chart-volume-label" x="${right - 6}" y="${volumeTop + 14}" text-anchor="end">${maxVolume ? lots(maxVolume) : ""}</text>
           <text class="card-chart-volume-label" x="${right - 6}" y="${bandMiddle - 4}" text-anchor="end">${maxVolume ? lots(maxVolume / 2) : ""}</text>`}
-        ${tick(combined ? split + 4 : dayLeft, "09:30", "start")}${!compact && width >= 470 ? tick(dayX(60), "10:30") : ""}
-        ${tick((noon + afternoon) / 2, compact ? "11:30" : "11:30 / 13:00")}
+        ${tick(split + 4, "09:30", "start")}${!compact && width >= 470 ? tick(dayX(60), "10:30") : ""}
+        ${tick((noon + afternoon) / 2, "11:30 / 13:00")}
         ${!compact && width >= 470 ? tick(dayX(180), "14:00") : ""}${tick(right, "15:00", "end")}`;
     }
 
@@ -210,9 +208,8 @@
     const svg = `<svg class="card-chart-svg" viewBox="0 0 ${width} ${height}" role="img"
       aria-label="${name} ${escape(data.date)} ${MODES[mode]}，左侧价格，右侧涨幅，下方成交量"${compact ? "" : ' tabindex="0" aria-describedby="card-chart-keyboard"'} >
       <rect x="${left}" y="${priceTop}" width="${split - left}" height="${volumeBottom - priceTop}" class="card-chart-auction-zone"/>
-      ${compact ? `<rect x="${dayX(120)}" y="${priceTop}" width="${layout.lunch}" height="${volumeBottom - priceTop}" class="card-chart-session-gap"/>` : ""}
       ${compact ? "" : `<text x="${left - 5}" y="12" text-anchor="end">价格 / 元</text><text x="${right + 5}" y="12">涨跌幅</text>`}
-      ${axes}${auctionPlot}${dayPlot}${actualMarker}${cursor}
+      ${axes}${frame}${auctionPlot}${dayPlot}${actualMarker}${cursor}
     </svg>`;
     return {...layout, actualX, y, svg};
   }
