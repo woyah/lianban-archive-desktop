@@ -32,7 +32,11 @@ def decode(payload):
         stamp = minute * 60 + second
         opening = 555 * 60 <= stamp <= 565 * 60
         closing = 897 * 60 <= stamp <= 900 * 60
-        if second > 59 or stamp <= previous or not (opening or closing) or reserved != 0:
+        # Some Shanghai responses include a final update at 09:25:01.
+        # Validate the boundary minute, but keep only the requested opening
+        # interval below. Such an update is never an actual 09:25 trade.
+        boundary_update = minute in (565, 900)
+        if second > 59 or stamp <= previous or not (opening or closing or boundary_update) or reserved != 0:
             raise ValueError('竞价过程时间、顺序或保留字段无效')
         if not isfinite(price) or price <= 0:
             raise ValueError('竞价过程价格无效')

@@ -59,6 +59,14 @@ class AuctionProcessTests(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 tdx_auction.decode(bad)
 
+    def test_post_auction_boundary_update_does_not_discard_opening_history(self):
+        import tdx_auction
+        rows = [ROWS[0], ROWS[1], (565, 1, 10.17, 700, 20), ROWS[-1],
+                (900, 1, 10.4, 800, 10)]
+        points = tdx_auction.decode(packet(rows))
+        self.assertEqual([point['time'] for point in points], ['09:15:00', '09:24:57'])
+        self.assertTrue(all(point['kind'] == 'indicative' for point in points))
+
     def test_dated_request_uses_dedicated_nodes_and_fails_over_empty_history(self):
         import tdx_auction
         with patch.object(tdx_auction, '_fetch', side_effect=[pack('<H', 0), packet(ROWS)]) as fetch:
