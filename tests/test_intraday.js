@@ -538,6 +538,18 @@ const hasLine = code => $("minute-chart").innerHTML.includes(`data-minute-price-
   assert.equal($("minute-cursor-time-text").textContent, "09:25 / 09:30");
   assert.match(volumeNodes[1].reading.textContent, /09:25 \/ 09:30 · 3 手/);
   assert.equal(context.minuteDisplayPoint(base, points[0]).volume, 0, "auction volume is not counted twice");
+  const minuteEnd = {...points[0], time: "09:31", amount: null, includes_auction: true};
+  assert.equal(context.minuteDisplayPoint(base, minuteEnd).volume, 0, "historical first-minute volume includes the auction");
+  assert.equal(context.minuteDisplayPoint(base, minuteEnd).amount, null, "missing historical turnover stays unknown");
+  const oldPoints = base.points;
+  base.points = [{...minuteEnd, slot: 1}];
+  context.state.minuteComparisons.set("600001", {data: base});
+  context.state.minuteCompareCodes = ["600001"];
+  context.state.minuteSectorCodes = [];
+  context.renderMinuteChartHeading();
+  assert.match($("minute-quote").innerHTML, /成交额未提供/);
+  assert.doesNotMatch($("minute-quote").innerHTML, /成交 0\.00/);
+  base.points = oldPoints;
   assert.equal(base.points[0].volume, 100, "chart drawing keeps original volume");
   const auctionVertex = context.state.minuteChartScale.priceSeries[0].vertices[0];
   const hit = context.minutePriceHit(x(0), auctionVertex.y, 1, 1);

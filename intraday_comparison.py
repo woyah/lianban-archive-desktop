@@ -72,7 +72,7 @@ def view(archive_path, day, *, include_live=False, code=None):
             auction = auctions.get(stock_code)
             for point in json.loads(session["points_json"]):
                 volume = point["volume"]
-                if point["time"] == "09:30" and auction and volume >= auction["volume"] and point["amount"] + .1 >= auction["amount"]:
+                if auction and volume >= auction["volume"] and (point.get("includes_auction") is True or point["time"] == "09:30" and point.get("amount") is not None and point["amount"] + .1 >= auction["amount"]):
                     volume -= auction["volume"]
                 row["points"].append([point["time"], point["price"], volume / 100])
         rows.append(row)
@@ -110,17 +110,26 @@ def collect(archive_path, day, code):
         if stock["status"] == "ok":
             return detail
         symbol = ("sh" if code.startswith("6") else "sz") + code
+        event = {"date": day, "code": code, "name": stock["name"], "boards": stock["boards"] or 0,
+                 "market": db.market_for(code)}
         try:
             payload, raw_path = sources.fetch_json(intraday.TENCENT_URL, {"code": symbol},
                 Path(archive_path).resolve().parent / "intraday_raw", f"comparison_{day}_{code}")
-            event = {"date": day, "code": code, "name": stock["name"], "boards": stock["boards"] or 0,
-                     "market": db.market_for(code)}
             points = intraday.normalize_tencent(payload, event)
             event["previous_close"], event["reference_basis"] = sources.tencent_reference(payload, symbol, day)
             with closing(intraday.connect(intraday.store_path(archive_path))) as conn:
                 intraday.save_session(conn, event, points, "腾讯财经分时", raw_path)
-        except (ValueError, KeyError, TypeError, requests.RequestException) as exc:
-            with closing(intraday.connect(intraday.store_path(archive_path))) as conn:
-                intraday.save_error(conn, day, code, f"分时对比获取失败：{type(exc).__name__}: {str(exc)[:160]}")
-            raise ValueError(f"{stock['name']}未取得所选日完整分时，请稍后刷新重试") from exc
+        except (OSError, ValueError, KeyError, TypeError, requests.RequestException) as exc:
+            try:
+                if day >= db.now_iso()[:10]:
+                    raise ValueError("当日仍由实时分时来源更新")
+                sessions, _ = intraday._cached(archive_path, day=day, code=code, detail=True)
+                cached = sessions.get((day, code))
+                sources.collect_historical_minutes(archive_path, day, code, {
+                    "stock": event, "points": json.loads(cached["points_json"]) if cached else [],
+                    "previous_close": cached["previous_close"] if cached else None})
+            except (OSError, ValueError) as historical_error:
+                with closing(intraday.connect(intraday.store_path(archive_path))) as conn:
+                    intraday.save_error(conn, day, code, f"近期分时：{str(exc)[:120]}；历史分时：{str(historical_error)[:160]}")
+                raise ValueError(f"{stock['name']}未取得所选日完整分时，请稍后刷新重试") from historical_error
         return view(archive_path, day, include_live=True, code=code)

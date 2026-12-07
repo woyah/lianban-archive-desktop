@@ -53,16 +53,17 @@ class AuctionHistoryTests(unittest.TestCase):
     def test_old_date_never_fetches_undated_current_ticks(self):
         with patch.object(self.history,"fetch",return_value=(self.quote,"local/quote.json")) as fetch:
             self.history.collect(self.path,"2026-12-03","002298")
-        self.assertEqual(fetch.call_count,1)
+        self.assertEqual(fetch.call_count,0)
         result=self.history.view(self.path,"2026-12-03","002298")
-        self.assertEqual(result["status"],"unsupported_date")
+        self.assertEqual(result["status"],"unavailable")
         self.assertEqual(result["points"],[])
         self.assertNotIn("raw_path",result)
 
     def test_collect_upgrades_legacy_cache_without_touching_match_or_personal_data(self):
         with closing(intraday.connect(intraday.store_path(self.path))) as conn,conn:
             conn.execute("INSERT INTO auctions VALUES (?,?,?,?,?,?,?,?)",("2026-12-04","002298","match_only",json.dumps([{"time":"09:25","price":7.94,"volume":241900,"amount":1920686}]),"old","sina","2026-12-04T15:00:00+08:00","private/raw.json"))
-        with patch.object(self.history,"fetch",side_effect=[(self.quote,"quote.json"),(self.ticks,"ticks.json")]):
+        with patch.object(self.history.db,"now_iso",return_value="2026-12-04T15:30:00+08:00"), \
+                patch.object(self.history,"fetch",side_effect=[(self.quote,"quote.json"),(self.ticks,"ticks.json")]):
             self.history.collect(self.path,"2026-12-04","002298")
         data=intraday.stock_view(self.path,"2026-12-04","002298")
         self.assertEqual(len(data["auction"]["history"]["points"]),4)

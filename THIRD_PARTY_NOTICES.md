@@ -10,6 +10,10 @@
 - 历史事实数据、行业及省份等字段：来源与边界由程序和页面“说明”列出，个人设置及原始来源响应不在初始档案中。
 
 第三方名称与许可不表示其作者对本项目的推荐、背书或数据准确性保证。
+
+## 历史股票分时及开盘撮合（2026.12.07）
+
+通过公开通达信行情连接按交易日读取历史分时（0x0fb4）和历史成交（0x0fb5），只保存可核验日期的公开价量。报文事实参考 [pytdx 历史成交解析说明](https://github.com/rainx/pytdx/blob/master/pytdx/parser/get_history_transaction_data.py)；项目未引入该依赖或分发其代码。原有 `tdx_minutes.py` 保留 tdxrs 的完整 MIT 许可声明。不包含 Level-2 付费资料、完整虚拟竞价过程或未匹配委托量。
 # Mac 运行环境补充（2026.11.03）
 
 Mac 完整安装包另附 Astral 维护的 [Python Standalone Builds](https://github.com/astral-sh/python-build-standalone)，固定来源和 SHA-256 见 `macos-runtimes.json`。它包含 CPython 和其构建所需组件；原有许可随运行环境一并提供，解压后保留，不改变本项目代码或既有依赖的许可。

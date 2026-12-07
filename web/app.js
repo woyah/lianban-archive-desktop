@@ -4445,8 +4445,8 @@ function updateMinuteTimelineLiveStatus() {
 
 function minuteDisplayPoint(data, point) {
   const match = data.auction?.points?.find(p => p.time === "09:25");
-  if (point.time === "09:30" && match && point.volume >= match.volume && point.amount + 0.1 >= match.amount) {
-    return {...point, volume: Math.max(0, point.volume - match.volume), amount: Math.max(0, point.amount - match.amount)};
+  if (match && point.volume >= match.volume && (point.includes_auction === true || point.time === "09:30" && Number.isFinite(point.amount) && point.amount + 0.1 >= match.amount)) {
+    return {...point, volume: Math.max(0, point.volume - match.volume), amount: Number.isFinite(point.amount) ? Math.max(0, point.amount - match.amount) : null};
   }
   return point;
 }
@@ -4599,7 +4599,7 @@ function renderMinuteChartHeading() {
     const pct = (last.price / display.previous_close - 1) * 100;
     const direction = pct >= 0 ? "minute-up" : "minute-down";
     const basis = display.reference_basis || (singleSector ? "该板块指数上一交易日收盘点位" : "当日收盘价和涨幅推算");
-    const turnover = singleSector ? "" : `<small>成交 ${numberValue(display.points.reduce((sum, point) => sum + point.amount, 0) / 100000000, 2)} 亿元</small>`;
+    const turnover = singleSector ? "" : display.points.every(point => Number.isFinite(point.amount)) ? `<small>成交 ${numberValue(display.points.reduce((sum, point) => sum + point.amount, 0) / 100000000, 2)} 亿元</small>` : "<small>成交额未提供</small>";
     $("minute-quote").innerHTML = `<strong class="${direction}">${numberValue(last.price, 2)}${singleSector ? " 点" : ""}</strong><span class="${direction}">${minutePercentLabel(pct)}</span><small title="${escapeHTML(basis)}">昨收参考 ${numberValue(display.previous_close, 2)}</small>${turnover}`;
   }
   const note = $("minute-data-note");

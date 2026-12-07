@@ -27,8 +27,9 @@ SOFTWARE.
 
 from datetime import date, datetime, time
 from math import isfinite
+import re
 from socket import create_connection
-from struct import pack, unpack_from
+from struct import pack, unpack_from, error as StructError
 from threading import Lock, local
 from time import monotonic, sleep
 from types import SimpleNamespace
@@ -42,6 +43,7 @@ SETUP = (
     bytes.fromhex("0c031899000120002000db0fd5d0c9ccd6a4a8af0000008fc22540130000d500c9ccbdf0d7ea00000002"),
 )
 HISTORY = bytes.fromhex("0c01300001010d000d00b40f")
+TRANSACTIONS = bytes.fromhex("0c013001000112001200b50f")
 LIST_COUNT = bytes.fromhex("0c0c186c0001080008004e04010075c73301")
 LIST_PAGE = bytes.fromhex("0c01186401010600060050040100")
 EXCHANGE = {"sz": 0, "sh": 1, "bj": 2}
@@ -131,9 +133,8 @@ def decode_prices(payload):
     return {"start_price": points[-2][0] / 100, "close": points[-1][0] / 100}
 
 
-def _history(symbol, day):
+def _request(packet):
     global _next_request
-    packet = HISTORY + pack("<IB6s", int(day.replace("-", "")), EXCHANGE[symbol[:2]], symbol[2:].encode("ascii"))
     stream = getattr(_worker, "stream", None)
     if stream is None:
         if monotonic() < _retry_after:
@@ -150,6 +151,103 @@ def _history(symbol, day):
         stream.close()
         _worker.stream = None
         raise
+
+
+def _identity(symbol, day):
+    if not isinstance(symbol, str) or not re.fullmatch(r"(?:sz|sh|bj)[0-9]{6}", symbol):
+        raise ValueError("历史行情证券代码无效")
+    if date.fromisoformat(day).isoformat() != day:
+        raise ValueError("历史行情日期无效")
+
+
+def _history(symbol, day):
+    _identity(symbol, day)
+    return _request(HISTORY + pack("<IB6s", int(day.replace("-", "")), EXCHANGE[symbol[:2]], symbol[2:].encode("ascii")))
+
+
+def stock_history(symbol, day):
+    """240 actual minute-end prices; this protocol supplies no turnover amount."""
+    payload = _history(symbol, day)
+    previous, rows = _decode_session(payload)
+    if not isfinite(previous) or previous <= 0:
+        raise ValueError("通达信历史分时昨收无效")
+    points = []
+    for index, (price, volume) in enumerate(rows):
+        minute = 571 + index if index < 120 else 661 + index
+        points.append({"time": f"{minute // 60:02}:{minute % 60:02}", "price": price / 100,
+                       "volume": volume * 100, "amount": None, "average": None})
+        if index == 0:
+            points[-1]["includes_auction"] = True
+    return {"previous_close": round(previous, 2), "points": points, "raw": payload}
+
+
+def _integer(payload, position):
+    first = payload[position]
+    position += 1
+    value, shift, part = first & 63, 6, first
+    while part & 128:
+        part = payload[position]
+        position += 1
+        value |= (part & 127) << shift
+        shift += 7
+        if shift > 41:
+            raise ValueError("通达信成交记录变长数字无效")
+    return (-value if first & 64 else value), position
+
+
+def auction_history(symbol, day, previous_close):
+    """Walk newest-first pages to the dated 09:25 trade, never virtual orders.
+
+    Public protocol facts: pytdx get_history_transaction_data (0x0fb5).
+    Pagination starts at the end of the day; each page itself is chronological.
+    """
+    _identity(symbol, day)
+    evidence = bytearray()
+    newer_start = None
+    for offset in range(0, 64001, 2000):
+        packet = TRANSACTIONS + pack("<IH6sHH", int(day.replace("-", "")),
+                                     EXCHANGE[symbol[:2]], symbol[2:].encode("ascii"), offset, 2000)
+        payload = _request(packet)
+        evidence.extend(pack('<I', len(payload)) + payload)
+        if len(payload) < 6:
+            raise ValueError("通达信历史成交帧不完整")
+        count, reference = unpack_from('<Hf', payload)
+        if not 0 <= count <= 2000 or not isfinite(reference) or abs(reference - previous_close) > .021:
+            raise ValueError("通达信历史成交数量或所选日昨收不符")
+        position, price, last_clock, matches = 6, 0, None, []
+        try:
+            for index in range(count):
+                clock = unpack_from('<H', payload, position)[0]
+                position += 2
+                change, position = _integer(payload, position)
+                volume, position = _integer(payload, position)
+                side, position = _integer(payload, position)
+                _, position = _integer(payload, position)
+                price += change
+                regular = clock == 565 or 570 <= clock <= 690 or 780 <= clock <= 900
+                after_close = 900 < clock <= 930 and side == 5
+                if not (regular or after_close) or last_clock is not None and clock < last_clock or price <= 0 or volume < 0 or regular and side not in (0, 1, 2):
+                    raise ValueError("通达信历史成交时刻或价量无效")
+                if index == 0 and newer_start is not None and clock > newer_start:
+                    raise ValueError("通达信历史成交分页顺序无效")
+                if index == 0:
+                    first_clock = clock
+                last_clock = clock
+                if clock == 565:
+                    matches.append({"time": "09:25", "price": price / 100, "volume": volume * 100,
+                                    "amount": round(price * volume, 2)})
+        except (IndexError, StructError) as exc:
+            raise ValueError("通达信历史成交记录不完整") from exc
+        if newer_start is not None and last_clock is not None and last_clock > newer_start:
+            raise ValueError("通达信历史成交分页顺序无效")
+        if position != len(payload) or len(matches) > 1:
+            raise ValueError("通达信历史成交长度无效或竞价撮合记录重复")
+        if matches:
+            return {"points": matches, "raw": bytes(evidence)}
+        if count < 2000:
+            return {"points": [], "raw": bytes(evidence)}
+        newer_start = first_clock
+    raise ValueError("历史成交超过分页上限，尚未核查到开盘竞价")
 
 
 def close_prices(symbol, day):

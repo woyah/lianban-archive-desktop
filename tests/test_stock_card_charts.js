@@ -26,6 +26,9 @@ const pricePath = html.match(/class="card-chart-price" d="([^"]+)"/)[1];
 assert.equal((pricePath.match(/M/g) || []).length, 2, 'missing minutes must break the price path');
 assert.match(html, /09:30 成交量 2\.00 手/, 'opening minute excludes the 3 auction lots');
 assert.equal(JSON.stringify(detail), original, 'drawing must preserve the cached samples');
+const historicalHTML = chartHTML({...detail, points: [{time: '09:31', slot: 1, price: 10.3,
+  amount: null, average: null, volume: 500, includes_auction: true}]});
+assert.match(historicalHTML, /09:31 成交量 2\.00 手/, 'historical first minute excludes the 3 auction lots');
 const noAuction = chartHTML({...detail, auction: {status: 'missing', points: []}});
 assert.match(noAuction, /竞价暂无数据/);
 assert.doesNotMatch(noAuction, /class="card-chart-auction"/);

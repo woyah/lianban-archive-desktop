@@ -10,6 +10,7 @@ import re
 
 import database as db
 import intraday
+import tdx_minutes
 
 AUCTION_URL = "https://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php/CN_Bill.GetBillList"
 BROKEN_POOL_SOURCE = "选股宝公开破板池（全市场）"
@@ -171,6 +172,23 @@ def normalize_auction(payload, symbol, points):
     return [{"time": "09:25", "price": price, "volume": volume, "amount": round(price * volume, 2)}]
 
 
+def collect_historical_minutes(archive_path, day, code, detail):
+    symbol = ("sh" if code.startswith("6") else "bj" if code.startswith(("4", "8", "92")) else "sz") + code
+    data = tdx_minutes.stock_history(symbol, day)
+    event = {**detail["stock"], "minute_sampling": "end", "previous_close": data["previous_close"],
+             "reference_basis": "通达信提供的所选日昨收"}
+    if event.get("close") and event.get("pct_change") is not None and abs(intraday.previous_close(detail["stock"]) - data["previous_close"]) > .021:
+        raise ValueError("历史分时昨收与所选日档案不符")
+    intraday.validate_points(data["points"], event)
+    directory = Path(archive_path).resolve().parent / "intraday_raw"
+    directory.mkdir(parents=True, exist_ok=True)
+    digest = hashlib.sha256(data["raw"]).hexdigest()[:16]
+    raw_path = directory / f"tdx_minutes_{day}_{code}_{digest}.bin"
+    raw_path.write_bytes(data["raw"])
+    with closing(intraday.connect(intraday.store_path(archive_path))) as conn:
+        intraday.save_session(conn, event, data["points"], "通达信历史分时（分钟末）", raw_path)
+
+
 def collect_requested(archive_path, day, code, *, force=False):
     detail = intraday.stock_view(archive_path, day, code, include_live=True)  # validates date, code and membership
     key = (str(Path(archive_path).resolve()), code)
@@ -180,7 +198,7 @@ def collect_requested(archive_path, day, code, *, force=False):
         detail = intraday.stock_view(archive_path, day, code, include_live=True)
         raw_dir = Path(archive_path).resolve().parent / "intraday_raw"
         symbol = ("sh" if code.startswith("6") else "sz") + code
-        if not detail["points"] or detail["needs_refresh"] or (force and detail["status"] != "ok"):
+        if detail["status"] != "ok" or detail["needs_refresh"]:
             try:
                 payload, raw_path = fetch_json(intraday.TENCENT_URL, {"code": symbol}, raw_dir, f"mainboard_{code}")
                 event = dict(detail["stock"])
@@ -189,11 +207,18 @@ def collect_requested(archive_path, day, code, *, force=False):
                     event["previous_close"], event["reference_basis"] = tencent_reference(payload, symbol, day)
                 with closing(intraday.connect(intraday.store_path(archive_path))) as conn:
                     intraday.save_session(conn, event, points, "腾讯财经分时", raw_path)
+                if day < db.now_iso()[:10] and intraday.validate_points(points, event)[0] != "ok":
+                    collect_historical_minutes(archive_path, day, code, intraday.stock_view(archive_path, day, code))
             except Exception as exc:
-                with closing(intraday.connect(intraday.store_path(archive_path))) as conn:
-                    intraday.save_error(conn, day, code, f"按需采集失败：{type(exc).__name__}: {str(exc)[:160]}")
+                try:
+                    if day >= datetime.now(db.TZ).date().isoformat():
+                        raise ValueError("当日仍由实时分时来源更新")
+                    collect_historical_minutes(archive_path, day, code, detail)
+                except (OSError, ValueError) as historical_error:
+                    with closing(intraday.connect(intraday.store_path(archive_path))) as conn:
+                        intraday.save_error(conn, day, code, f"近期分时：{str(exc)[:120]}；历史分时：{str(historical_error)[:160]}")
             detail = intraday.stock_view(archive_path, day, code, include_live=True)
-        if detail["points"] and (force or detail["auction"]["status"] == "unchecked"):
+        if day == db.now_iso()[:10] and detail["points"] and (force or detail["auction"]["status"] == "unchecked"):
             source, raw_path, points = "新浪财经 09:25 撮合记录", "", []
             try:
                 payload, raw_path = fetch_json(AUCTION_URL, {"symbol": symbol, "num": 60, "page": 1, "sort": "ticktime", "asc": 1, "volume": 0, "amount": 0, "type": 0, "day": day}, raw_dir, f"auction_{day}_{code}")

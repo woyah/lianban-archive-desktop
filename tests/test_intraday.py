@@ -27,6 +27,9 @@ def complete_points():
 
 class IntradayTests(unittest.TestCase):
     def setUp(self):
+        self.tdx_requests = patch.object(sources.tdx_minutes, "_request", side_effect=OSError("isolated test"))
+        self.tdx_requests.start()
+        self.addCleanup(self.tdx_requests.stop)
         # Retain test files rather than doing automatic bulk deletion.
         self.root = Path(__file__).parent / "test-data" / ("intraday-" + uuid4().hex)
         self.root.mkdir(parents=True)
@@ -309,7 +312,8 @@ class IntradayTests(unittest.TestCase):
         bars = [f"{p['time'].replace(':', '')} 11 {i + 1} {(i + 1) * 1100}" for i, p in enumerate(complete_points())]
         payload = {"code": 0, "data": {"sz000001": {"data": [{"date": "20261021", "data": bars}, {"date": "20261020", "data": ["1500 10 100 100000"]}]}}}
         auction = [{"symbol": "sz000001", "ticktime": "09:25:00", "price": "11", "volume": "100"}]
-        with patch.object(sources, "fetch_json", side_effect=[(payload, "minute.json"), (auction, "auction.json")]) as fetch:
+        with patch.object(sources.db, "now_iso", return_value="2026-10-21T16:00:00+08:00"), \
+                patch.object(sources, "fetch_json", side_effect=[(payload, "minute.json"), (auction, "auction.json")]) as fetch:
             detail = sources.collect_requested(self.path, "2026-10-21", "000001")
             self.assertEqual(fetch.call_count, 2)
         self.assertEqual((detail["status"], detail["previous_close"], len(detail["points"])), ("ok", 10, 241))

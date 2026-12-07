@@ -34,7 +34,7 @@
       }).join(" ");
     };
     const volumes = points.map(point => {
-      const includesAuction = point.time === "09:30" && auction && point.volume >= auction.volume && point.amount + 0.1 >= auction.amount;
+      const includesAuction = auction && point.volume >= auction.volume && (point.includes_auction === true || point.time === "09:30" && Number.isFinite(point.amount) && point.amount + 0.1 >= auction.amount);
       return {...point, volume: includesAuction ? Math.max(0, point.volume - auction.volume) : point.volume};
     });
     const maxVolume = Math.max(1, auction?.volume || 0, ...volumes.map(point => point.volume || 0));
@@ -223,7 +223,7 @@
       let text = auction ? "竞价暂无数据" : "该分钟暂无数据";
       if (point) {
         const match = data.auction?.points?.find(p => p.time === "09:25");
-        const combined = !auction && point.time === "09:30" && match && point.volume >= match.volume && point.amount + 0.1 >= match.amount;
+        const combined = !auction && match && point.volume >= match.volume && (point.includes_auction === true || point.time === "09:30" && Number.isFinite(point.amount) && point.amount + 0.1 >= match.amount);
         const volume = combined ? point.volume - match.volume : point.volume;
         if (auction && Number.isFinite(point.matched_volume)) {
           text = `${point.time}　${number(point.price)} 元　${percent((point.price / data.previous_close - 1) * 100)}　匹配 ${number(point.matched_volume / 100)} 手${Number.isFinite(point.unmatched_volume) ? `　未匹配${point.unmatched_side === "sell" ? "卖" : "买"}量 ${number(point.unmatched_volume / 100)} 手` : "　未匹配量暂无数据"}`;

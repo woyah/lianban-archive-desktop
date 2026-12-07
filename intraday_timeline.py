@@ -220,7 +220,7 @@ def stock_events(stock, points, auction=None, multiple=10, *, previous_close=Non
     match = next((p for p in match if p.get("time") == "09:25"), None)
     if match:
         for point in adjusted:
-            if point["time"] == "09:30" and point["volume"] >= match["volume"]:
+            if (point["time"] == "09:30" or point.get("includes_auction") is True) and point["volume"] >= match["volume"]:
                 point["volume"] -= match["volume"]
     day_volume = sum(p["volume"] for p in adjusted)
     first_minute = first_second // 60 if first_second is not None and (regular_time(first) or first_second == 33900) else next(

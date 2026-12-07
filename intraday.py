@@ -143,16 +143,19 @@ def validate_points(points, event):
         slots.add(slot)
         point["price"] = number(point["price"], positive=True)
         point["volume"] = number(point["volume"])
-        point["amount"] = number(point["amount"])
+        point["amount"] = number(point["amount"]) if point.get("amount") is not None else None
         if point.get("average") is not None:
             point["average"] = number(point["average"], positive=True)
         point["slot"] = slot
     close = number(event["close"], positive=True) if event.get("close") else None
     if close and points[-1]["time"] == "15:00" and abs(points[-1]["price"] - close) > max(0.02, close * 0.0005):
         raise ValueError("分时收盘价与当日涨停池收盘价不一致")
-    missing = len(set(range(241)) - slots)
+    minute_end = event.get("minute_sampling") == "end"
+    missing = len(set(range(1 if minute_end else 0, 241)) - slots)
     status = "ok" if not missing else "partial"
     note = "241 个交易分钟已覆盖" if not missing else f"缺少 {missing} 个交易分钟，按实际返回展示，未补造数据"
+    if minute_end:
+        note = ("240 个分钟末采样已覆盖（09:31—15:00，不含独立 09:30 点）" if not missing else note) + "；来源未提供成交额及均价，不作估算。"
     return status, note
 
 
@@ -209,8 +212,14 @@ def save_session(conn, event, points, source, raw_path):
     prior = conn.execute("SELECT status,points_json FROM sessions WHERE date=? AND code=?", (event["date"], event["code"])).fetchone()
     if prior and prior["status"] == "ok" and status != "ok":
         return False
-    if prior and not {p["time"] for p in json.loads(prior["points_json"])}.issubset({p["time"] for p in points}):
-        return False
+    if prior:
+        missing_prior = {p["time"] for p in json.loads(prior["points_json"])} - {p["time"] for p in points}
+        # A verified minute-end session replaces an incomplete snapshot; its
+        # first bucket already includes 09:30 trades, so never splice that in.
+        minute_end_upgrade = (prior["status"] != "ok" and status == "ok"
+                              and event.get("minute_sampling") == "end" and missing_prior == {"09:30"})
+        if missing_prior and not minute_end_upgrade:
+            return False
     with conn:
         conn.execute("""INSERT INTO sessions VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(date,code) DO UPDATE SET
             source=excluded.source,status=excluded.status,note=excluded.note,fetched_at=excluded.fetched_at,
@@ -407,7 +416,7 @@ def stock_view(archive_path, day, code, *, include_live=False, cached_match=Fals
     result["auction"] = auction_view(archive_path, day, code)
     import auction_history
     result["auction"]["history"] = auction_history.view(archive_path, day, code)
-    result["needs_collection"] = not cached_match and (not result["points"] or result["auction"]["status"] == "unchecked" or result["auction"]["history"]["needs_collection"])
+    result["needs_collection"] = not cached_match and (result["status"] != "ok" or result["auction"]["status"] == "unchecked" or result["auction"]["history"]["needs_collection"])
     result["refresh_error"] = errors.get((day, code))
     result["needs_refresh"] = not cached_match and include_live and live_pool.minute_refresh_due(day, result.get("refresh_checked_at"))
     result["provisional"] = bool(snapshot)

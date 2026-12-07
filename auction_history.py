@@ -8,6 +8,7 @@ import re
 import sqlite3
 
 import database as db
+import tdx_minutes
 
 QUOTE_URL = "https://push2.eastmoney.com/api/qt/stock/get"
 DETAIL_URL = "https://push2.eastmoney.com/api/qt/stock/details/get"
@@ -33,6 +34,8 @@ def view(archive_path, day, code):
     age = (datetime.now(db.TZ) - datetime.fromisoformat(row[1])).total_seconds()
     today = day == datetime.now(db.TZ).date().isoformat()
     result["needs_collection"] = result["status"] != "full_fields" and (today and age >= 60 or bool(row[2]) and age >= 600)
+    if day < db.now_iso()[:10] and result["status"] != "full_fields" and not result.get("historical_match_checked"):
+        result["needs_collection"] = True
     if row[2]:
         result["refresh_error"] = row[2]
     return result
@@ -120,6 +123,8 @@ def collect(archive_path, day, code, *, force=False):
     previous = view(archive_path, day, code)
     if previous["status"] == "full_fields" or not force and not previous["needs_collection"]:
         return previous
+    if day < db.now_iso()[:10]:
+        return collect_historical_match(archive_path, day, code, previous)
     raw_paths = []
     try:
         secid = f"{1 if code.startswith('6') else 0}.{code}"
@@ -151,6 +156,54 @@ def collect(archive_path, day, code, *, force=False):
         if not data.get("points"):
             data.update(date=day, code=code, status="error", note="竞价过程未取得，可稍后重试。")
         _save(archive_path, day, code, data, json.dumps(raw_paths), error)
+    return view(archive_path, day, code)
+
+
+def collect_historical_match(archive_path, day, code, previous):
+    import intraday
+    source = "通达信历史成交（09:25 撮合）"
+    raw_path = ""
+    try:
+        sessions, _ = intraday._cached(archive_path, day=day, code=code, detail=True)
+        session = sessions.get((day, code))
+        if not session:
+            raise ValueError("请先取得该日分时以核验昨收")
+        symbol = ("sh" if code.startswith("6") else "bj" if code.startswith(("4", "8", "92")) else "sz") + code
+        evidence = tdx_minutes.auction_history(symbol, day, session["previous_close"])
+        matches = evidence["points"]
+        if not matches:
+            raise ValueError("所选日历史成交未包含 09:25 撮合记录")
+        final = next((point for point in previous.get("points", []) if point["time"] == "09:25:00"), None)
+        if final and len(previous["points"]) > 1:
+            if abs(final["price"] - matches[0]["price"]) > .011 or abs(final["matched_volume"] - matches[0]["volume"]) > 100:
+                raise ValueError("历史撮合价量与已有竞价过程不一致，保留已有记录")
+        directory = _path(archive_path).parent / "intraday_raw"
+        directory.mkdir(parents=True, exist_ok=True)
+        digest = hashlib.sha256(evidence["raw"]).hexdigest()[:16]
+        raw_path = str(directory / f"tdx_auction_{day}_{code}_{digest}.bin")
+        Path(raw_path).write_bytes(evidence["raw"])
+        note = "已取得所选日 09:25 实际撮合价量；09:15—09:24 虚拟竞价过程及未匹配委托量未提供。"
+        data = {"date": day, "code": code, "status": "matched_only", "source": source,
+                "points": [{"time": "09:25:00", "price": point["price"], "matched_volume": point["volume"]} for point in matches],
+                "historical_match_checked": True, "unmatched_available": False, "precision": "minute_match",
+                "fetched_at": db.now_iso(), "note": note}
+        if previous.get("points") and len(previous["points"]) > 1:
+            data = {key: value for key, value in previous.items() if key not in ("needs_collection", "refresh_error")}
+            data["historical_match_checked"] = True
+        with closing(intraday.connect(_path(archive_path))) as conn, conn:
+            conn.execute("INSERT OR REPLACE INTO auctions VALUES (?,?,?,?,?,?,?,?)",
+                         (day, code, "match_only", json.dumps(matches, allow_nan=False), note, source, db.now_iso(), raw_path))
+        _save(archive_path, day, code, data, raw_path)
+    except (OSError, ValueError) as exc:
+        data = {key: value for key, value in previous.items() if key not in ("needs_collection", "refresh_error")}
+        if not data.get("points"):
+            data.update(date=day, code=code, status="unavailable", source=source, points=[],
+                        unmatched_available=False, note="历史竞价暂未取得；09:15—09:24 虚拟竞价过程仍缺失。")
+        data["historical_match_checked"] = True
+        with closing(intraday.connect(_path(archive_path))) as conn, conn:
+            conn.execute("INSERT OR IGNORE INTO auctions VALUES (?,?,?,?,?,?,?,?)",
+                         (day, code, "unavailable", "[]", str(exc)[:300], source, db.now_iso(), raw_path))
+        _save(archive_path, day, code, data, raw_path, str(exc)[:300])
     return view(archive_path, day, code)
 
 

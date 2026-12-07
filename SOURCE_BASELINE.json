@@ -10,7 +10,7 @@
     "abnormal_quotes.py": "c264152f46ffd695edd283cd7be47bab7cc502df0ac0f739c9f9cc25308da6b2",
     "app.py": "6412306a0342a9783af1ea700d61b38c397adcdeed36a8a01f9303b939a68d2d",
     "app_version.py": "b96cf7196fe2080507bfb3d492c57e27b2cbffdc4edd2a2fa0a634dbdf5c6ef8",
-    "auction_history.py": "783a20db09da43d035eaa8cc7cd941a71b8ade8d7e7b3f3fa5ace33abbceeda7",
+    "auction_history.py": "49d48b7d2dabc18ef8fe4a5f99be93927c904425a70a7ddf91165dd577706d32",
     "backup_db.py": "541b45b764d721fbaed7a2ad6ca39d7936ef7c115d33f154967c1e054c71a914",
     "closing_speed.py": "59038739250ebd9a1eda694c260b2185bf057cabb21884c1a4674188b7f6971f",
     "collect_intraday.py": "953cf2c5a1b68bac22a2626d96fd37aad16627c7cac00e624ed76249cda93bc9",
@@ -23,12 +23,12 @@
     "historical_free_float.py": "06ce08f08b487153f54b6f94d48f214282e507d7a3f5fa79e80a4f8456adb64b",
     "import_manual.py": "f7ad15f1d39c0c2c6adff769a987290594c5f9348c770aa61b571e6f75635c77",
     "industry.py": "55bd06a133fa1a12758418523c301e37ef61c6377deba4f4aa6ae6c5f0d2f834",
-    "intraday.py": "bcd3e2be9f05f3ea1c02a3a2111aab4bc5ce111d8b1e1bb4a49636f00c250ae0",
-    "intraday_comparison.py": "9c8817350757a147a03881e141e239bf5201f06ad1e97b32fe9aa39b7a26e736",
+    "intraday.py": "c7b74ffd32bdaf18101590dc8cefd08e636493a69de827e77d556bc604ac02e2",
+    "intraday_comparison.py": "d6ccc9d8efc5ce5332c068458e0eee9ab00ebd0554f931b6247a400c454a22dc",
     "intraday_sectors.py": "b68aae0e5f0ee58689a68529ddeac78af02714f502a2e656c5961dc02989357c",
-    "intraday_sources.py": "037c4acc4c42f4f99705709658fd7aa6bd9c3d4c1ecf0b82a467b1506e2c8ae0",
+    "intraday_sources.py": "6e2396ac0f4e10af85e2b3adceec9ad872d6dadfdfb071aa95bf883c29a9255f",
     "intraday_ths.py": "6b4ccb82b198488cabca529d94e7f8fef5b8a4b57040bf2d6623dd7990f57749",
-    "intraday_timeline.py": "9edb13e372f04c5e4f5dddfee863d18ff8e4217c63ffcbf73370667bfa270b7e",
+    "intraday_timeline.py": "0e04d84950e02584834f2cec2265b84ad549275606ccaeeb5cf584cc396f8e1c",
     "limit_down.py": "821e7e26041c9beb5d662a4c24ef7d3024a567691f1f740a2f4907b57062f123",
     "live_pool.py": "7ed5b2d936cbbc5349a25483b4783cae6fd3d5d2d05e2c3120be8e32e3ea8826",
     "live_update.py": "f482c1ae576bfc2b9ba1e90d8a3aa67603a18c2b8960a0c3a6b3bb5afe368b0e",
@@ -52,11 +52,11 @@
     "suspension_history.py": "273e044cfd792843024d7928ab4bad9c5e390d11e7bce1ef059f0cdff399310d",
     "sync_data.py": "9e70f00b2badcb1e4aaf2df4f4aaf1e7fecd0aebb888f38ec04024bbb0fb09f9",
     "tag_management.py": "eaecb313ad3edabccc5837c94d5b35989a0fe52c2679e78bdef5900bb2b6b603",
-    "tdx_minutes.py": "147a837db376becf6c89ca00b3cb8fbf55eb636ee8640e754ef69cc986e97ead",
+    "tdx_minutes.py": "05930ed14c20036522336f8784f166c62b7ba2a7d8a0a4c4750147e478a71885",
     "tdx_report_files.py": "b84c849e23e45bdae25d1e6cc21f4f839b176f9d98f1d1c6c978517b6f0e29a5",
     "web/abnormal.css": "bd6a4e4a42ce2e77161403b4b5353d88f01ef190e805a7d9bbf90070522ba8c2",
     "web/abnormal.js": "4892f5432b632f6f40990619a42ee5778e0d25003f849616b3c242cee7e96add",
-    "web/app.js": "467c527d13c9b9f634054d56eccae6a0950cd114db08665bfadcb70218420394",
+    "web/app.js": "cb09779314121a0378429947b20ad93dffadf1f5db88a0d1af29b0a3667abd9b",
     "web/boardui-home.css": "c3ef9e1832ed88abdea2d9939a065046cf54c17a3d0b1c5688165ef643dbccb7",
     "web/fonts/NotoSansSC-VF.woff2": "7fabc1ef45ba1bd4d8dea904f51f408cfb515cf56c5ad813836df34c01171159",
     "web/fonts/OFL.txt": "1c05c68c34f9708415aada51f17e1b0092d2cea709bf4a94cd38114f9e73d7d9",
@@ -67,11 +67,12 @@
     "web/intraday-compare.js": "f043a4eec27842b82bfa49df254f4b3a85f84a1cda2122dbcb3bc901ba613f2a",
     "web/personal-preferences.js": "bd1b127ae18b219322eca1bdb6b6d91b7d2694b89463d95dbd3ecd396031f000",
     "web/stock-card-charts.css": "142abde035ea63f0468cfe2b545d747bda3e75d0cf2fab2bf4b15bcb2ee62618",
-    "web/stock-card-charts.js": "d8db203352443b40b8b844259d9d4a0ac22c72b3109c56a9b4ada12344890760",
+    "web/stock-card-charts.js": "a749bc6728122f1d1a8cfbe016f9a8a4041e3e0c8e9fe5895e19d5e1498559dd",
     "web/styles.css": "4aca4de8c0fe9570f3af76d76ca71f378f7964dd1fa276cfa31ac1d16afbec64",
     "web/trading-calendar.css": "4b95bd9b921cc3c0f1478431b978246dc2c6e2c2e1f7b4ce6ab91ccd218cda40",
     "web/trading-calendar.js": "a17c9ee32c0470e7f292437d12237b2ee86ce764f34b714762c880e2196111fe",
-    "web/ui-theme.js": "1ff4448da2f56a8f7db7d7ba76f5697ad3a7d43598db552605b4c0327775a7ad"
+    "web/ui-theme.js": "1ff4448da2f56a8f7db7d7ba76f5697ad3a7d43598db552605b4c0327775a7ad",
+    "docs/STOCK-CARD-CHARTS.md": "c062d241000c30998c27f316387dd57d2fd63fbd6072d58877644dcfcab66f89"
   },
   "excluded_personal_tables": [
     "stock_tag_overrides",
@@ -81,7 +82,7 @@
     "stock_note_entries",
     "stock_note_options"
   ],
-  "description": "Shared v2026.12.02 adds folder-based preferences from local-test 799c967 and imports visitor data from online migration files. Shared v2026.12.05 source preview adds stock-card charts and adjacent trading-day navigation; full indicative auction history remains unavailable. Shared v2026.12.06 source preview unifies limit-up details into a height ladder with industry/region filters and original pinyin attribute matching; it retains the already committed auction-history collection. No installer release or update notification is published by this source change. Shared v2026.12.07 adds the user-requested native Mac window host and application icon; the native host starts the packaged local service without opening an external browser.",
+  "description": "Shared v2026.12.02 adds folder-based preferences from local-test 799c967 and imports visitor data from online migration files. Shared v2026.12.05 source preview adds stock-card charts and adjacent trading-day navigation; full indicative auction history remains unavailable. Shared v2026.12.06 source preview unifies limit-up details into a height ladder with industry/region filters and original pinyin attribute matching; it retains the already committed auction-history collection. No installer release or update notification is published by this source change. Shared v2026.12.07 adds the user-requested native Mac window host and application icon; the native host starts the packaged local service without opening an external browser. Shared v2026.12.07.2 adds on-demand historical stock minute samples and dated 09:25 actual match backfill, verified with four sessions within the previous year. Full historical indicative auction curves remain unavailable. No installer release or update notification is published.",
   "published_tags_included": true,
   "authorized_adaptations": {
     "app.py": {
@@ -93,7 +94,7 @@
       "source_sha256": "471e4556640f5334c4bddca60e4a4214a93f79a717a099b4a7966ee2f7a6bd11"
     },
     "auction_history.py": {
-      "reason": "Preserve the dated public auction ticks and explicitly identified imported auction evidence already committed in b00e5f7; distribute code only, with no personal database or raw responses."
+      "reason": "Preserve the dated public auction ticks and explicitly identified imported auction evidence already committed in b00e5f7; distribute code only, with no personal database or raw responses. Shared v2026.12.07.2: user-requested dated historical minute and 09:25 actual-auction backfill with persistent local cache; preserve missing indicative auction fields and existing personal data."
     },
     "closing_speed.py": {
       "reason": "Use dated public quote observations without distributing ELTDX binaries.",
@@ -120,7 +121,7 @@
     },
     "intraday.py": {
       "source_sha256": "f862832320b28758f777fb31630cf8a95a76eb21796dcbd811b9e8b696578d2f",
-      "reason": "Preserve the auction-history integration already committed in b00e5f7; retain legacy actual-match records and local personal data."
+      "reason": "Preserve the auction-history integration already committed in b00e5f7; retain legacy actual-match records and local personal data. Shared v2026.12.07.2: user-requested dated historical minute and 09:25 actual-auction backfill with persistent local cache; preserve missing indicative auction fields and existing personal data."
     },
     "intraday_sectors.py": {
       "reason": "Use the public standard TDX index transport for legacy industry links.",
@@ -128,7 +129,7 @@
     },
     "intraday_sources.py": {
       "source_sha256": "e9f2c917d5bbc8ac61541263986a4b16c2f57628c67a514a36c9d56410567b1f",
-      "reason": "Preserve the auction-history collection already committed in b00e5f7."
+      "reason": "Preserve the auction-history collection already committed in b00e5f7. Shared v2026.12.07.2: user-requested dated historical minute and 09:25 actual-auction backfill with persistent local cache; preserve missing indicative auction fields and existing personal data."
     },
     "live_update.py": {
       "reason": "Preserve the shared application baseline and published distribution formatting.",
@@ -170,13 +171,13 @@
       "source_sha256": "f82fa9f58f781e5aff5d758321b721dcd4c1b26b51ae6935feb19f7afcda399a"
     },
     "tdx_minutes.py": {
-      "reason": "Read standard public Tongdaxin minute history without the restricted binary."
+      "reason": "Read standard public Tongdaxin minute history without the restricted binary. Shared v2026.12.07.2: user-requested dated historical minute and 09:25 actual-auction backfill with persistent local cache; preserve missing indicative auction fields and existing personal data."
     },
     "tdx_report_files.py": {
       "reason": "Reusable standard report-file protocol for public Tongdaxin data."
     },
     "web/app.js": {
-      "reason": "Keep shared announcement delivery and the shared shareholder defaults. Add the user-requested stock-card auction/minute chart preview and independent trading-day navigation (2026-12-05); retain explicit missing-auction evidence. User-authorized shared v2026.12.06 source preview: unified limit-up height ladder, intersecting industry/region filters and hover/focus highlights; preserve original overlapping pinyin matching and existing stock-card actions.",
+      "reason": "Keep shared announcement delivery and the shared shareholder defaults. Add the user-requested stock-card auction/minute chart preview and independent trading-day navigation (2026-12-05); retain explicit missing-auction evidence. User-authorized shared v2026.12.06 source preview: unified limit-up height ladder, intersecting industry/region filters and hover/focus highlights; preserve original overlapping pinyin matching and existing stock-card actions. Shared v2026.12.07.2: user-requested dated historical minute and 09:25 actual-auction backfill with persistent local cache; preserve missing indicative auction fields and existing personal data.",
       "source_sha256": "4acd673c20b92de9983cbee218d54ce83a71703f8c28a62377afc2690d033b28"
     },
     "web/boardui-home.css": {
@@ -192,12 +193,21 @@
       "source_sha256": "3ac9e5568f85a133fa52efdb1e4535dfe7fef4c657768d10e143e620f465f6cd"
     },
     "web/stock-card-charts.js": {
-      "reason": "Add the user-requested stock-card auction/minute chart preview and independent trading-day navigation (2026-12-05); retain explicit missing-auction evidence. Preserve the auction-history chart and matched/unmatched volume presentation already committed in b00e5f7.",
+      "reason": "Add the user-requested stock-card auction/minute chart preview and independent trading-day navigation (2026-12-05); retain explicit missing-auction evidence. Preserve the auction-history chart and matched/unmatched volume presentation already committed in b00e5f7. Shared v2026.12.07.2: user-requested dated historical minute and 09:25 actual-auction backfill with persistent local cache; preserve missing indicative auction fields and existing personal data.",
       "source_sha256": "2723d47b225e85c329e3473875295e1af66d65a9cfbe70d750b4e562c8680372"
     },
     "web/styles.css": {
       "reason": "Preserve the shared announcement and installation UI styles. Style the unified daily ladder, stable industry/region label colors, attribute highlights, filter controls and narrow-screen layout (2026-12-06 source preview).",
       "source_sha256": "3c768ededdaa16ad474ba9ea7ee683a4e50d0b2762ebf708929c722522b804bc"
+    },
+    "intraday_comparison.py": {
+      "reason": " Shared v2026.12.07.2: user-requested dated historical minute and 09:25 actual-auction backfill with persistent local cache; preserve missing indicative auction fields and existing personal data."
+    },
+    "intraday_timeline.py": {
+      "reason": " Shared v2026.12.07.2: user-requested dated historical minute and 09:25 actual-auction backfill with persistent local cache; preserve missing indicative auction fields and existing personal data."
+    },
+    "docs/STOCK-CARD-CHARTS.md": {
+      "reason": " Shared v2026.12.07.2: user-requested dated historical minute and 09:25 actual-auction backfill with persistent local cache; preserve missing indicative auction fields and existing personal data."
     }
   }
 }
