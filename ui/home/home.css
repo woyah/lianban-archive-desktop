@@ -27,7 +27,7 @@ body.boardui-preview { --font-inter: var(--font); }
     background: var(--bg);
   }
   .sidebar { background: var(--surface); border-color: var(--line); }
-  .brand { border-radius: 14px; background: var(--surface) url("/images/title-companions.jpg") center / cover no-repeat; box-shadow: var(--shadow-card); }
+  .brand { border-radius: 14px; background: transparent url("/images/app-icon.png?v=20261207.13") center / contain no-repeat; box-shadow: none; }
   .brand-bars { visibility: hidden; }
   .brand-caption { color: var(--color-text-primary); letter-spacing: 0; }
   .nav-item {
@@ -55,7 +55,7 @@ body.boardui-preview { --font-inter: var(--font); }
   .intro { padding: 24px 0; align-items: center; gap: 24px; }
   .intro-identity { grid-template-columns: 56px minmax(0,1fr); gap: 16px; align-items: center; }
   .intro-avatar { width: 56px; height: 56px; }
-  .intro-title-image { border-radius: 18px; }
+  .intro-title-image { border-radius: 0; object-fit: contain; }
   .intro-title-line { margin: 0; font-size: inherit; }
   .intro-title-line h1 { @apply text-display-4-medium; margin: 0; letter-spacing: -.5px; }
   .intro-description { @apply text-caption-1-regular; margin-top: 6px; color: var(--color-text-secondary); }
@@ -247,7 +247,7 @@ body.boardui-preview { --font-inter: var(--font); }
     .intro { padding: 20px 0; }
     .intro-identity { grid-template-columns: 48px minmax(0,1fr); gap: 12px; }
     .intro-avatar { width: 48px; height: 48px; }
-    .intro-title-image { border-radius: 14px; }
+    .intro-title-image { border-radius: 0; }
     .intro-title-line h1 { @apply text-title-1-semibold; }
     .intro-description { @apply text-caption-2-regular; }
     .unified-query { border-radius: 16px; }

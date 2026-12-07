@@ -37,7 +37,7 @@ from query_cache import QueryCache
 
 WEB = Path(__file__).resolve().parent / "web"
 FONT_ASSETS = {"/fonts/NotoSansSC-VF.woff2", "/fonts/OFL.txt", "/fonts/SOURCE.md"}
-IMAGE_ASSETS = {"/images/title-companions.jpg"}
+IMAGE_ASSETS = {"/images/title-companions.jpg", "/images/app-icon.png"}
 
 
 def valid_day(value):
