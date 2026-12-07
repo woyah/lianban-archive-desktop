@@ -176,7 +176,8 @@
 .card-chart-key.average {--key:var(--chart-average)}
 .card-chart-key.auction {--key:var(--chart-auction)}
 .card-chart-key.actual::before {width:7px;height:7px;border:1px solid var(--chart-auction);border-radius:50%;background:white}
-.card-chart-key.up::before,.card-chart-key.down::before {width:5px;height:8px}
+.card-chart-key.match::before,.card-chart-key.up::before,.card-chart-key.down::before {width:5px;height:8px}
+.card-chart-key.match {--key:#8296af}
 .card-chart-key.up {--key:var(--chart-up)}
 .card-chart-key.down {--key:var(--chart-down)}
 .card-chart-dialog .card-chart-status,.card-chart-disclosure,.card-chart-source {

@@ -21,6 +21,7 @@
     return `09:${minutes % 60}:${String(second % 60).padStart(2, "0")}`;
   };
   const unmatchedLabel = point => ({buy: "未匹配买量", sell: "未匹配卖量"}[point.unmatched_side] || "未匹配量");
+  const hasUnmatchedVolume = ({actual, indicative}) => quantity(actual?.unmatched_volume) || indicative.some(point => quantity(point.unmatched_volume));
   const actualTrade = data => data.auction?.points?.find(point => point.time === "09:25" && positive(point.price));
 
   function withPreviousClose(data) {
@@ -62,23 +63,28 @@
     return {history, actual, indicative, minutes};
   }
 
-  function chartLayout(mode, width) {
-    const compact = mode === "overview", auction = mode !== "day", day = mode !== "auction";
+  function chartLayout(mode, width, minutes) {
+    const compact = mode === "overview", combined = mode === "day";
     const left = compact ? 39 : 49, right = width - (compact ? 43 : 57);
-    const split = compact ? left + (right - left) * .28 : right;
-    const dayLeft = compact ? split + 8 : left;
-    const lunch = compact ? 6 : 12;
-    const half = (right - dayLeft - lunch) / 2;
-    const auctionEnd = split - 7;
+    const auctionShare = compact ? .28 : width < 500 ? .26 : .21;
+    const split = mode === "auction" ? right : left + (right - left) * auctionShare;
+    // Sources with a 13:00 sample use the same slot as 11:30. Give it the next minute position.
+    const afternoonOffset = combined && minutes.some(point => point.time === "13:00") ? 1 : 0;
+    const lunch = compact ? 6 : 0;
+    const minuteStep = combined ? (right - split) / (241 + afternoonOffset) : (right - split - 8 - lunch) / 240;
+    const dayLeft = split + (combined ? minuteStep : 8);
+    const auctionEnd = split - (combined ? 4 : 7);
     const priceTop = compact ? 13 : 22;
     const priceBottom = compact ? 111 : width < 500 ? 206 : 268;
     const volumeTop = priceBottom + (compact ? 7 : 12);
     const volumeBottom = volumeTop + (compact ? 52 : 111);
     const bandMiddle = volumeTop + (volumeBottom - volumeTop) / 2;
-    return {width, height: volumeBottom + (compact ? 20 : 28), left, right, split, dayLeft, half, lunch, auctionEnd,
-      priceTop, priceBottom, volumeTop, bandMiddle, volumeBottom, compact, auction, day,
-      auctionX: time => left + (clockSecond(time) - AUCTION_START) / 600 * (auctionEnd - left),
-      dayX: (slot, afternoon = slot > 120) => dayLeft + slot / 120 * half + (afternoon ? lunch : 0),
+    const staggerAuctionTick = combined && split - left < 68;
+    const height = volumeBottom + (compact ? 20 : 28) + (staggerAuctionTick ? 14 : 0);
+    return {width, height, left, right, split, dayLeft, minuteStep, lunch, auctionEnd,
+      afternoonOffset, priceTop, priceBottom, volumeTop, bandMiddle, volumeBottom, compact, combined, staggerAuctionTick,
+      auctionX: time => left + (clockSecond(time) - AUCTION_START) / (AUCTION_END - AUCTION_START) * (auctionEnd - left),
+      dayX: (slot, afternoon = slot > 120) => dayLeft + (slot + (afternoon ? afternoonOffset : 0)) * minuteStep + (afternoon ? lunch : 0),
     };
   }
 
@@ -106,14 +112,15 @@
   }
 
   function chartPlot(data, samples, mode, width) {
-    const layout = chartLayout(mode, width);
-    const {compact, auction, day, height, left, right, split, dayLeft, auctionEnd, priceTop, priceBottom,
-      volumeTop, bandMiddle, volumeBottom, auctionX, dayX} = layout;
     const {actual, indicative, minutes} = samples;
+    const layout = chartLayout(mode, width, minutes);
+    const {compact, combined, height, left, right, split, dayLeft, minuteStep, auctionEnd, priceTop, priceBottom,
+      volumeTop, bandMiddle, volumeBottom, auctionX, dayX, staggerAuctionTick} = layout;
+    const day = mode !== "auction";
     const previous = data.previous_close;
-    const actualX = split - 1.5;
+    const actualX = combined ? split : split - 1.5;
     const prices = [
-      ...(auction ? [...indicative.map(point => point.price), ...(actual ? [actual.price] : [])] : []),
+      ...indicative.map(point => point.price), ...(actual ? [actual.price] : []),
       ...(day ? minutes.flatMap(point => positive(point.average) ? [point.price, point.average] : [point.price]) : []),
     ];
     const lines = compact ? 2 : 3;
@@ -126,7 +133,8 @@
         <text class="card-chart-axis ${cls}" x="${left - 5}" y="${+yy + 3}" text-anchor="end">${price > 0 ? number(price) : "—"}</text>
         <text class="card-chart-axis ${cls}" x="${right + 5}" y="${+yy + 3}">${percent(offset * step / previous * 100)}</text>`;
     }).join("");
-    const tick = (xx, label, anchor = "middle") => `<text x="${number(xx)}" y="${height - (compact ? 5 : 9)}" text-anchor="${anchor}">${label}</text>`;
+    const tick = (xx, label, anchor = "middle", offset = 0) =>
+      `<text x="${number(xx)}" y="${volumeBottom + (compact ? 15 : 19) + offset}" text-anchor="${anchor}">${label}</text>`;
     const guide = (xx, type = "") => `<path d="M${number(xx)} ${priceTop}V${volumeBottom}" class="card-chart-divider ${type}"/>`;
     const frame = (x1, x2) => `<path d="M${x1} ${priceTop}H${x2}V${priceBottom}H${x1}Z M${x1} ${volumeTop}H${x2}V${volumeBottom}H${x1}Z" class="card-chart-frame"/>`;
     const empty = (xx, yy, label) => `<text x="${xx}" y="${yy}" text-anchor="middle" class="card-chart-gap">${label}</text>`;
@@ -138,48 +146,59 @@
       return `<rect x="${number(start)}" y="${number(base - hh)}" width="${number(stop - start)}" height="${number(hh)}" class="card-chart-volume ${cls}"><title>${label} ${lots(value)}</title></rect>`;
     };
 
-    let auctionPlot = "";
-    if (auction) {
-      const middle = auctionX("09:20"), center = (split + left) / 2;
-      const auctionMax = indicative.reduce((max, point) => Math.max(max, point.matched_volume || 0, point.unmatched_volume || 0),
-        actual?.volume || 0);
-      const unmatchedAvailable = indicative.some(point => quantity(point.unmatched_volume)) || quantity(actual?.unmatched_volume);
-      const barWidth = Math.min(compact ? 1.25 : 4, Math.max(.85, (auctionEnd - left) / 200));
-      auctionPlot = `
-        ${frame(left, split)}${guide(middle, "card-chart-session")}
+    const middle = auctionX("09:20"), center = (split + left) / 2;
+    const auctionMax = indicative.reduce((max, point) => Math.max(max, point.matched_volume || 0, point.unmatched_volume || 0),
+      actual?.volume || 0);
+    const unmatchedAvailable = hasUnmatchedVolume(samples);
+    const auctionBarWidth = Math.min(compact ? 1.25 : 4, Math.max(.85, (auctionEnd - left) / 200));
+    const lastIndicative = indicative.at(-1);
+    const auctionPrices = combined && actual && lastIndicative && clockSecond(lastIndicative.time) >= AUCTION_END - 10
+      ? [...indicative, actual] : indicative;
+    const auctionLabels = !combined || split - left >= 150;
+    const showAuctionEmpty = !combined || width >= 640;
+    const actualBarWidth = combined ? Math.min(3, minuteStep * 1.5) : compact ? 2 : 3;
+    const actualMarker = actual ? `<circle class="card-chart-auction" cx="${actualX}" cy="${number(y(actual.price))}" r="${compact ? 2.4 : 4}"><title>09:25 正式撮合 ${number(actual.price)} 元</title></circle>` : "";
+    const auctionPlot = `
+        ${combined ? guide(split, "card-chart-session") : frame(left, split)}${guide(middle, "card-chart-session")}
         <path d="M${left} ${bandMiddle}H${split}" class="card-chart-grid"/>
-        ${pricePath(indicative, point => auctionX(point.time), y, "price", "card-chart-auction-line")}
-        ${!indicative.length ? empty(center, (priceTop + priceBottom) / 2 + (actual ? 12 : 0), "竞价过程暂无数据") : ""}
+        ${pricePath(auctionPrices, point => point === actual ? actualX : auctionX(point.time), y, "price", "card-chart-auction-line")}
+        ${showAuctionEmpty && !indicative.length ? empty(center, (priceTop + priceBottom) / 2 + (actual ? 12 : 0), "竞价过程暂无数据") : ""}
         ${indicative.map(point => `
-          ${bar(auctionX(point.time), barWidth, volumeBottom, bandMiddle + 3, point.matched_volume, auctionMax, "card-chart-match-volume", `${escape(point.time)} 匹配量`)}
-          ${bar(auctionX(point.time), barWidth, bandMiddle, volumeTop + 3, point.unmatched_volume, auctionMax, `card-chart-unmatched-${point.unmatched_side === "sell" ? "sell" : "buy"}`, `${escape(point.time)} ${unmatchedLabel(point)}`)}`).join("")}
-        ${actual ? `<circle class="card-chart-auction" cx="${actualX}" cy="${number(y(actual.price))}" r="${compact ? 2.4 : 4}"><title>09:25 正式撮合 ${number(actual.price)} 元</title></circle>
-          ${bar(actualX, compact ? 2 : 3, volumeBottom, bandMiddle + 3, actual.volume, auctionMax, "card-chart-actual-volume", "09:25 撮合量")}` : ""}
-        ${!unmatchedAvailable ? empty(center, (volumeTop + bandMiddle) / 2 + 2, "未匹配量暂无数据") : ""}
-        ${compact ? "" : `<text x="${left + 8}" y="${volumeTop + 14}" class="card-chart-band-label">未匹配量 / 手</text>
-          <text x="${left + 8}" y="${bandMiddle + 14}" class="card-chart-band-label">匹配量 / 手</text>${unmatchedAvailable && auctionMax ? `<text class="card-chart-volume-label" x="${right - 6}" y="${volumeTop + 14}" text-anchor="end">${lots(auctionMax)}</text>` : ""}
-          ${auctionMax ? `<text class="card-chart-volume-label" x="${right - 6}" y="${bandMiddle + 14}" text-anchor="end">${lots(auctionMax)}</text>` : ""}`}
-        ${tick(left, "09:15", "start")}${tick(middle, "09:20")}${tick(split, "09:25", compact ? "end" : "middle")}`;
-    }
+          ${bar(auctionX(point.time), auctionBarWidth, volumeBottom, bandMiddle + 3, point.matched_volume, auctionMax, "card-chart-match-volume", `${escape(point.time)} 匹配量`)}
+          ${bar(auctionX(point.time), auctionBarWidth, bandMiddle, volumeTop + 3, point.unmatched_volume, auctionMax, `card-chart-unmatched-${point.unmatched_side === "sell" ? "sell" : "buy"}`, `${escape(point.time)} ${unmatchedLabel(point)}`)}`).join("")}
+        ${actual ? bar(actualX, actualBarWidth, volumeBottom, bandMiddle + 3, actual.volume, auctionMax, "card-chart-actual-volume", "09:25 撮合量") : ""}
+        ${showAuctionEmpty && !unmatchedAvailable ? empty(center, (volumeTop + bandMiddle) / 2 + 2, "未匹配量暂无数据") : ""}
+        ${compact || !auctionLabels ? "" : `<text x="${left + 8}" y="${volumeTop + 14}" class="card-chart-band-label">未匹配量 / 手</text>
+          <text x="${left + 8}" y="${bandMiddle + 14}" class="card-chart-band-label">匹配量 / 手</text>${unmatchedAvailable && auctionMax ? `<text class="card-chart-volume-label" x="${split - 6}" y="${volumeTop + 14}" text-anchor="end">${lots(auctionMax)}</text>` : ""}
+          ${auctionMax ? `<text class="card-chart-volume-label" x="${split - 6}" y="${bandMiddle + 14}" text-anchor="end">${lots(auctionMax)}</text>` : ""}`}
+        ${tick(left, "09:15", "start")}${auctionLabels ? tick(middle, "09:20") : ""}
+        ${staggerAuctionTick ? tick(split, "09:25", "middle", 14) : tick(combined ? split - 4 : split, "09:25", day ? "end" : "middle")}`;
 
     let dayPlot = "";
     if (day) {
-      const noon = dayX(120), afternoon = dayX(120, true);
+      const noon = dayX(120), afternoon = combined ? dayX(121 - layout.afternoonOffset, true) : dayX(120, true);
       const maxVolume = minutes.reduce((max, point) => Math.max(max, point.volume || 0), 0);
-      const minuteX = point => dayX(point.slot, point.afternoon);
-      const barWidth = Math.max(.6, (noon - dayLeft) / 120 * .79);
+      const minuteX = point => point === actual ? actualX : dayX(point.slot, point.afternoon);
+      const barWidth = Math.max(.6, minuteStep * .79);
+      const joinsAuction = combined && actual && minutes[0]?.slot <= 1;
+      const dayPrices = combined ? minutes.map((point, index) => {
+        const previousPoint = minutes[index - 1];
+        const joinsLunch = point.afternoon && previousPoint?.slot === 120 && !previousPoint.afternoon &&
+          point.slot + layout.afternoonOffset === 121;
+        return joinsLunch || (!index && joinsAuction) ? {...point, move: false} : point;
+      }) : minutes;
       dayPlot = `
-        ${frame(dayLeft, noon)}${frame(afternoon, right)}${guide(dayX(60))}${guide(dayX(180))}
-        <path d="M${dayLeft} ${bandMiddle}H${noon} M${afternoon} ${bandMiddle}H${right}" class="card-chart-grid"/>
-        ${pricePath(minutes, minuteX, y, "average", "card-chart-average")}
-        ${pricePath(minutes, minuteX, y, "price", "card-chart-price")}
+        ${combined ? frame(left, right) : frame(dayLeft, noon) + frame(afternoon, right)}${guide(dayX(60))}${guide(dayX(180))}
+        <path d="${combined ? `M${split} ${bandMiddle}H${right}` : `M${dayLeft} ${bandMiddle}H${noon} M${afternoon} ${bandMiddle}H${right}`}" class="card-chart-grid"/>
+        ${pricePath(dayPrices, minuteX, y, "average", "card-chart-average")}
+        ${pricePath(joinsAuction ? [actual, ...dayPrices] : dayPrices, minuteX, y, "price", "card-chart-price")}
         ${!minutes.length ? empty((dayLeft + right) / 2, (priceTop + priceBottom) / 2, "分时暂无数据") : ""}
         ${minutes.map(point => bar(minuteX(point), barWidth, volumeBottom, volumeTop + 3, point.volume, maxVolume,
           `card-chart-volume-${point.direction}`, `${escape(point.time)} 成交量`)).join("")}
-        ${compact ? "" : `<text x="${left + 8}" y="${volumeTop + 14}" class="card-chart-band-label">成交量 / 手</text>
+        ${compact ? "" : `<text x="${dayLeft + 8}" y="${volumeTop + 14}" class="card-chart-band-label">成交量 / 手</text>
           <text class="card-chart-volume-label" x="${right - 6}" y="${volumeTop + 14}" text-anchor="end">${maxVolume ? lots(maxVolume) : ""}</text>
           <text class="card-chart-volume-label" x="${right - 6}" y="${bandMiddle - 4}" text-anchor="end">${maxVolume ? lots(maxVolume / 2) : ""}</text>`}
-        ${tick(dayLeft, "09:30", "start")}${!compact && width >= 470 ? tick(dayX(60), "10:30") : ""}
+        ${tick(combined ? split + 4 : dayLeft, "09:30", "start")}${!compact && width >= 470 ? tick(dayX(60), "10:30") : ""}
         ${tick((noon + afternoon) / 2, compact ? "11:30" : "11:30 / 13:00")}
         ${!compact && width >= 470 ? tick(dayX(180), "14:00") : ""}${tick(right, "15:00", "end")}`;
     }
@@ -190,10 +209,10 @@
     </g>`;
     const svg = `<svg class="card-chart-svg" viewBox="0 0 ${width} ${height}" role="img"
       aria-label="${name} ${escape(data.date)} ${MODES[mode]}，左侧价格，右侧涨幅，下方成交量"${compact ? "" : ' tabindex="0" aria-describedby="card-chart-keyboard"'} >
-      ${auction ? `<rect x="${left}" y="${priceTop}" width="${split - left}" height="${volumeBottom - priceTop}" class="card-chart-auction-zone"/>` : ""}
-      ${day ? `<rect x="${dayX(120)}" y="${priceTop}" width="${layout.lunch}" height="${volumeBottom - priceTop}" class="card-chart-session-gap"/>` : ""}
+      <rect x="${left}" y="${priceTop}" width="${split - left}" height="${volumeBottom - priceTop}" class="card-chart-auction-zone"/>
+      ${compact ? `<rect x="${dayX(120)}" y="${priceTop}" width="${layout.lunch}" height="${volumeBottom - priceTop}" class="card-chart-session-gap"/>` : ""}
       ${compact ? "" : `<text x="${left - 5}" y="12" text-anchor="end">价格 / 元</text><text x="${right + 5}" y="12">涨跌幅</text>`}
-      ${axes}${auctionPlot}${dayPlot}${cursor}
+      ${axes}${auctionPlot}${dayPlot}${actualMarker}${cursor}
     </svg>`;
     return {...layout, actualX, y, svg};
   }
@@ -278,7 +297,7 @@
     };
   }
 
-  if (typeof module === "object" && module.exports) module.exports = {chartHTML, chartSamples, createLoader, adjacentDay, auctionHoverPoint};
+  if (typeof module === "object" && module.exports) module.exports = {chartHTML, chartSamples, chartPlot, createLoader, adjacentDay, auctionHoverPoint};
   if (!root.document) return;
 
   let loader, observer, container, selectedDay = "", rowsByCode = new Map(), revision = 0, calendar = [], dialogState = null;
@@ -329,24 +348,24 @@
     return `${Math.floor(minute / 60)}:${String(minute % 60).padStart(2, "0")}`.padStart(5, "0");
   }
 
-  function chartReading(data, mode, point, time) {
+  function chartReading(data, auction, point, time) {
     const metric = (label, value, cls = "") => `<span><span>${label}</span><b class="${cls}">${value}</b></span>`;
     if (!point) return time
-      ? `${metric("时间", escape(time))}<span class="card-chart-readout-empty">${mode === "auction" ? "此时段暂无竞价快照" : "该分钟暂无数据"}</span>`
+      ? `${metric("时间", escape(time))}<span class="card-chart-readout-empty">${auction ? "此时段暂无竞价快照" : "该分钟暂无数据"}</span>`
       : '<span class="card-chart-readout-empty">暂无行情读数</span>';
     const delta = changeAt(point.price, data.previous_close);
     const volume = value => quantity(value) ? lots(value) : "—";
     const priceFields = `${metric("时间", escape(point.time))}${metric("价格", `${number(point.price)} 元`, direction(delta))}${metric("涨跌幅", percent(delta), direction(delta))}`;
-    if (mode === "day") return `${priceFields}${metric("均价", positive(point.average) ? `${number(point.average)} 元` : "—")}${metric("成交量", volume(point.volume))}`;
+    if (!auction) return `${priceFields}${metric("均价", positive(point.average) ? `${number(point.average)} 元` : "—")}${metric("成交量", volume(point.volume))}`;
     const process = point.time !== "09:25";
     return `${priceFields}${metric(process ? "匹配量" : "正式撮合量", volume(process ? point.matched_volume : point.volume))}
       ${process ? metric(unmatchedLabel(point), volume(point.unmatched_volume)) : ""}`;
   }
 
-  function bindChartCursor(svg, layout, data, samples, mode, reading) {
-    const auction = mode === "auction";
+  function bindChartCursor(svg, layout, data, samples, reading) {
+    const {combined, actualX, auctionEnd, dayLeft, minuteStep, afternoonOffset} = layout;
     const {actual, indicative, minutes} = samples;
-    const points = auction ? actual ? [...indicative, actual] : indicative : minutes;
+    const points = [...indicative, ...(actual ? [actual] : []), ...(combined ? minutes : [])];
     const minutesByTime = new Map(minutes.map(point => [point.time, point]));
     const cursor = svg.querySelector(".card-chart-cursor");
     const vertical = svg.querySelector("[data-chart-cursor-time]");
@@ -354,7 +373,7 @@
     const marker = svg.querySelector("[data-chart-cursor-point]");
     let lastReading = "";
     const read = (point, time = point?.time) => {
-      const html = chartReading(data, mode, point, time);
+      const html = chartReading(data, time && time < "09:30", point, time);
       if (html === lastReading) return;
       lastReading = html;
       reading.innerHTML = html;
@@ -369,7 +388,7 @@
     const select = (point, time, xx) => {
       if (point) {
         selected = points.indexOf(point);
-        xx = auction ? point === actual ? layout.actualX : layout.auctionX(point.time) : layout.dayX(point.slot, point.afternoon);
+        xx = point === actual ? actualX : point.time < "09:30" ? layout.auctionX(point.time) : layout.dayX(point.slot, point.afternoon);
       }
       cursor.setAttribute("visibility", "visible");
       vertical.setAttribute("d", `M${xx} ${layout.priceTop}V${layout.volumeBottom}`);
@@ -392,14 +411,14 @@
         return;
       }
       hovering = true;
-      if (auction) {
-        const second = Math.round(AUCTION_START + Math.min(1, (xx - layout.left) / (layout.auctionEnd - layout.left)) * 600);
-        const point = auctionHoverPoint(samples, second, xx >= (layout.actualX + layout.auctionEnd) / 2);
+      if (!combined || xx < (actualX + dayLeft) / 2) {
+        const second = Math.round(AUCTION_START + Math.min(1, (xx - layout.left) / (auctionEnd - layout.left)) * (AUCTION_END - AUCTION_START));
+        const point = auctionHoverPoint(samples, second, xx >= (actualX + auctionEnd) / 2);
         select(point, point?.time || auctionClock(second), xx);
       } else {
-        const noon = layout.dayX(120), afternoon = xx > noon + layout.lunch / 2;
-        const rawSlot = Math.round((xx - layout.dayLeft - (afternoon ? layout.lunch : 0)) * 120 / layout.half);
-        const slot = afternoon ? Math.min(240, Math.max(120, rawSlot)) : Math.min(120, Math.max(0, rawSlot));
+        const position = Math.round((xx - dayLeft) / minuteStep);
+        const afternoon = position > 120;
+        const slot = afternoon ? position - afternoonOffset : position;
         const time = minuteClock(slot, afternoon);
         select(minutesByTime.get(time), time, layout.dayX(slot, afternoon));
       }
@@ -438,25 +457,31 @@
       button.setAttribute("aria-selected", String(active));
       button.tabIndex = active ? 0 : -1;
     }
-    panel.querySelector(".card-chart-legend").innerHTML = auction
-      ? `${legend("虚拟竞价", "auction")}${legend("正式撮合", "actual")}${legend("未匹配买量", "up")}${legend("未匹配卖量", "down")}`
-      : `${legend("分时价", "price")}${hasAverage ? legend("成交均价", "average") : '<span>均价暂无数据</span>'}`;
+    const auctionLegend = `${legend("虚拟竞价", "auction")}${legend("正式撮合", "actual")}${legend("匹配量", "match")}${legend("未匹配买量", "up")}${legend("未匹配卖量", "down")}`;
+    const minuteLegend = `${legend("分时价", "price")}${hasAverage ? legend("成交均价", "average") : '<span>均价暂无数据</span>'}`;
+    panel.querySelector(".card-chart-legend").innerHTML = auction ? auctionLegend : auctionLegend + minuteLegend;
     const status = panel.querySelector(".card-chart-status");
-    status.textContent = auction
-      ? [history?.refresh_error ? "竞价过程刷新失败，显示已有记录" : "", !actual ? "正式撮合暂无数据" : ""].filter(Boolean).join(" · ")
-      : data.refresh_error ? "本次获取未完成，显示已有数据" : data.status === "partial" && minutes.length ? "部分分时" : "";
-    dialog.querySelector(".card-chart-source").textContent = (auction
-      ? [history?.source, indicative.length ? "" : history?.note, actual && data.auction?.source, indicative.length ? "" : data.auction?.note, data.reference_basis]
-      : [data.source, data.note, data.reference_basis]).filter(Boolean).join(" · ");
-    if (!positive(data.previous_close) || (auction ? !indicative.length && !actual : !minutes.length)) {
-      plot.innerHTML = `<p class="card-chart-empty">${!positive(data.previous_close) ? "暂无可用价格参考" : auction ? "竞价暂无数据" : "分时暂无数据"}</p>`;
-      reading.innerHTML = chartReading(data, mode);
+    status.textContent = [
+      history?.refresh_error ? "竞价过程刷新失败，显示已有记录" : "",
+      !actual ? "正式撮合暂无数据" : "",
+      !auction && width < 640 && !indicative.length ? "竞价过程暂无数据" : "",
+      !auction && width < 640 && !hasUnmatchedVolume(samples) ? "未匹配量暂无数据" : "",
+      !auction && data.refresh_error ? "本次获取未完成，显示已有数据" : "",
+      !auction && !data.refresh_error && data.status === "partial" && minutes.length ? "部分分时" : "",
+    ].filter(Boolean).join(" · ");
+    dialog.querySelector(".card-chart-source").textContent = [...new Set([
+      history?.source, indicative.length ? "" : history?.note, actual && data.auction?.source, indicative.length ? "" : data.auction?.note,
+      ...(!auction ? [data.source, data.note] : []), data.reference_basis,
+    ].filter(Boolean))].join(" · ");
+    if (!positive(data.previous_close) || (!indicative.length && !actual && (auction || !minutes.length))) {
+      plot.innerHTML = `<p class="card-chart-empty">${!positive(data.previous_close) ? "暂无可用价格参考" : auction ? "竞价暂无数据" : "竞价与分时暂无数据"}</p>`;
+      reading.innerHTML = chartReading(data, auction);
       return;
     }
     const layout = chartPlot(data, samples, mode, width);
     plot.innerHTML = layout.svg;
     const svg = plot.querySelector("svg");
-    bindChartCursor(svg, layout, data, samples, mode, reading);
+    bindChartCursor(svg, layout, data, samples, reading);
     if (refocus) svg.focus({preventScroll: true});
   }
 
@@ -484,8 +509,7 @@
     }
     dialogState?.observer.disconnect();
     const samples = chartSamples(data);
-    const mode = dialog.open && dialogState?.node === node ? dialogState.mode :
-      !samples.minutes.length && (samples.actual || samples.indicative.length) ? "auction" : "day";
+    const mode = dialog.open && dialogState?.node === node ? dialogState.mode : "day";
     const dateButton = (step, label) => `<button type="button" data-dialog-chart-step="${step}"${adjacentDay(calendar, data.date, step) ? "" : " disabled"}>${label}</button>`;
     dialog.innerHTML = `<header><div><h2 id="card-chart-dialog-title">${escape(data.stock.name || data.stock.code)} <small>${escape(data.stock.code)}</small></h2>
       <time datetime="${escape(data.date)}">${escape(data.date)}</time></div><button type="button" data-close-card-chart aria-label="关闭分时大图">关闭</button></header>

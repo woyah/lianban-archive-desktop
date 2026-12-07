@@ -4,7 +4,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const filename = path.join(__dirname, '../web/stock-card-charts.js');
 assert.ok(fs.existsSync(filename), 'stock cards need an independent chart renderer and shared data loader');
-const {chartHTML, chartSamples, createLoader, adjacentDay, auctionHoverPoint} = require(filename);
+const {chartHTML, chartSamples, chartPlot, createLoader, adjacentDay, auctionHoverPoint} = require(filename);
 const detail = {
   date: '2026-12-04', stock: {code: '002682', name: '龙洲股份'}, previous_close: 10,
   status: 'partial', source: '公开分钟数据',
@@ -82,6 +82,24 @@ assert.match(chartHTML(separated), /09:25 撮合量 800\.00 手/, 'actual match 
 assert.equal(auctionHoverPoint(chartSamples(separated), 565 * 60, true), separated.auction.points[0], '09:25 hover prioritizes the actual match');
 assert.equal(auctionHoverPoint(chartSamples(separated), 564 * 60 + 57, false), separated.auction.history.points[1]);
 assert.equal(auctionHoverPoint(chartSamples(separated), 560 * 60, false), null, "a time far from any auction snapshot stays empty");
+
+const joinedDay = {...withHistory, points: [withHistory.points[0], ...aroundLunch.map(point => ({...point, average: point.price}))]};
+const allDay = detail => chartPlot(detail, chartSamples(detail), "day", 840);
+const combined = allDay(joinedDay);
+assert.equal((combined.svg.match(/class="card-chart-frame"/g) || []).length, 1);
+assert.doesNotMatch(combined.svg, /card-chart-session-gap/);
+assert.match(combined.svg, /09:15:00 匹配量 100\.00 手/);
+assert.match(combined.svg, /09:25 正式撮合/);
+const pathCommands = (plot, name) => plot.svg.match(new RegExp(`class="card-chart-${name}" d="([^"]+)"`))[1].match(/[ML]/g).join("");
+assert.equal(pathCommands(combined, 'auction-line'), 'MLL', 'the last indicative snapshot connects to the actual match');
+assert.equal(pathCommands(combined, 'price'), 'MLMLLL', 'connect the auction to the opening price and the morning to the afternoon');
+assert.equal(pathCommands(combined, 'average'), 'MMLLL', 'the minute average connects across lunch');
+assert.ok(Math.abs(combined.dayX(120, true) - combined.dayX(120) - combined.minuteStep) < 1e-9);
+const without1300 = allDay({...joinedDay, points: joinedDay.points.filter(point => point.time !== '13:00')});
+assert.ok(Math.abs(without1300.dayX(121) - without1300.dayX(120) - without1300.minuteStep) < 1e-9);
+assert.equal(pathCommands(without1300, 'price'), 'MLMLL', 'minute-end data connects directly to 13:01');
+const incompleteLunch = allDay({...joinedDay, points: joinedDay.points.filter(point => point.time !== '11:30')});
+assert.equal(pathCommands(incompleteLunch, 'price'), 'MLMML', 'a missing trading minute near lunch still breaks the line');
 
 (async () => {
   const calls = [], pending = [];
