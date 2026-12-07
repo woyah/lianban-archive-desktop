@@ -4506,6 +4506,7 @@ async function loadIntraday({day = state.intradayDate || ""} = {}) {
   $("minute-stock-boards").hidden = true;
   $("minute-quote").hidden = true;
   $("minute-stock-history").hidden = true;
+  $("minute-stock-focus").hidden = true;
   $("minute-data-note").hidden = true;
   $("minute-hover").textContent = "";
   $("minute-data-note").textContent = "";
@@ -4592,6 +4593,8 @@ function renderMinuteChartHeading() {
   $("minute-stock-boards").hidden = !stock?.boards && stock?.stock_type !== "broken";
   $("minute-stock-boards").textContent = stock?.boards ? `${stock.boards} 板` : stock?.stock_type === "broken" ? "破板" : "";
   $("minute-stock-history").hidden = !detail;
+  $("minute-stock-focus").hidden = !detail || typeof StockCardCharts === "undefined" ||
+    !detail.points.length && !detail.auction?.points?.length && !detail.auction?.history?.points?.length;
   renderMinuteProfile(stock || {}, !stock);
   const last = display?.points.at(-1);
   $("minute-quote").hidden = !last;
@@ -5650,6 +5653,10 @@ $("minute-stock-list").addEventListener("keydown", event => {
   const next = $("minute-stock-list").querySelector(`[data-minute-compare="${rows[index].code}"]`);
   next?.focus({preventScroll: true});
   next?.scrollIntoView({block: "nearest"});
+});
+$("minute-stock-focus").addEventListener("click", () => {
+  const detail = minuteSingleDetail();
+  if (detail && typeof StockCardCharts !== "undefined") StockCardCharts.openDetail(detail);
 });
 $("minute-stock-history").addEventListener("click", () => {
   const stock = minuteSingleDetail()?.stock;

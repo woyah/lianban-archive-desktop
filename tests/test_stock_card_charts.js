@@ -4,7 +4,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const filename = path.join(__dirname, '../web/stock-card-charts.js');
 assert.ok(fs.existsSync(filename), 'stock cards need an independent chart renderer and shared data loader');
-const {chartHTML, createLoader, adjacentDay, auctionHoverPoint} = require(filename);
+const {chartHTML, chartSamples, createLoader, adjacentDay, auctionHoverPoint} = require(filename);
 const detail = {
   date: '2026-12-04', stock: {code: '002682', name: '龙洲股份'}, previous_close: 10,
   status: 'partial', source: '公开分钟数据',
@@ -36,10 +36,21 @@ const auctionOnly = chartHTML({...detail, points: []});
 assert.match(auctionOnly, /分时暂无数据/);
 assert.match(auctionOnly, /class="card-chart-auction"/);
 assert.doesNotMatch(chartHTML({...detail, previous_close: 0}), /NaN|Infinity|<svg/);
+assert.match(chartHTML({...detail, points: [], previous_close: null, stock: {...detail.stock, close: 11, pct_change: 10}}),
+  /竞价.*\+2\.00%/, "a limit-up record supplies the reference when only the auction is available");
 assert.match(html, /09:15/);
 assert.match(html, /09:20/);
 assert.match(html, /竞价过程暂无数据/, 'a match point cannot stand in for the pre-open curve');
 assert.match(html, />10\.00<.*>0\.00%</s, 'previous close and zero change share a baseline');
+const aroundLunch = chartSamples({...detail, points: [
+  {slot: 119, time: "11:29", price: 10.1},
+  {slot: 120, time: "11:30", price: 10.1},
+  {slot: 120, time: "13:00", price: 10.2},
+  {slot: 121, time: "13:01", price: 10.2},
+]}).minutes;
+assert.deepEqual(aroundLunch.map(point => point.move), [true, false, true, false]);
+assert.deepEqual(aroundLunch.map(point => point.afternoon), [false, false, true, true]);
+assert.match(html, /class="card-chart-price-dot"/, "a minute surrounded by gaps still has a visible price marker");
 const days = ['2026-12-07', '2026-12-03', '2026-12-04'];
 assert.equal(adjacentDay(days, '2026-12-04', 1), '2026-12-07', 'navigation skips the weekend');
 assert.equal(adjacentDay(days, '2026-12-04', -1), '2026-12-03');
@@ -68,8 +79,9 @@ const separated = {...detail, auction: {points: [{time:'09:25', price:10.18, vol
     {time:'09:15:00',price:10.16,matched_volume:600,kind:'indicative'},
     {time:'09:24:57',price:10.16,matched_volume:63700,kind:'indicative'}]}}};
 assert.match(chartHTML(separated), /09:25 撮合量 800\.00 手/, 'actual match remains visible alongside process volumes');
-assert.equal(auctionHoverPoint(separated, 565 * 60), separated.auction.points[0], '09:25 hover prioritizes the actual match');
-assert.equal(auctionHoverPoint(separated, 564 * 60 + 57), separated.auction.history.points[1]);
+assert.equal(auctionHoverPoint(chartSamples(separated), 565 * 60, true), separated.auction.points[0], '09:25 hover prioritizes the actual match');
+assert.equal(auctionHoverPoint(chartSamples(separated), 564 * 60 + 57, false), separated.auction.history.points[1]);
+assert.equal(auctionHoverPoint(chartSamples(separated), 560 * 60, false), null, "a time far from any auction snapshot stays empty");
 
 (async () => {
   const calls = [], pending = [];
