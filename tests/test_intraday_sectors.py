@@ -136,6 +136,40 @@ class SectorMinuteTests(unittest.TestCase):
             self.assertEqual((wrong_stock["status"], wrong_stock["rows"]), ("error", []))
             self.assertEqual(get.call_count, 7)
 
+    def test_limit_up_industries_reuse_the_f10_cache_without_fetching_concepts(self):
+        route = "/api/date/stock-industries?codes=000716,603711,000716"
+        older = {"name": "电池", "stale": True}
+        current = {**older, "stale": False}
+        missing = {"name": "", "stale": False}
+
+        def memberships(code, category):
+            if code == "603711":
+                raise PermissionError()
+            self.assertEqual(category, "industry")
+            return [THS_INDUSTRY["code"]]
+
+        with patch("intraday_ths.stock_sector_codes") as upstream, patch.object(db, "now_iso") as clock:
+            clock.return_value = "2026-11-27T10:00:00+08:00"
+            upstream.side_effect = memberships
+            self.assertEqual(app.read_api(self.read_only, route)["industries"], {"000716": missing, "603711": missing})
+            upstream.assert_not_called()
+            self.assertEqual(app.read_api(self.local, route)["industries"], {"000716": current, "603711": missing})
+            self.assertEqual({call.args for call in upstream.call_args_list}, {("000716", "industry"), ("603711", "industry")})
+
+            upstream.reset_mock(side_effect=True)
+            upstream.return_value = [THS_CONCEPT["code"]]
+            stock = app.read_api(self.local, f"/api/intraday/sectors?date={DAY}&code=000716")
+            upstream.assert_called_once_with("000716", "concept")
+            self.assertEqual(stock["rows"], [THS_INDUSTRY, THS_CONCEPT])
+
+            clock.return_value = "2026-11-28T10:00:00+08:00"
+            upstream.side_effect = PermissionError()
+            self.assertEqual(app.read_api(self.local, route)["industries"], {"000716": older, "603711": missing})
+            key = "stock-sectors:THS:000716"
+            self.assertEqual(sectors._cached(self.archive, key)["parts"]["concept"]["codes"], [THS_CONCEPT["code"]])
+            with self.assertRaisesRegex(ValueError, "六位股票代码"):
+                app.read_api(self.local, "/api/date/stock-industries?codes=THS881281")
+
     def test_batch_stock_catalogue_ranks_by_distinct_stock_count_and_reuses_cache(self):
         another_industry = {**THS_INDUSTRY, "code": "THS881133", "name": "饮料制造"}
         another_concept = {**THS_CONCEPT, "code": "THS885537", "name": "3D打印"}

@@ -149,6 +149,9 @@ def read_api(server, path):
         return abnormal.measure(day, codes, refresh=refresh)
     if parsed.path == "/api/stock-subsidiaries":
         return subsidiaries.stock_view(server.db_path, arg("code"), refresh=editable)
+    if parsed.path == "/api/date/stock-industries":
+        import intraday_sectors
+        return intraday_sectors.stock_industries(server.db_path, arg("codes").split(","), refresh=editable)
     if parsed.path == "/api/intraday":
         return intraday.overview(server.db_path, arg("date") or None, include_live=editable)
     if parsed.path == "/api/intraday/sectors":

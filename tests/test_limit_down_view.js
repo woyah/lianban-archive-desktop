@@ -10,6 +10,7 @@ function element(id) {
     value: "", classList: {toggle() {}},
     setAttribute(name, value) { this[name] = value; },
     querySelector() { return null; },
+    querySelectorAll() { return []; },
   });
   return elements.get(id);
 }
@@ -72,6 +73,8 @@ element("trade-date").value = first;
   const up = {...groups.rows[1], limit_down: false};
   assert.match(context.renderStockCard(up), /title="首次涨停时间暂缺">—<\/time>/);
   assert.doesNotMatch(context.renderStockCard(up, {showFirstTime: false}), /stock-first-time/);
+  assert.match(context.renderStockCard(up, {ladder: true}), /同花顺行业 <span data-ths-industry-code="600002">/);
+  assert.doesNotMatch(area.innerHTML, /data-ths-industry-code/);
 
   const refresh = context.loadDateDown(query(), true);
   pending.shift().reject(new Error("source offline"));

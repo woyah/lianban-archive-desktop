@@ -37,6 +37,26 @@ def _save(archive_path, key, payload):
                      (key, json.dumps(payload, ensure_ascii=False, allow_nan=False)))
 
 
+def _save_memberships(archive_path, key, updates, stamp):
+    with closing(intraday.connect(intraday.store_path(archive_path))) as conn, conn:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute("SELECT payload FROM sector_cache WHERE key=?", (key,)).fetchone()
+        cached = json.loads(row[0]) if row else {"parts": {}, "failures": {}}
+        checks = cached.setdefault("category_checks", {})
+        for category, result in updates.items():
+            if checks.get(category, cached.get("checked_at", "")) > stamp:
+                continue
+            checks[category] = stamp
+            if isinstance(result, str):
+                cached["failures"][category] = result
+            else:
+                cached["parts"][category] = {"codes": result, "fetched_at": stamp}
+                cached["failures"].pop(category, None)
+        conn.execute("INSERT INTO sector_cache VALUES (?,?) ON CONFLICT(key) DO UPDATE SET payload=excluded.payload",
+                     (key, json.dumps(cached, ensure_ascii=False, allow_nan=False)))
+    return cached
+
+
 def _ths_directory(cached, stamp):
     from intraday_ths import catalog, catalog_as_of
 
@@ -87,7 +107,7 @@ def catalog(archive_path, day, *, refresh=True):
     return {"date": day, "source": THS_SOURCE, **directory, "rows": rows}
 
 
-def _stock_catalogs(archive_path, codes, *, refresh):
+def _stock_catalogs(archive_path, codes, *, refresh, categories=tuple(STOCK_SECTOR_CATEGORIES)):
     """Collect each stock's F10 memberships and match them to the same index directory."""
     from intraday_ths import catalog as ths_catalog, stock_sector_codes
 
@@ -97,49 +117,48 @@ def _stock_catalogs(archive_path, codes, *, refresh):
     due = {}
     if refresh:
         for code, cached in memberships.items():
-            checked_at = cached.get("checked_at")
-            if (checked_at and checked_at[:10] == stamp[:10]
-                    and datetime.fromisoformat(stamp) - datetime.fromisoformat(checked_at) < timedelta(minutes=10)):
-                continue
-            categories = [category for category in STOCK_SECTOR_CATEGORIES
-                          if cached["parts"].get(category, {}).get("fetched_at", "")[:10] != stamp[:10]]
-            if categories:
-                due[code] = categories
+            checks = cached.get("category_checks", {})
+            for category in categories:
+                if cached["parts"].get(category, {}).get("fetched_at", "")[:10] == stamp[:10]:
+                    continue
+                checked = checks.get(category, cached.get("checked_at", ""))
+                if checked[:10] != stamp[:10] or datetime.fromisoformat(stamp) - datetime.fromisoformat(checked) >= timedelta(minutes=10):
+                    due.setdefault(code, []).append(category)
 
     if due:
         with ThreadPoolExecutor(max_workers=4) as pool:
             jobs = {(code, category): pool.submit(stock_sector_codes, code, category)
-                    for code, categories in due.items() for category in categories}
-            for code, categories in due.items():
-                cached = memberships[code]
-                for category in categories:
+                    for code, pending in due.items() for category in pending}
+            for code, pending in due.items():
+                updates = {}
+                for category in pending:
                     try:
-                        cached["parts"][category] = {"codes": jobs[code, category].result(), "fetched_at": stamp}
-                        cached["failures"].pop(category, None)
+                        updates[category] = jobs[code, category].result()
                     except PermissionError:
-                        cached["failures"][category] = "访问受限"
+                        updates[category] = "访问受限"
                     except (OSError, ValueError):
-                        cached["failures"][category] = "暂时无法读取"
-                cached["checked_at"] = stamp
-                _save(archive_path, keys[code], cached)
+                        updates[category] = "暂时无法读取"
+                memberships[code] = _save_memberships(archive_path, keys[code], updates, stamp)
 
     indexed = {}
     if any(cached["parts"] for cached in memberships.values()):
         # The stock picker never needs to crawl the entire directory on a cache miss.
         directory = _cached(archive_path, "catalog:THS") or {}
         indexed = {row["code"]: row for row in ths_catalog(previous=directory.get("rows", ()))}
-    return {code: _stock_members(cached, indexed, stamp) for code, cached in memberships.items()}
+    return {code: _stock_members(cached, indexed, stamp, categories) for code, cached in memberships.items()}
 
 
-def _stock_members(cached, indexed, stamp):
+def _stock_members(cached, indexed, stamp, categories):
     parts, failures = cached["parts"], cached["failures"]
     rows, unmatched = {}, set()
     notes = [STOCK_SECTOR_NOTE]
-    status = "ok" if parts else "error" if failures else "missing"
-    for category, label in STOCK_SECTOR_CATEGORIES.items():
+    has_parts = any(category in parts for category in categories)
+    status = "ok" if has_parts else "error" if any(category in failures for category in categories) else "missing"
+    for category in categories:
+        label = STOCK_SECTOR_CATEGORIES[category]
         if category not in parts:
             notes.append(f"同花顺{label}{failures.get(category, '暂无缓存')}。")
-            if parts:
+            if has_parts:
                 status = "partial"
             continue
         if parts[category]["fetched_at"][:10] != stamp[:10]:
@@ -156,6 +175,18 @@ def _stock_members(cached, indexed, stamp):
         notes.append(f"{len(unmatched)} 个已确认的归属对应的指数代码尚未收入分时目录。")
         status = "partial"
     return {"rows": list(rows.values()), "status": status, "note": "".join(notes)}
+
+
+def stock_industries(archive_path, codes, *, refresh=True):
+    codes = list(dict.fromkeys(codes))
+    if not 1 <= len(codes) <= 12 or any(not re.fullmatch(r"[0-9]{6}", code) for code in codes):
+        raise ValueError("请输入 1 至 12 个六位股票代码")
+    catalogs = _stock_catalogs(archive_path, codes, refresh=refresh, categories=("industry",))
+    industries = {}
+    for code, catalog in catalogs.items():
+        name = next((row["name"] for row in catalog["rows"]), "")
+        industries[code] = {"name": name, "stale": bool(name) and catalog["status"] == "partial"}
+    return {"industries": industries}
 
 
 def stock_catalog(archive_path, day, code, *, refresh=True):

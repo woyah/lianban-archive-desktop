@@ -890,6 +890,8 @@
 .daily-ladder-stocks{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));align-items:start;gap:12px;margin:0;padding:16px;list-style:none;min-width:0}
 body.boardui-preview .daily-ladder .daily-ladder-stock{min-width:0;margin:0;padding:13px 14px;border:1px solid var(--line);border-radius:10px;transition:opacity .12s ease,border-color .12s ease,box-shadow .12s ease}
 body.boardui-preview .daily-ladder .daily-ladder-stock .industry-stock-meta{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin-block-start:6px}
+.daily-ladder-ths{margin-block-start:4px;color:var(--muted);font-size:11px;overflow-wrap:anywhere}
+.daily-ladder-ths>span{color:var(--ink)}
 body.boardui-preview .daily-ladder .daily-ladder-stock.is-ladder-dimmed{opacity:.27;filter:saturate(.3)}
 body.boardui-preview .daily-ladder .daily-ladder-stock.is-ladder-highlighted{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue);opacity:1}
 .daily-ladder .ladder-attribute{cursor:default;display:inline-flex;align-items:center;border-radius:4px;outline-offset:2px}

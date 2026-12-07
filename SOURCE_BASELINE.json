@@ -8,7 +8,7 @@
     "abnormal_events.py": "a06cb6c50e35cf678766863e4368eac40309d33f0a221aca91a548aa64a8755e",
     "abnormal_feed.py": "780f11c05cf2ac0f63ac256509d2f51b1c2fb6690bd5a05e4e6b57ee314dca72",
     "abnormal_quotes.py": "c264152f46ffd695edd283cd7be47bab7cc502df0ac0f739c9f9cc25308da6b2",
-    "app.py": "6412306a0342a9783af1ea700d61b38c397adcdeed36a8a01f9303b939a68d2d",
+    "app.py": "990bb56922a0d597d1bac07dfd8dab1de8e6f5aab6c256b04e350354b3af1e93",
     "app_version.py": "b96cf7196fe2080507bfb3d492c57e27b2cbffdc4edd2a2fa0a634dbdf5c6ef8",
     "auction_history.py": "4861b76b22fd074ca3e722bcf952bee9e5d42aaa44946cd52e826abf8e341251",
     "backup_db.py": "541b45b764d721fbaed7a2ad6ca39d7936ef7c115d33f154967c1e054c71a914",
@@ -25,7 +25,7 @@
     "industry.py": "55bd06a133fa1a12758418523c301e37ef61c6377deba4f4aa6ae6c5f0d2f834",
     "intraday.py": "c7b74ffd32bdaf18101590dc8cefd08e636493a69de827e77d556bc604ac02e2",
     "intraday_comparison.py": "d6ccc9d8efc5ce5332c068458e0eee9ab00ebd0554f931b6247a400c454a22dc",
-    "intraday_sectors.py": "b68aae0e5f0ee58689a68529ddeac78af02714f502a2e656c5961dc02989357c",
+    "intraday_sectors.py": "00cf3fbe2336893d9b63c90d352ec9fc8685b7d9042a1658c103ef0db1e166c5",
     "intraday_sources.py": "6e2396ac0f4e10af85e2b3adceec9ad872d6dadfdfb071aa95bf883c29a9255f",
     "intraday_ths.py": "6b4ccb82b198488cabca529d94e7f8fef5b8a4b57040bf2d6623dd7990f57749",
     "intraday_timeline.py": "0e04d84950e02584834f2cec2265b84ad549275606ccaeeb5cf584cc396f8e1c",
@@ -56,19 +56,19 @@
     "tdx_report_files.py": "b84c849e23e45bdae25d1e6cc21f4f839b176f9d98f1d1c6c978517b6f0e29a5",
     "web/abnormal.css": "bd6a4e4a42ce2e77161403b4b5353d88f01ef190e805a7d9bbf90070522ba8c2",
     "web/abnormal.js": "4892f5432b632f6f40990619a42ee5778e0d25003f849616b3c242cee7e96add",
-    "web/app.js": "3e071ff3bd0219b0716122ebddefd2306439f86c3eeb283b408dc9bcf3255e27",
+    "web/app.js": "c56d1c168fd65975c8b46b80b8851bfa9fa10558b2431f9d1abfc3b8f7f49f43",
     "web/boardui-home.css": "c3ef9e1832ed88abdea2d9939a065046cf54c17a3d0b1c5688165ef643dbccb7",
     "web/fonts/NotoSansSC-VF.woff2": "7fabc1ef45ba1bd4d8dea904f51f408cfb515cf56c5ad813836df34c01171159",
     "web/fonts/OFL.txt": "1c05c68c34f9708415aada51f17e1b0092d2cea709bf4a94cd38114f9e73d7d9",
     "web/fonts/SOURCE.md": "59c7342b9060486786ac37f018f9f20d7f6cbf6763aaad1fe439086c02f7503c",
     "web/images/title-companions.jpg": "c69048e24698593955967ee22f2982235ee2b0fec1df9c67940f27a34f79dc67",
-    "web/index.html": "149e1f50502dd234d1b2025f144e3db5870d06bf01820f2f2c758c02ea7dfdf4",
+    "web/index.html": "12f2a868b91b01865ca9f06c05710a73a78fa6cbb177375a9346856b0cb72743",
     "web/intraday-compare.css": "2b58e96b2684a799f6d4cd36198db788de3f59c80beb779826682d02b815ddf4",
     "web/intraday-compare.js": "f043a4eec27842b82bfa49df254f4b3a85f84a1cda2122dbcb3bc901ba613f2a",
     "web/personal-preferences.js": "bd1b127ae18b219322eca1bdb6b6d91b7d2694b89463d95dbd3ecd396031f000",
     "web/stock-card-charts.css": "a6cca30767b8894fe3879de699bfa94944ef6dfb3601d5e77f4df33787b3eb14",
     "web/stock-card-charts.js": "c49e83b5ba83ea9d4a836f0949136e1b02cbb60530e269c79eb731a6411dd303",
-    "web/styles.css": "4aca4de8c0fe9570f3af76d76ca71f378f7964dd1fa276cfa31ac1d16afbec64",
+    "web/styles.css": "5ce9fc89a3d29c4e5baeea6479d0a86c9be2d2b788b10c9b9d1e2f4a408f8039",
     "web/trading-calendar.css": "4b95bd9b921cc3c0f1478431b978246dc2c6e2c2e1f7b4ce6ab91ccd218cda40",
     "web/trading-calendar.js": "a17c9ee32c0470e7f292437d12237b2ee86ce764f34b714762c880e2196111fe",
     "web/ui-theme.js": "1ff4448da2f56a8f7db7d7ba76f5697ad3a7d43598db552605b4c0327775a7ad",
@@ -88,7 +88,7 @@
   "published_tags_included": true,
   "authorized_adaptations": {
     "app.py": {
-      "reason": "Preserve the shared launcher, storage lifecycle and existing public capabilities. Add the user-requested stock-card auction/minute chart preview and independent trading-day navigation (2026-12-05); retain explicit missing-auction evidence.",
+      "reason": "Preserve the shared launcher, storage lifecycle and existing public capabilities. Add the user-requested stock-card auction/minute chart preview and independent trading-day navigation (2026-12-05); retain explicit missing-auction evidence. Shared v2026.12.07.9. Serve the requested F10 industry field for the daily limit-up detail.",
       "source_sha256": "5d74e2129ee99e581f210f9019bdcfc3edb88651fde547230877a5443290b057"
     },
     "app_version.py": {
@@ -126,7 +126,7 @@
       "reason": "Preserve the auction-history integration already committed in b00e5f7; retain legacy actual-match records and local personal data. Shared v2026.12.07.2: user-requested dated historical minute and 09:25 actual-auction backfill with persistent local cache; preserve missing indicative auction fields and existing personal data."
     },
     "intraday_sectors.py": {
-      "reason": "Use the public standard TDX index transport for legacy industry links.",
+      "reason": "Use the public standard TDX index transport for legacy industry links. Shared v2026.12.07.9. Reuse F10 industry memberships for the daily limit-up detail and track cache refreshes per category.",
       "source_sha256": "624c59cc17e8ef8665f1c7a9b71f4bdcddf2c36fa75b82c1aea5dcee73f52c62"
     },
     "intraday_sources.py": {
@@ -179,7 +179,7 @@
       "reason": "Reusable standard report-file protocol for public Tongdaxin data."
     },
     "web/app.js": {
-      "reason": "Keep shared announcement delivery and the shared shareholder defaults. Add the user-requested stock-card auction/minute chart preview and independent trading-day navigation (2026-12-05); retain explicit missing-auction evidence. User-authorized shared v2026.12.06 source preview: unified limit-up height ladder, intersecting industry/region filters and hover/focus highlights; preserve original overlapping pinyin matching and existing stock-card actions. Shared v2026.12.07.2: user-requested dated historical minute and 09:25 actual-auction backfill with persistent local cache; preserve missing indicative auction fields and existing personal data. Shared v2026.12.07.6. Expose the focused auction and all-day chart from the single-stock minute view.",
+      "reason": "Keep shared announcement delivery and the shared shareholder defaults. Add the user-requested stock-card auction/minute chart preview and independent trading-day navigation (2026-12-05); retain explicit missing-auction evidence. User-authorized shared v2026.12.06 source preview: unified limit-up height ladder, intersecting industry/region filters and hover/focus highlights; preserve original overlapping pinyin matching and existing stock-card actions. Shared v2026.12.07.2: user-requested dated historical minute and 09:25 actual-auction backfill with persistent local cache; preserve missing indicative auction fields and existing personal data. Shared v2026.12.07.6. Expose the focused auction and all-day chart from the single-stock minute view. Shared v2026.12.07.9. Display current F10 industry names in daily limit-up cards, with cached and missing values labeled.",
       "source_sha256": "4acd673c20b92de9983cbee218d54ce83a71703f8c28a62377afc2690d033b28"
     },
     "web/boardui-home.css": {
@@ -187,7 +187,7 @@
       "source_sha256": "95ba2ccd85c250d77e72f3fecdc74f12fbb943609834603fe09edc44a020045a"
     },
     "web/index.html": {
-      "reason": "Keep the shared announcement history while serving the new application views. Add the user-requested stock-card auction/minute chart preview and independent trading-day navigation (2026-12-05); retain explicit missing-auction evidence. Remove the four user-replaced limit-up layout controls and refresh the script/style cache keys for the unified daily ladder (2026-12-06 source preview). Shared v2026.12.07.3: user-requested free dated opening-auction process backfill through public 0x056a dedicated nodes; retain prior evidence, actual opening trades and personal data. Verified December 2025 samples; earlier-year coverage is not guaranteed. Shared v2026.12.07.6. Add the single-stock chart action and refresh chart asset keys. Shared v2026.12.07.7. Refresh the chart asset cache keys. Shared v2026.12.07.8. Refresh the chart asset cache keys.",
+      "reason": "Keep the shared announcement history while serving the new application views. Add the user-requested stock-card auction/minute chart preview and independent trading-day navigation (2026-12-05); retain explicit missing-auction evidence. Remove the four user-replaced limit-up layout controls and refresh the script/style cache keys for the unified daily ladder (2026-12-06 source preview). Shared v2026.12.07.3: user-requested free dated opening-auction process backfill through public 0x056a dedicated nodes; retain prior evidence, actual opening trades and personal data. Verified December 2025 samples; earlier-year coverage is not guaranteed. Shared v2026.12.07.6. Add the single-stock chart action and refresh chart asset keys. Shared v2026.12.07.7. Refresh the chart asset cache keys. Shared v2026.12.07.8. Refresh the chart asset cache keys. Shared v2026.12.07.9. Refresh cache keys for the daily limit-up detail assets.",
       "source_sha256": "aa09308bc206e8142f0772f447b3e4eaf0234bdd6ec5dd7cb153726c9b13f825"
     },
     "web/stock-card-charts.css": {
@@ -199,7 +199,7 @@
       "source_sha256": "2723d47b225e85c329e3473875295e1af66d65a9cfbe70d750b4e562c8680372"
     },
     "web/styles.css": {
-      "reason": "Preserve the shared announcement and installation UI styles. Style the unified daily ladder, stable industry/region label colors, attribute highlights, filter controls and narrow-screen layout (2026-12-06 source preview).",
+      "reason": "Preserve the shared announcement and installation UI styles. Style the unified daily ladder, stable industry/region label colors, attribute highlights, filter controls and narrow-screen layout (2026-12-06 source preview). Shared v2026.12.07.9. Style the F10 industry field in daily limit-up cards.",
       "source_sha256": "3c768ededdaa16ad474ba9ea7ee683a4e50d0b2762ebf708929c722522b804bc"
     },
     "intraday_comparison.py": {
