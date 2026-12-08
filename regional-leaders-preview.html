@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>地域连板 · 展示原型</title>
+  <style>
+    @font-face{font-family:Noto;src:url('web/fonts/NotoSansSC-VF.woff2') format('woff2');font-display:swap}
+    :root{--bg:#f7f6f2;--paper:#fff;--ink:#282d38;--muted:#7f8898;--line:#e3e7ee;--red:#d94236;--red-soft:#fff1ed;--blue:#3f6394;--blue-soft:#eef3fa;--gold:#b87a2b;--font:Noto,"PingFang SC","Microsoft YaHei",sans-serif}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);line-height:1.5}
+    .page{max-width:1080px;margin:0 auto;padding:48px 32px 72px}.eyebrow{display:flex;align-items:center;gap:9px;color:#858c97;font-size:11px;letter-spacing:1.6px}.eyebrow i{width:17px;height:2px;background:var(--red)}h1{font-size:34px;letter-spacing:-1px;margin:13px 0 7px;font-weight:680}.intro{color:var(--muted);font-size:13px;margin:0 0 32px}.legend{display:flex;gap:10px;align-items:center;margin-bottom:18px;color:var(--muted);font-size:11px}.legend span{display:inline-flex;align-items:center;gap:6px}.legend i{display:block;width:9px;height:9px;border-radius:3px}.legend .history i{background:var(--blue)}.legend .current i{background:var(--red)}
+    .region-list{display:grid;gap:16px}.region-frame{background:var(--paper);border:1px solid var(--line);border-radius:13px;overflow:hidden}.region-head{display:flex;align-items:baseline;justify-content:space-between;padding:18px 22px 14px;border-bottom:1px solid var(--line)}.region-head h2{margin:0;font-size:17px;font-weight:680}.region-head p{margin:0;color:var(--muted);font-size:11px}.region-body{padding:15px 18px 18px;display:grid;gap:10px}.leader-row{display:grid;grid-template-columns:132px minmax(0,1fr);gap:14px;align-items:center;min-height:86px}.scope-label{justify-self:end;display:inline-flex;align-items:center;gap:7px;color:var(--muted);font-size:11px;white-space:nowrap}.scope-label:before{content:"";display:block;width:5px;height:5px;border-radius:50%;background:var(--blue)}.leader-row.current .scope-label{color:#b34c43}.leader-row.current .scope-label:before{background:var(--red)}.stock-group{display:flex;flex-wrap:wrap;gap:10px;padding:12px 13px;border:1px solid #dfe4ec;border-radius:10px;background:#fcfcfb;min-height:70px;align-items:center}.stock-card{min-width:210px;display:grid;grid-template-columns:1fr auto;column-gap:17px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;text-decoration:none;color:inherit;transition:border-color .15s,transform .15s,box-shadow .15s}.stock-card:hover{border-color:#c3cad5;transform:translateY(-1px);box-shadow:0 4px 12px #2631430c}.stock-card strong{font-size:14px;font-weight:680}.stock-card small{display:block;margin-top:2px;color:var(--muted);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10px}.board{font-size:20px;line-height:1;font-weight:680;color:var(--red);font-variant-numeric:tabular-nums}.board small{font-family:var(--font);font-size:10px;color:var(--muted);font-weight:500;text-align:right;margin-top:4px}.history .board{color:var(--blue)}.empty{color:#9ca3ae;font-size:12px;padding:10px}.note{margin-top:22px;padding:13px 16px;border:1px dashed #ccd3de;border-radius:8px;color:var(--muted);font-size:11px;background:#fbfbf8}
+    @media(max-width:640px){.page{padding:30px 14px 48px}h1{font-size:28px}.region-head{padding:15px 15px 12px;display:block}.region-head p{margin-top:3px}.region-body{padding:12px}.leader-row{grid-template-columns:1fr;gap:6px;align-items:stretch}.scope-label{justify-self:start;padding-left:3px}.stock-group{padding:9px}.stock-card{min-width:0;width:100%}}
+  </style>
+</head>
+<body>
+  <main class="page">
+    <div class="eyebrow"><i></i>REGIONAL LEADERS / PREVIEW</div>
+    <h1>地域连板</h1>
+    <p class="intro">每个省份合并展示两种口径的最高连板股票，股票标签放在对应行的框外。</p>
+    <div class="legend" aria-label="图例"><span class="history"><i></i>近 30 个交易日</span><span class="current"><i></i>当前连板</span></div>
+
+    <div class="region-list">
+      <section class="region-frame" aria-label="福建地域连板">
+        <header class="region-head"><h2>福建</h2><p>2 个口径 · 2 只股票</p></header>
+        <div class="region-body">
+          <div class="leader-row history">
+            <span class="scope-label">近 30 个交易日</span>
+            <div class="stock-group">
+              <a class="stock-card" href="#"><div><strong>闽发铝业</strong><small>002578 · 最高 6 板</small></div><span class="board">6<small>板</small></span></a>
+            </div>
+          </div>
+          <div class="leader-row current">
+            <span class="scope-label">当前连板</span>
+            <div class="stock-group">
+              <a class="stock-card" href="#"><div><strong>华映科技</strong><small>000536 · 今日最高</small></div><span class="board">4<small>板</small></span></a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="region-frame" aria-label="广东地域连板">
+        <header class="region-head"><h2>广东</h2><p>2 个口径 · 3 只股票</p></header>
+        <div class="region-body">
+          <div class="leader-row history">
+            <span class="scope-label">近 30 个交易日</span>
+            <div class="stock-group">
+              <a class="stock-card" href="#"><div><strong>粤桂股份</strong><small>000833 · 最高 5 板</small></div><span class="board">5<small>板</small></span></a>
+              <a class="stock-card" href="#"><div><strong>广百股份</strong><small>002187 · 并列最高</small></div><span class="board">5<small>板</small></span></a>
+            </div>
+          </div>
+          <div class="leader-row current">
+            <span class="scope-label">当前连板</span>
+            <div class="stock-group">
+              <a class="stock-card" href="#"><div><strong>拓日新能</strong><small>002218 · 今日最高</small></div><span class="board">3<small>板</small></span></a>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <p class="note">原型说明：同一口径出现并列最高时，股票在同一行横向排列；两种口径的结果始终共用省份外框。</p>
+  </main>
+</body>
+</html>

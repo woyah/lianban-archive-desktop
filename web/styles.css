@@ -899,6 +899,8 @@ body.boardui-preview .daily-ladder .stock-tag.ladder-attribute,body.boardui-prev
 .daily-ladder .ladder-initial{padding:0;min-width:.65em;justify-content:center;font-size:inherit;line-height:inherit}
 .daily-ladder .daily-ladder-pinyin-groups{display:flex;flex-wrap:wrap;gap:4px;margin-block-start:6px}
 .daily-ladder .daily-ladder-pinyin-groups:empty{display:none}
+.daily-first-board-cohorts{display:flex;flex-wrap:wrap;gap:4px;margin-block-start:8px}
+.daily-ladder .daily-first-board-cohort{padding:2px 7px;border:1px solid var(--blue);border-radius:5px;background:var(--surface);color:var(--blue);font-size:11px;font-weight:600;line-height:1.6;max-width:100%;overflow-wrap:anywhere}
 .daily-ladder .ladder-pinyin-group{padding:0 5px;background:var(--bg);border:1px solid var(--line);font-size:10px;color:var(--muted);line-height:1.7}
 .daily-ladder-tags{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:4px;margin-block-start:8px}
 .daily-ladder-tags .stock-tags{grid-column:1;margin:0;gap:4px}

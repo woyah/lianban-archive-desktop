@@ -2022,6 +2022,16 @@ function renderShareholderIcon(stock) {
   return `<button type="button" class="shareholder-icon${active ? " has-shareholder-alert" : ""}" data-shareholder-code="${escapeHTML(stock.code)}" aria-label="查看${escapeHTML(stock.name || stock.code)}的共同股东"${active ? ' aria-description="所选交易日有未屏蔽的共同股东同涨停"' : ""} aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6M21 20v-2a6 6 0 0 0-4-5"/></svg></button>`;
 }
 
+function renderFirstBoardCohorts(row) {
+  if (row.suspended || row.limit_down) return "";
+  const badges = (row.first_board_cohorts || []).map(cohort => {
+    const stocks = cohort.stocks.map(stock => `${stock.name}（${stock.code}）`).join("、");
+    const title = `同批首板：${cohort.date} · ${stocks}；查询日前 10 个交易日内曾在同一天首板，且查询当天分属不同连板梯队，含断板后再涨停`;
+    return `<span class="ladder-attribute daily-first-board-cohort" tabindex="0" data-ladder-kind="first-board" data-ladder-value="${escapeHTML(cohort.date)}" title="${escapeHTML(title)}" aria-label="${escapeHTML(title)}">同批首板 · ${escapeHTML(cohort.date.slice(5))}</span>`;
+  }).join("");
+  return badges ? `<div class="daily-first-board-cohorts" aria-label="近期同批首板">${badges}</div>` : "";
+}
+
 function renderStockCard(row, {highlightLatest = true, detailDate = "", leaderRank = null, leaderDetail = "", showFirstTime = true, ladder = false, pinyinGroups = []} = {}) {
   const location = regionLabel(row);
   const tags = stockTags(row).map(tag => detailDate ? [...tagAncestors(tag).reverse(), tag].join(" / ") : tag);
@@ -2047,7 +2057,7 @@ function renderStockCard(row, {highlightLatest = true, detailDate = "", leaderRa
   const tagSection = ladder
     ? `<div class="daily-ladder-tags"><div class="stock-tags">${tagList}</div>${editTags}<div class="daily-ladder-ths" title="同花顺 F10 当前行业归属">同花顺行业 <span data-ths-industry-code="${escapeHTML(row.code)}"><span class="stock-tag-empty">读取中…</span></span></div></div>`
     : `<div class="stock-tags">${tagList}${editTags}</div>`;
-  return `<li class="industry-stock ${highlighted ? "latest-limit-up" : ""}${blacklisted ? " blacklisted-stock" : ""}${leaderRank !== null ? " date-leader-stock" : ""}${ladder ? " daily-ladder-stock" : ""}"${ladder ? ` data-ladder-tags="${escapeHTML(JSON.stringify(dailyLadderTags(row)))}" data-ladder-region="${escapeHTML(row.registered_province ? location : "")}" data-ladder-initials="${escapeHTML(initials)}"` : ""} data-card-code="${escapeHTML(row.code)}"><div class="industry-stock-top">${leaderRank !== null ? `<span class="date-leader-rank">${leaderRank}</span>` : ""}${stockName}${detailDate || !archiveEntry ? "" : renderShareholderIcon(row)}${row.has_convertible_bond === true ? '<span class="stock-blacklist-badge stock-bond-badge" aria-label="可转债正股" title="可转债正股">债</span>' : ""}${blacklisted ? '<span class="stock-blacklist-badge">黑名单</span>' : ""}${timeHTML}</div>${highlighted ? latestLimitBadge(row) : ""}<div class="industry-stock-meta"><span class="row-stock-code">${escapeHTML(row.code)}</span><span class="stock-initials" title="股票名称首字母：${escapeHTML(initials || "暂未获取")}">${ladder && initials ? [...initials].map(letter => dailyLadderAttribute("pinyin", letter, "ladder-initial")).join("") : escapeHTML(initials || "—")}</span>${ladder && row.registered_province ? dailyLadderAttribute("region", location, "stock-location") : `<span class="stock-location">${escapeHTML(location)}</span>`}</div>${ladder ? `<div class="daily-ladder-pinyin-groups">${pinyinGroups.filter(([token]) => initials.includes(token)).map(([token]) => dailyLadderAttribute("pinyin", token, "ladder-pinyin-group")).join("")}</div>` : ""}${leaderDetail ? `<div class="date-leader-detail">${leaderDetail}</div>` : ""}${sealBadge}${row.suspended ? renderSuspensionNote(row) : ""}${tagSection}${archiveEntry ? `<div class="stock-note-row" data-note-code="${escapeHTML(row.code)}">${note}</div>` : ""}</li>`;
+  return `<li class="industry-stock ${highlighted ? "latest-limit-up" : ""}${blacklisted ? " blacklisted-stock" : ""}${leaderRank !== null ? " date-leader-stock" : ""}${ladder ? " daily-ladder-stock" : ""}"${ladder ? ` data-ladder-cohorts="${escapeHTML(JSON.stringify((row.first_board_cohorts || []).map(cohort => cohort.date)))}" data-ladder-tags="${escapeHTML(JSON.stringify(dailyLadderTags(row)))}" data-ladder-region="${escapeHTML(row.registered_province ? location : "")}" data-ladder-initials="${escapeHTML(initials)}"` : ""} data-card-code="${escapeHTML(row.code)}"><div class="industry-stock-top">${leaderRank !== null ? `<span class="date-leader-rank">${leaderRank}</span>` : ""}${stockName}${detailDate || !archiveEntry ? "" : renderShareholderIcon(row)}${row.has_convertible_bond === true ? '<span class="stock-blacklist-badge stock-bond-badge" aria-label="可转债正股" title="可转债正股">债</span>' : ""}${blacklisted ? '<span class="stock-blacklist-badge">黑名单</span>' : ""}${timeHTML}</div>${highlighted ? latestLimitBadge(row) : ""}<div class="industry-stock-meta"><span class="row-stock-code">${escapeHTML(row.code)}</span><span class="stock-initials" title="股票名称首字母：${escapeHTML(initials || "暂未获取")}">${ladder && initials ? [...initials].map(letter => dailyLadderAttribute("pinyin", letter, "ladder-initial")).join("") : escapeHTML(initials || "—")}</span>${ladder && row.registered_province ? dailyLadderAttribute("region", location, "stock-location") : `<span class="stock-location">${escapeHTML(location)}</span>`}</div>${ladder ? `<div class="daily-ladder-pinyin-groups">${pinyinGroups.filter(([token]) => initials.includes(token)).map(([token]) => dailyLadderAttribute("pinyin", token, "ladder-pinyin-group")).join("")}</div>` : ""}${ladder ? renderFirstBoardCohorts(row) : ""}${leaderDetail ? `<div class="date-leader-detail">${leaderDetail}</div>` : ""}${sealBadge}${row.suspended ? renderSuspensionNote(row) : ""}${tagSection}${archiveEntry ? `<div class="stock-note-row" data-note-code="${escapeHTML(row.code)}">${note}</div>` : ""}</li>`;
 }
 
 function renderSuspensionNote(row) {
@@ -2274,11 +2284,11 @@ function dailyLadderHue(kind, value) {
   return (hash >>> 0) % 360;
 }
 
-const DAILY_LADDER_ATTRIBUTE_LABELS = {industry: "行业", "ths-industry": "同花顺行业", region: "地区", pinyin: "拼音"};
+const DAILY_LADDER_ATTRIBUTE_LABELS = {industry: "行业", "ths-industry": "同花顺行业", region: "地区", pinyin: "拼音", "first-board": "同批首板"};
 
 function dailyLadderAttribute(kind, value, className = "") {
   const label = DAILY_LADDER_ATTRIBUTE_LABELS[kind];
-  return `<span class="ladder-attribute ${className}" data-ladder-kind="${kind}" data-ladder-value="${escapeHTML(value)}" style="--ladder-hue:${dailyLadderHue(kind === "ths-industry" ? "industry" : kind, value)}" tabindex="0" aria-label="${label}：${escapeHTML(value)}，聚焦查看相同属性股票">${escapeHTML(value)}</span>`;
+  return `<span class="ladder-attribute ${className}" data-ladder-kind="${kind}" data-ladder-value="${escapeHTML(value)}" style="--ladder-hue:${dailyLadderHue(kind === "ths-industry" ? "industry" : kind, value)}" tabindex="0" aria-label="${label}：${escapeHTML(value)}，悬停或聚焦查看关联股票，点击保持高亮">${escapeHTML(value)}</span>`;
 }
 
 function renderDailyLadderTag(tag) {
@@ -2318,7 +2328,7 @@ function renderDailyLadder(rows, {highlightLatest = true, suspendedRows = []} = 
   const suspended = visible.filter(row => row.suspended).length;
   const total = allRows.filter(row => !row.suspended).length;
   const count = `<strong>${visible.length - suspended}</strong> 只涨停${suspended ? ` · <strong>${suspended}</strong> 只停牌` : ""}`;
-  return `<div class="daily-ladder">${renderDailyLadderFilters(allRows)}<div class="daily-ladder-summary"><span>连板天梯 · ${count}<span class="daily-ladder-total"> / 当日 ${total} 只涨停</span></span><span data-ladder-highlight-status role="status" aria-live="polite">悬停行业、地区或拼音查看关联股票</span></div><div id="daily-ladder-results">${sections || '<div class="empty-state"><h4>没有符合筛选条件的股票</h4><p>可调整行业、地区、股票名称或代码，或清空筛选查看全部股票。</p></div>'}</div></div>`;
+  return `<div class="daily-ladder">${renderDailyLadderFilters(allRows)}<div class="daily-ladder-summary"><span>连板天梯 · ${count}<span class="daily-ladder-total"> / 当日 ${total} 只涨停</span></span><span data-ladder-highlight-status role="status" aria-live="polite">悬停属性查看关联股票，点击保持，点击卡片外取消</span></div><div id="daily-ladder-results">${sections || '<div class="empty-state"><h4>没有符合筛选条件的股票</h4><p>可调整行业、地区、股票名称或代码，或清空筛选查看全部股票。</p></div>'}</div></div>`;
 }
 
 function setDailyLadderHighlight(area, kind = "", value = "") {
@@ -2329,6 +2339,7 @@ function setDailyLadderHighlight(area, kind = "", value = "") {
     if (kind === "ths-industry") return card.querySelector('[data-ladder-kind="ths-industry"]')?.dataset.ladderValue === value;
     if (kind === "region") return card.dataset.ladderRegion === value;
     if (kind === "pinyin") return card.dataset.ladderInitials.includes(value.toUpperCase());
+    if (kind === "first-board") return JSON.parse(card.dataset.ladderCohorts || "[]").includes(value);
     return false;
   });
   const count = matching.filter(Boolean).length;
@@ -2337,7 +2348,7 @@ function setDailyLadderHighlight(area, kind = "", value = "") {
     card.classList.toggle("is-ladder-dimmed", count > 0 && !matching[index]);
   });
   const status = area.querySelector("[data-ladder-highlight-status]");
-  if (status) status.textContent = count ? `${DAILY_LADDER_ATTRIBUTE_LABELS[kind]}：${value} · ${count} 只关联股票` : "悬停行业、地区或拼音查看关联股票";
+  if (status) status.textContent = count ? `${DAILY_LADDER_ATTRIBUTE_LABELS[kind]}：${value} · ${count} 只关联股票` : "悬停属性查看关联股票，点击保持，点击卡片外取消";
   return count;
 }
 
@@ -2346,20 +2357,43 @@ function bindDailyLadder(area) {
     const node = target?.closest?.("[data-ladder-kind]");
     return node && area.contains(node) ? node : null;
   };
-  const highlight = node => setDailyLadderHighlight(area, node?.dataset.ladderKind, node?.dataset.ladderValue);
+  let pinnedAttribute = null;
+  const highlight = node => {
+    // Re-rendered cards start fresh; a removed badge must not restore an old pin.
+    if (pinnedAttribute && !area.contains(pinnedAttribute)) pinnedAttribute = null;
+    const selected = pinnedAttribute || node;
+    setDailyLadderHighlight(area, selected?.dataset.ladderKind, selected?.dataset.ladderValue);
+  };
   area.addEventListener("pointerover", event => {
     const node = attribute(event.target);
     if (node) highlight(node);
   });
   area.addEventListener("pointerout", event => {
     if (!attribute(event.target)) return;
-    highlight(attribute(event.relatedTarget) || attribute(document.activeElement));
+    highlight(attribute(event.relatedTarget));
   });
   area.addEventListener("focusin", event => highlight(attribute(event.target)));
   area.addEventListener("focusout", event => highlight(attribute(event.relatedTarget)));
-  area.addEventListener("keydown", event => {
-    if (event.key === "Escape" && attribute(event.target)) {
-      event.target.blur();
+  // Capture also sees outside controls that stop propagation or replace the cards.
+  document.addEventListener("click", event => {
+    const node = attribute(event.target);
+    if (node) {
+      pinnedAttribute = node;
+      highlight(node);
+    } else if (!area.contains(event.target?.closest?.(".daily-ladder-stock"))) {
+      pinnedAttribute = null;
+      highlight(null);
+    }
+  }, true);
+  document.addEventListener("keydown", event => {
+    const node = attribute(event.target);
+    if ((event.key === "Enter" || event.key === " ") && node) {
+      event.preventDefault();
+      pinnedAttribute = node;
+      highlight(node);
+    } else if (event.key === "Escape" && (node || pinnedAttribute)) {
+      pinnedAttribute = null;
+      node?.blur();
       highlight(null);
     }
   });

@@ -40,6 +40,74 @@
   input::placeholder, textarea::placeholder { color: var(--color-text-placeholder); }
   input[type=checkbox], input[type=radio] { accent-color: var(--color-accent-600); }
   input:disabled, textarea:disabled, select:disabled { color: var(--color-text-disabled); }
+
+  /* Keep native selection/keyboard behavior; share one control treatment across
+     static forms and filters inserted by app.js. The two strokes inherit tokens
+     so the disclosure stays legible in both themes without an image request. */
+  :scope select:not([multiple]):is(:not([size]), [size="1"]),
+  #tag-node-form > select {
+    --select-chevron: var(--color-text-tertiary);
+    -webkit-appearance: none;
+    appearance: none;
+    box-sizing: border-box;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    block-size: 36px;
+    min-block-size: 36px;
+    padding-block: 8px;
+    padding-inline: 12px 36px;
+    border: 1px solid var(--color-border-button-default);
+    border-radius: 8px;
+    background-color: var(--color-background-primary-default);
+    background-image:
+      linear-gradient(45deg, transparent 40%, var(--select-chevron) 40% 60%, transparent 60%),
+      linear-gradient(135deg, transparent 40%, var(--select-chevron) 40% 60%, transparent 60%);
+    background-position: right 18px center, right 12px center;
+    background-size: 6px 6px;
+    background-repeat: no-repeat;
+    color: var(--color-text-primary);
+    font-family: var(--font);
+    @apply text-caption-1-medium;
+    text-overflow: ellipsis;
+    cursor: pointer;
+    box-shadow: none;
+    outline: none;
+    transition: border-color 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
+
+    &:hover:not(:disabled) {
+      --select-chevron: var(--color-text-primary);
+      border-color: var(--color-border-button-hover);
+      background-color: var(--color-background-primary-hover);
+    }
+    &:focus-visible {
+      border-color: var(--color-border-focus-ring);
+      outline: 2px solid color-mix(in srgb, var(--color-border-focus-ring) 35%, transparent);
+      outline-offset: 2px;
+    }
+    &:disabled {
+      --select-chevron: var(--color-foreground-icon-disabled);
+      background-color: var(--color-background-primary-disabled);
+      color: var(--color-text-disabled);
+      cursor: not-allowed;
+      opacity: 1;
+    }
+    &:dir(rtl) { background-position: left 18px center, left 12px center; }
+    option, optgroup { background: var(--surface); color: var(--color-text-primary); }
+    option:disabled { color: var(--color-text-disabled); }
+
+    @media (prefers-reduced-motion: reduce) { transition: none; }
+    @media (forced-colors: active) {
+      -webkit-appearance: auto;
+      appearance: auto;
+      background-image: none;
+      forced-color-adjust: auto;
+      &:focus-visible { outline-color: Highlight; }
+    }
+  }
+  /* Dense chart headers and batch actions retain their compact layout. */
+  :scope .minute-compare-batch select:not([multiple]) { block-size: 32px; min-block-size: 32px; padding-block: 6px; }
+  :scope .minute-day-axis-title select:not([multiple]) { block-size: 28px; min-block-size: 28px; padding-block: 4px; padding-inline-start: 8px; }
+
   .section-top { padding-top: 24px; padding-bottom: 16px; }
   .section-top h2, .panel-heading h3, .cycles-heading h3, .results-heading h2 { @apply text-headline-medium; }
   .section-subtitle, .muted, .form-label { color: var(--color-text-secondary); }

@@ -879,6 +879,34 @@ def date_view(conn, day, min_boards=1, market="all", query="", exclude_st=False,
     return filter_date_boards(result, min_boards, boards)
 
 
+def enrich_first_board_cohorts(conn, day, rows, settings):
+    """Match actual first-board observations within the prior ten trading days."""
+    by_code = {row["code"]: row for row in rows if not row.get("suspended")}
+    for row in rows:
+        row["first_board_cohorts"] = []
+    if len(by_code) < 2:
+        return
+    calendar = set(settings.get("calendar_dates", ()))
+    calendar.update(r[0] for r in conn.execute("SELECT date FROM days WHERE status='ok' AND date<?", (day,)))
+    window = sorted(d for d in calendar if d < day)[-10:]
+    if not window:
+        return
+    groups = {}
+    for record in conn.execute(
+            "SELECT e.date,e.code FROM events e JOIN days d ON d.date=e.date "
+            "WHERE d.status='ok' AND e.boards=1 AND e.date>=? AND e.date<? "
+            "ORDER BY e.date DESC,e.code", (window[0], day)):
+        if record["code"] in by_code:
+            groups.setdefault(record["date"], []).append(record["code"])
+    for first_day, codes in groups.items():
+        # Same-height peers are redundant; retain only batches spanning ladders.
+        if len({by_code[code]["boards"] for code in codes}) < 2:
+            continue
+        cohort = {"date": first_day, "stocks": [{"code": code, "name": by_code[code]["name"]} for code in codes]}
+        for code in codes:
+            by_code[code]["first_board_cohorts"].append(cohort)
+
+
 def date_pool(conn, day, market="all", query="", exclude_st=False, exclude_gem=False, *, snapshot=None, include_sector=True):
     settings = get_settings(conn)
     market = {"sh": "沪市主板", "sz": "深市主板", "gem": "创业板", "star": "科创板", "bj": "北交所"}.get(market, market)
@@ -890,6 +918,8 @@ def date_pool(conn, day, market="all", query="", exclude_st=False, exclude_gem=F
         coverage = {"status": "provisional", "source": snapshot["source"], "note": snapshot["note"]}
         rows = sorted((dict(r) for r in snapshot["records"]), key=lambda r: (-r["boards"], r["code"]))
     enrich_industries(conn, rows, as_of=day)
+    # Filtering a cohort partner out of the view must not erase the dated fact.
+    enrich_first_board_cohorts(conn, day, rows, settings)
     rows = [r for r in rows if (market == "all" or r["market"] == market)
             and (not query or query.casefold() in (r["code"] + r["name"]).casefold())
             and (not exclude_st or not is_st_name(r["name"]))
