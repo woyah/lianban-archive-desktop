@@ -55,6 +55,24 @@ assert.match(frames[0], /<b>4<small>板/);
 assert.match(frames[1], /3 只股票/);
 assert.equal(JSON.stringify(data), original, "rendering leaves archive objects unchanged");
 
+context.state.regionalLeaderRegion = "福建";
+const selected = context.renderRegionalLeaders(data);
+assert.equal(context.filteredRegionalLeaderGroups(data).length, 1);
+assert.match(selected, /闽发铝业[\s\S]*华映科技/);
+assert.doesNotMatch(selected, /粤桂股份|广百股份|拓日新能/);
+assert.match(selected, /value="广东"/, "all region choices remain available after filtering");
+const missing = context.renderRegionalLeaders({...data, history: [], current: [data.current[1]]});
+assert.match(missing, /value="福建" selected>福建（当前范围无记录）/);
+assert.match(missing, /可切换地域或清空筛选/);
+assert.equal(context.filteredRegionalLeaderGroups({...data, history: [], current: []}).length, 0);
+context.state.regionalLeaderRegion = "地区待补充";
+const unknown = {...data, history: [{...data.history[0], province: ""}], current: []};
+assert.equal(context.filteredRegionalLeaderGroups(unknown).length, 1);
+assert.match(context.renderRegionalLeaders(unknown), /闽发铝业/);
+context.state.regionalLeaderRegion = "";
+assert.equal(context.filteredRegionalLeaderGroups(data).length, 2);
+assert.equal(JSON.stringify(data), original, "filters never rewrite regional results");
+
 const sameStock = {...data, history: [data.history[0]], current: [data.history[0]]};
 const sameHTML = context.renderRegionalLeaders(sameStock);
 assert.equal((sameHTML.match(/class="regional-leader-region"/g) || []).length, 1);

@@ -32,6 +32,17 @@ const meta={latest_date:'2026-12-05',latest_limit_ups:[{code:'000002',boards:4}]
         let payload;
         if(url.pathname==='/api/meta') payload=meta;
         else if(url.pathname==='/api/date') payload=data;
+        else if(url.pathname==='/api/date/stock-industries') payload={industries:Object.fromEntries(rows.map(row=>[row.code,{name:'测试行业'}]))};
+        else if(url.pathname==='/api/regional-leaders') {
+          const day=url.searchParams.get('date');
+          const groups=[
+            {province:'广西壮族自治区',boards:5,rows:[rows[0]]},
+            {province:'广东省',boards:1,rows:[rows[2]]},
+          ].filter(group=>day==='2026-12-04'||group.province==='广东省');
+          payload={start_date:'2026-11-01',end_date:day,current_date:day,trading_days:30,
+            history:groups.map(group=>({...group,rows:group.rows.map(row=>({...row,date:'2026-11-20'}))})),
+            current:groups.map(group=>({...group,rows:group.rows.map(row=>({...row,date:day}))}))};
+        }
         else if(url.pathname==='/api/date/limit-down') payload={date:data.date,data_status:'ok',stats:{total:0},rows:[]};
         else if(url.pathname==='/api/site-links') payload={links:{}};
         else if(url.pathname==='/api/shareholder-alerts') payload={rows:[]};
@@ -86,6 +97,53 @@ const meta={latest_date:'2026-12-05',latest_limit_ups:[{code:'000002',boards:4}]
     await page.locator('[data-ladder-reset]').click();
     assert.equal((await codes()).length,6);
     assert.equal(await page.locator('#daily-ladder-filter-region').inputValue(),'');
+    await page.locator('#daily-ladder-filter-name').pressSequentially('海洋');
+    assert.deepEqual(await codes(),['000002'],'partial Chinese names filter immediately');
+    assert.equal(await page.locator('#daily-ladder-filter-name').evaluate(node=>document.activeElement===node),true);
+    await page.locator('#daily-ladder-filter-code').pressSequentially('000002');
+    await page.locator('#daily-ladder-filter-industry').selectOption('光伏');
+    await page.locator('#daily-ladder-filter-region').selectOption('广西');
+    assert.deepEqual(await codes(),['000002'],'all four filters intersect');
+    await page.locator('#daily-ladder-filter-code').press('Home');
+    await page.keyboard.type('1');
+    assert.deepEqual(await codes(),[]);
+    assert.equal(await page.locator('#daily-ladder-filter-code').inputValue(),'1000002');
+    assert.equal(await page.locator('#daily-ladder-filter-code').evaluate(node=>node.selectionStart),1,'rerender retains the insertion caret');
+    await page.locator('[data-ladder-reset]').click();
+    await page.locator('#daily-ladder-filter-name').evaluate(node=>{
+      node.focus();
+      node.dispatchEvent(new CompositionEvent('compositionstart',{bubbles:true}));
+      node.value='海';
+      node.dispatchEvent(new InputEvent('input',{bubbles:true,isComposing:true}));
+      if(!node.isConnected) throw new Error('IME field was replaced before composition completed');
+    });
+    assert.equal((await codes()).length,6,'Chinese composition does not prematurely filter');
+    await page.locator('#daily-ladder-filter-name').dispatchEvent('compositionend',{data:'海'});
+    assert.deepEqual(await codes(),['000002'],'completed Chinese composition filters results');
+    await page.locator('#date-detail-region').click();
+    await page.waitForSelector('#regional-leader-filter-region');
+    assert.equal(await page.locator('.regional-leader-region').count(),2);
+    await page.locator('#regional-leader-filter-region').selectOption('广西');
+    assert.equal(await page.locator('.regional-leader-region').count(),1);
+    assert.equal(await page.locator('.regional-leader-card').count(),2,'selected region keeps both scopes');
+    assert.equal(await page.locator('#date-result-count-region').textContent(),'1');
+    await page.locator('#date-detail-up').click();
+    assert.equal(await page.locator('#daily-ladder-filter-name').inputValue(),'海','regional filters do not change stock filters');
+    await page.locator('#date-detail-region').click();
+    assert.equal(await page.locator('#regional-leader-filter-region').inputValue(),'广西');
+    await page.locator('#next-date').click();
+    await page.waitForFunction(()=>document.querySelector('#regional-leader-results')?.textContent.includes('可切换地域或清空筛选'));
+    assert.equal(await page.locator('#date-result-count-region').textContent(),'0');
+    assert.equal(await page.locator('#regional-leader-filter-region').inputValue(),'广西');
+    await page.locator('[data-regional-reset]').click();
+    assert.equal(await page.locator('.regional-leader-region').count(),1);
+    await page.setViewportSize({width:390,height:844});
+    assert.ok(await page.locator('.regional-leaders').evaluate(node=>node.scrollWidth<=node.clientWidth+1),'regional filter fits on mobile');
+    await page.locator('#date-detail-up').click();
+    await page.locator('[data-ladder-reset]').click();
+    assert.equal(await page.locator('#daily-ladder-filter-name').inputValue(),'');
+    assert.equal(await page.locator('#daily-ladder-filter-code').inputValue(),'');
+    await page.setViewportSize({width:1440,height:1100});
     await page.evaluate(()=>document.fonts.ready);
     await page.locator('#date-results-panel').screenshot({path:path.join(output,'lianban-daily-ladder-desktop.png')});
     const industryColor=await page.locator('[data-ladder-kind="industry"][data-ladder-value="电力"]').first().evaluate(node=>getComputedStyle(node).backgroundColor);
@@ -97,7 +155,7 @@ const meta={latest_date:'2026-12-05',latest_limit_ups:[{code:'000002',boards:4}]
     await page.locator('#date-results-panel').screenshot({path:path.join(output,'lianban-daily-ladder-mobile.png')});
     assert.deepEqual(pageErrors,[]);
     assert.deepEqual(unexpectedAPIs,[],'only expected local test endpoints are requested');
-    console.log('Browser PASS: single ladder; industry/region/pinyin hover; focus/Escape; intersecting filters; empty/reset; counts; desktop/mobile fit.');
+    console.log('Browser PASS: stock and regional filters; four-condition intersections; IME/caret; date changes; empty/reset; counts; hover/focus; desktop/mobile fit.');
     console.log('Screenshots:',output);
   } finally {await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

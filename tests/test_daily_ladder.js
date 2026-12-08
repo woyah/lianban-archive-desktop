@@ -35,6 +35,10 @@ assert.deepEqual(selectedCodes({industry: "电力"}), ["000003", "000001"], "a p
 assert.deepEqual(selectedCodes({region: "广西"}), ["000001", "000002"]);
 assert.deepEqual(selectedCodes({industry: "光伏", region: "广西"}), ["000002"], "industry and region filters intersect");
 assert.deepEqual(selectedCodes({industry: "医药", region: "广西"}), []);
+assert.deepEqual(selectedCodes({name: "样本00000", code: " 002 "}), ["000002"], "partial name and code searches intersect and trim surrounding spaces");
+assert.deepEqual(selectedCodes({industry: "光伏", region: "广西", name: "样本", code: "000002"}), ["000002"]);
+assert.deepEqual(selectedCodes({industry: "光伏", region: "广西", name: "不匹配", code: "000002"}), []);
+assert.equal(context.dailyLadderRows([{code: "000001", name: "ST样本", tags: []}], {name: " st "}).length, 1, "Latin letters match regardless of case");
 assert.deepEqual(selectedCodes({industry: "暂无标签", region: "地区待补充"}), ["000004"], "unknown attributes can be filtered without invented data");
 assert.equal(JSON.stringify(rows), original, "rendering and filtering cannot rewrite archive data");
 
@@ -50,6 +54,11 @@ assert.deepEqual(codes(empty), []);
 assert.match(empty, /没有符合筛选条件的股票/);
 assert.match(empty, /data-ladder-reset/, "an empty result still provides a way to clear both filters");
 assert.match(empty, /value="当日不存在的行业" selected/, "date changes cannot silently drop an active filter");
+state.dailyLadderFilters = {};
+state.dailyLadderFilters = {name: '名称<&"', code: "123"};
+const textEmpty = context.renderDailyLadder(rows);
+assert.match(textEmpty, /value="名称&lt;&amp;&quot;"/);
+assert.match(textEmpty, /data-ladder-reset>/, "text filters alone enable reset even with no matches");
 state.dailyLadderFilters = {};
 
 const groups = context.dailyLadderPinyinGroups(rows);
