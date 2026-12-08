@@ -1218,13 +1218,6 @@ async function refreshMeta() {
       loadSiteLinks();
       const archiveChanged = meta.archive_updated_at !== previousRevision || meta.available_start !== previousStart || meta.available_end !== previousEnd || meta.coverage?.records !== previousRecords;
       const profilesChanged = meta.industry_fetched_at !== previousIndustry || meta.registration_fetched_at !== previousRegistration || meta.concept_fetched_at !== previousConcepts || meta.convertible_bond_fetched_at !== previousBonds || meta.tag_alias_revision !== previousTagAliases || meta.tag_catalog_revision !== previousTagCatalog;
-      if (archiveChanged || profilesChanged) {
-        state.regionalLeaders = null;
-        if (state.tab === "date" && state.dateDetail === "region") {
-          state.regionalLeadersPending = false;
-          void loadRegionalLeaders();
-        }
-      }
       const latestQuery = meta.query_dates.at(-1);
       const queryDateChanged = followingLatest && latestQuery && latestQuery !== previousLatest;
       if (queryDateChanged) $("trade-date").value = latestQuery;
@@ -1237,6 +1230,11 @@ async function refreshMeta() {
       }
       const liveChanged = meta.live?.fetched_at !== previousLive &&
         (meta.live?.dates?.includes($("trade-date").value) || previousLiveDate === $("trade-date").value);
+      if (archiveChanged || profilesChanged || liveChanged) {
+        state.regionalLeaders = null;
+        state.regionalLeadersPending = false;
+        if (state.tab === "date" && state.dateDetail === "region") void loadRegionalLeaders();
+      }
       const closing = meta.closing_speed_update;
       const closingChanged = closing && closing.date === $("trade-date").value &&
         (closing.date !== previousClosing?.date || closing.fetched_at !== previousClosing?.fetched_at);
@@ -1606,7 +1604,8 @@ function renderDateDetails(up = state.dateQuery === String(getDateQuery()) ? sta
   const regional = state.dateDetail === "region";
   const down = state.dateDetail === "down";
   const entry = down ? currentDateDown() : null;
-  const data = regional ? state.regionalLeaders : down ? entry?.data : up;
+  const regionalData = state.regionalLeadersDate === $("trade-date").value ? state.regionalLeaders : null;
+  const data = regional ? regionalData : down ? entry?.data : up;
   const rows = data?.rows || [];
   const area = $("date-table-area"), cover = $("date-coverage-note");
   const failedUp = !down && !regional && !data && state.dateFailureQuery === String(getDateQuery());
@@ -1614,7 +1613,7 @@ function renderDateDetails(up = state.dateQuery === String(getDateQuery()) ? sta
   const total = down ? data?.stats?.total : data ? rows.length : null;
   const label = !down ? "涨停" : data?.source_excludes_st && !state.excludeST ? "非 ST 跌停" : "跌停";
   $("date-result-count-up").textContent = numberValue(up ? dailyLadderRows(up.rows || []).length : null);
-  $("date-result-count-region").textContent = numberValue(state.regionalLeaders ? regionalLeaderGroups(state.regionalLeaders).length : null);
+  $("date-result-count-region").textContent = numberValue(regionalData ? regionalLeaderGroups(regionalData).length : null);
   area.setAttribute("aria-busy", String(loading));
   if (regional) {
     const span = data?.trading_days ? `${data.trading_days} 个交易日 · ${dateLabel(data.start_date)} 至 ${dateLabel(data.end_date)}` : "暂无已收录交易日";
@@ -1668,36 +1667,46 @@ function renderRegionalLeaderScope(scope, group, emptyText) {
 }
 
 function renderRegionalLeaders(data) {
+  if (!data && !$("trade-date").value) return emptyHTML("请选择查询日期", "选择交易日，查看截至当天的地域连板。");
   if (!data) return state.regionalLeadersError
     ? emptyHTML("地域连板暂时无法读取", state.regionalLeadersError)
-    : emptyHTML("正在读取地域连板", "正在统计最新档案和注册省份资料。");
+    : emptyHTML("正在读取地域连板", "正在统计所选日期的档案和注册省份资料。");
   const regions = regionalLeaderGroups(data);
   const historyHint = data.trading_days < 30
     ? `当前档案覆盖 ${data.trading_days} 个交易日`
     : `统计 ${dateLabel(data.start_date)} 至 ${dateLabel(data.end_date)}`;
-  const currentHint = data.end_date ? `最新档案日 ${dateLabel(data.end_date)}` : "暂无最新档案日";
+  const currentHint = data.current_date ? `当前连板 ${dateLabel(data.current_date)}${data.provisional ? " · 盘中暂定" : ""}` : "暂无所选交易日";
   const frames = regions.map(region => {
     const label = regionLabel({registered_province: region.province});
     const codes = new Set([...(region.history?.rows || []), ...(region.current?.rows || [])].map(row => row.code));
     return `<section class="regional-leader-region" aria-label="${escapeHTML(label)}地域连板"><header><strong>${escapeHTML(label)}</strong><span>${region.history && region.current ? "2" : "1"} 个口径 · ${codes.size} 只股票</span></header><div class="regional-leader-region-body">${renderRegionalLeaderScope("history", region.history, "近 30 个交易日暂无记录")}${renderRegionalLeaderScope("current", region.current, "当前暂无连板记录")}</div></section>`;
   }).join("");
-  return `<div class="regional-leaders"><header class="regional-leaders-heading"><div><h3>地域连板</h3><p>每个省份合并展示两种口径的最高连板股票，最高板数并列时全部显示。</p></div><span>${escapeHTML(historyHint)} · ${escapeHTML(currentHint)}</span></header><div class="regional-leader-grid">${frames || '<p class="regional-leader-empty">这个范围内暂无可统计的涨停记录。</p>'}</div></div>`;
+  return `<div class="regional-leaders"><header class="regional-leaders-heading"><div><h3>地域连板</h3><p>按所选日期展示当天及截至当天近 30 个交易日的最高连板股票，并列时全部显示。近 30 日仅统计已归档记录。</p></div><span>${escapeHTML(historyHint)} · ${escapeHTML(currentHint)}</span></header><div class="regional-leader-grid">${frames || '<p class="regional-leader-empty">这个范围内暂无可统计的涨停记录。</p>'}</div></div>`;
 }
 
 async function loadRegionalLeaders() {
-  if (state.regionalLeaders || state.regionalLeadersPending) { renderDateDetails(); return; }
-  state.regionalLeadersPending = true;
+  const day = $("trade-date").value;
+  if (state.regionalLeadersDate === day && (state.regionalLeaders || state.regionalLeadersPending)) { renderDateDetails(); return; }
+  const pending = {};
+  state.regionalLeadersRequest = pending;
+  state.regionalLeadersDate = day;
+  state.regionalLeaders = null;
+  state.regionalLeadersPending = Boolean(day);
   state.regionalLeadersError = "";
   renderDateDetails();
+  if (!day) { state.requests?.["regional-leaders"]?.abort(); return; }
+  const current = () => state.regionalLeadersRequest === pending && $("trade-date").value === day;
   try {
-    const data = await request("/api/regional-leaders", "regional-leaders");
-    if (!data) return;
+    const data = await request(`/api/regional-leaders?date=${encodeURIComponent(day)}`, "regional-leaders");
+    if (!data || !current()) return;
     state.regionalLeaders = data;
   } catch (error) {
-    if (state.tab === "date" && state.dateDetail === "region") state.regionalLeadersError = error.message;
+    if (current()) state.regionalLeadersError = error.message;
   } finally {
-    state.regionalLeadersPending = false;
-    if (state.tab === "date" && state.dateDetail === "region") renderDateDetails();
+    if (state.regionalLeadersRequest === pending) {
+      state.regionalLeadersPending = false;
+      if (current() && state.tab === "date" && state.dateDetail === "region") renderDateDetails();
+    }
   }
 }
 

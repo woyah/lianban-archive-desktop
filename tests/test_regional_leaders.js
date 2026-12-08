@@ -16,6 +16,7 @@ vm.runInContext(source.slice(source.indexOf("function regionLabel"), source.inde
 const data = {
   start_date: "2026-11-01",
   end_date: "2026-12-05",
+  current_date: "2026-12-05",
   trading_days: 30,
   history: [
     {province: "福建省", boards: 6, rows: [{date: "2026-11-28", code: "002578", name: "闽发铝业", boards: 6}]},
@@ -43,7 +44,8 @@ assert.equal((html.match(/class="regional-leader-scope current"/g) || []).length
 assert.match(html, /闽发铝业<\/strong>[\s\S]*2026\.11\.28/);
 assert.match(html, /华映科技<\/strong>[\s\S]*2026\.12\.05/);
 assert.match(html, /近 30 个交易日/);
-assert.match(html, /当前连板/);
+assert.match(html, /当前连板 2026\.12\.05/);
+assert.match(context.renderRegionalLeaders({...data, provisional: true}), /当前连板 2026\.12\.05 · 盘中暂定/);
 assert.match(html, /href="\?date=2026-11-28&amp;code=002578"/);
 assert.match(html, /href="\?date=2026-12-05&amp;code=000536"/);
 assert.match(frames[0], /<b>6<small>板/);
@@ -83,7 +85,7 @@ async function checkNavigationDuringLoad() {
     renderDateDetails() {},
     dateLabel: context.dateLabel,
     $: id => {
-      if (!elements.has(id)) elements.set(id, {textContent: "", title: ""});
+      if (!elements.has(id)) elements.set(id, {value: id === "trade-date" ? "2026-12-05" : "", textContent: "", title: ""});
       return elements.get(id);
     },
   });
@@ -136,4 +138,59 @@ async function checkDateEntry() {
   }
   console.log("Returning to regional view reloads invalidated data, independently of daily query failures.");
 }
-checkNavigationDuringLoad().then(checkDateEntry).catch(error => {console.error(error); process.exitCode = 1;});
+async function checkDateChanges() {
+  for (const oldFails of [false, true]) {
+    const state = {tab: "date", dateDetail: "region"};
+    const input = {value: "2026-12-05"};
+    const requests = [];
+    const view = vm.createContext({state, $: () => input, renderDateDetails() {},
+      request: url => new Promise((resolve, reject) => requests.push({url, resolve, reject})),
+    });
+    vm.runInContext(source.slice(source.indexOf("async function loadRegionalLeaders"), source.indexOf("function updateIndustryNavigation")), view);
+    const first = view.loadRegionalLeaders();
+    assert.equal(requests[0].url, "/api/regional-leaders?date=2026-12-05");
+    await view.loadRegionalLeaders();
+    assert.equal(requests.length, 1, "reuse an in-flight request for the same date");
+    input.value = "2026-12-04";
+    const second = view.loadRegionalLeaders();
+    assert.equal(requests[1].url, "/api/regional-leaders?date=2026-12-04");
+    assert.equal(state.regionalLeaders, null, "clear old results immediately on a date change");
+    if (oldFails) requests[0].reject(new Error("Old date unavailable"));
+    else requests[0].resolve(data);
+    await first;
+    assert.equal(state.regionalLeadersPending, true, "old completion cannot clear the new loading state");
+    assert.equal(state.regionalLeaders, null);
+    assert.equal(state.regionalLeadersError, "");
+    const earlier = {...data, current_date: input.value, end_date: input.value, current: []};
+    requests[1].resolve(earlier);
+    await second;
+    assert.equal(state.regionalLeaders, earlier);
+    await view.loadRegionalLeaders();
+    assert.equal(requests.length, 2, "cache is reusable only for the same selected date");
+    input.value = "2026-12-05";
+    const third = view.loadRegionalLeaders();
+    input.value = "2026-12-04";
+    const fourth = view.loadRegionalLeaders();
+    requests[3].resolve(earlier);
+    await fourth;
+    requests[2].resolve(data);
+    await third;
+    assert.equal(state.regionalLeaders, earlier, "a late old response must not overwrite the new result");
+    input.value = "";
+    await view.loadRegionalLeaders();
+    assert.equal(requests.length, 4, "an empty date does not fetch the latest archive instead");
+    assert.equal(state.regionalLeaders, null);
+    assert.equal(state.regionalLeadersPending, false);
+    input.value = "2026-12-03";
+    const failing = view.loadRegionalLeaders();
+    requests[4].reject(new Error("Unavailable"));
+    await failing;
+    assert.equal(state.regionalLeadersError, "Unavailable");
+    const retry = view.loadRegionalLeaders();
+    requests[5].resolve(earlier);
+    await retry;
+    assert.equal(state.regionalLeadersError, "");
+  }
+  console.log("Regional dates refresh independently, reject stale success/failure, and retry failed dates.");
+}
+checkNavigationDuringLoad().then(checkDateEntry).then(checkDateChanges).catch(error => {console.error(error); process.exitCode = 1;});

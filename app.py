@@ -154,8 +154,10 @@ def read_api(server, path):
         import intraday_sectors
         return intraday_sectors.stock_industries(server.db_path, arg("codes").split(","), refresh=editable)
     if parsed.path == "/api/regional-leaders":
+        day = valid_day(arg("date")) if arg("date") else None
+        key = "/api/regional-leaders" + ("?" + urlencode({"date": day}) if day else "")
         with closing(db.connect(server.db_path)) as conn:
-            return cached_archive_result(server, "/api/regional-leaders", lambda: regional_leaders.view(conn))
+            return cached_archive_result(server, key, lambda: regional_leaders.view(conn, day, include_live=editable))
     if parsed.path == "/api/intraday":
         return intraday.overview(server.db_path, arg("date") or None, include_live=editable)
     if parsed.path == "/api/intraday/sectors":
