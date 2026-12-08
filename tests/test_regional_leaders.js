@@ -48,6 +48,8 @@ assert.match(html, /当前连板 2026\.12\.05/);
 assert.match(context.renderRegionalLeaders({...data, provisional: true}), /当前连板 2026\.12\.05 · 盘中暂定/);
 assert.match(html, /href="\?date=2026-11-28&amp;code=002578"/);
 assert.match(html, /href="\?date=2026-12-05&amp;code=000536"/);
+assert.match(html, /<article class="regional-leader-card" data-card-code="002578" data-card-date="2026-11-28"><a/);
+assert.match(html, /<article class="regional-leader-card" data-card-code="000536" data-card-date="2026-12-05"><a/);
 assert.match(frames[0], /<b>6<small>板/);
 assert.match(frames[0], /<b>4<small>板/);
 assert.match(frames[1], /3 只股票/);

@@ -297,14 +297,14 @@
   if (typeof module === "object" && module.exports) module.exports = {chartHTML, chartSamples, chartPlot, createLoader, adjacentDay, auctionHoverPoint};
   if (!root.document) return;
 
-  let loader, observer, container, selectedDay = "", rowsByCode = new Map(), revision = 0, calendar = [], dialogState = null;
-  const loaded = new WeakMap();
+  let loader, observer, container, selectedDay = "", revision = 0, calendar = [], dialogState = null;
+  const loaded = new WeakMap(), chartRows = new WeakMap();
   const heading = (row, day) => `<div class="card-chart-heading"><span>竞价＋分时</span><time>${escape(day)}</time></div><div class="card-chart-dates"><button type="button" data-card-chart-step="-1"${adjacentDay(calendar, day, -1) ? "" : " disabled"} aria-label="查看${escape(row.name)}前一交易日的竞价分时">‹ 前一日</button><button type="button" data-card-chart-step="1"${adjacentDay(calendar, day, 1) ? "" : " disabled"} aria-label="查看${escape(row.name)}后一交易日的竞价分时">后一日 ›</button></div>`;
   const placeholder = (row, day) => `${heading(row, day)}<button type="button" class="card-chart-open" aria-label="加载${escape(row.name)}的竞价与分时"><span class="card-chart-empty">进入视野后加载</span></button>`;
   const visible = node => { const box = node.getBoundingClientRect(); return box.bottom > 0 && box.top < root.innerHeight && box.right > 0 && box.left < root.innerWidth; };
 
   async function show(node, retry = false) {
-    const day = node.dataset.cardChartDate, token = revision, code = node.dataset.cardChartCode, row = rowsByCode.get(code);
+    const day = node.dataset.cardChartDate, token = revision, code = node.dataset.cardChartCode, row = chartRows.get(node);
     if (!row || !day || loaded.get(node)?.loading) return;
     const previous = loaded.get(node)?.data;
     loaded.set(node, {loading: true, data: previous});
@@ -334,7 +334,7 @@
     if (!next) return null;
     node.dataset.cardChartDate = next;
     loaded.delete(node);
-    const row = rowsByCode.get(node.dataset.cardChartCode);
+    const row = chartRows.get(node);
     node.innerHTML = placeholder(row, next);
     await show(node);
     return node.isConnected && node.dataset.cardChartDate === next ? loaded.get(node)?.data : null;
@@ -571,7 +571,7 @@
     mount(area, day, rows, load, dates = []) {
       revision++; selectedDay = day || ""; container = area;
       calendar = dates;
-      rowsByCode = new Map((rows || []).filter(row => !row.suspended).map(row => [row.code, row]));
+      const rowsByDate = new Map((rows || []).filter(row => !row.suspended).map(row => [`${row.date || day}|${row.code}`, row]));
       loader ||= createLoader((date, code, current, retry) => load(date, code, `card-chart-${date}-${code}`, current, {force: retry}));
       loader.select(selectedDay);
       observer?.disconnect();
@@ -580,15 +580,16 @@
         if (entry.isIntersecting) { observer.unobserve(entry.target); show(entry.target); }
       }), {rootMargin: "80px", threshold: 0.01});
       for (const card of area.querySelectorAll("[data-card-code]")) {
-        const code = card.dataset.cardCode, row = rowsByCode.get(code);
+        const code = card.dataset.cardCode, cardDay = card.dataset.cardDate || day;
+        const row = rowsByDate.get(`${cardDay}|${code}`);
         if (!row) continue;
         let node = card.querySelector("[data-card-chart-code]");
         if (!node) {
           node = root.document.createElement("section");
           node.className = "stock-card-chart";
           node.dataset.cardChartCode = code;
-          node.dataset.cardChartDate = day;
-          node.innerHTML = placeholder(row, day);
+          node.dataset.cardChartDate = cardDay;
+          node.innerHTML = placeholder(row, cardDay);
           card.insertBefore(node, card.querySelector(".stock-note-row"));
           node.addEventListener("click", event => {
             const step = event.target.closest("[data-card-chart-step]");
@@ -597,6 +598,7 @@
             else if (event.target.closest(".card-chart-open")) openChart(node);
           });
         }
+        chartRows.set(node, row);
         // Existing nodes also rejoin pending requests after subgroup sorting.
         loaded.delete(node);
         observer.observe(node);

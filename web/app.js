@@ -1636,7 +1636,10 @@ function renderDateDetails(up = state.dateQuery === String(getDateQuery()) ? sta
     : emptyHTML(!$("trade-date").value ? "请选择查询日期" : down && total == null ? "暂无可用跌停数据" : `没有符合条件的${label}记录`,
       data?.coverage_note || (down ? "选择交易日查看跌停明细。" : "这个日期可能不是交易日、尚未收录，或没有满足当前筛选条件的股票。"), "calendar");
   updateIndustryNavigation();
-  if (typeof StockCardCharts !== "undefined" && !regional) StockCardCharts.mount(area, down ? "" : data?.date, down ? [] : rows, requestMinuteData, state.meta?.minute_dates || []);
+  if (typeof StockCardCharts !== "undefined") {
+    const chartRows = regional ? [...(data?.history || []), ...(data?.current || [])].flatMap(group => group.rows || []) : down ? [] : rows;
+    StockCardCharts.mount(area, regional ? data?.current_date : down ? "" : data?.date, chartRows, requestMinuteData, state.meta?.minute_dates || []);
+  }
   if (!down && !regional && data) void loadDailyLadderIndustries(area);
 }
 
@@ -1658,7 +1661,7 @@ function regionalLeaderGroups(data) {
 }
 
 function regionalLeaderStockHTML(row) {
-  return `<a class="regional-leader-stock" data-stock-detail-link href="${escapeHTML(stockDetailHref(row.date, row.code))}" title="打开${escapeHTML(row.name)}的${escapeHTML(dateLabel(row.date))}档案"><span><strong>${escapeHTML(row.name)}</strong><small>${escapeHTML(row.code)} · ${escapeHTML(dateLabel(row.date))}</small></span><b>${numberValue(row.boards)}<small>板</small></b></a>`;
+  return `<article class="regional-leader-card" data-card-code="${escapeHTML(row.code)}" data-card-date="${escapeHTML(row.date)}"><a class="regional-leader-stock" data-stock-detail-link href="${escapeHTML(stockDetailHref(row.date, row.code))}" title="打开${escapeHTML(row.name)}的${escapeHTML(dateLabel(row.date))}档案"><span><strong>${escapeHTML(row.name)}</strong><small>${escapeHTML(row.code)} · ${escapeHTML(dateLabel(row.date))}</small></span><b>${numberValue(row.boards)}<small>板</small></b></a></article>`;
 }
 
 function renderRegionalLeaderScope(scope, group, emptyText) {
