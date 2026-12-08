@@ -7,7 +7,7 @@
   <meta name="description" content="按交易日期查看 A 股涨跌停和板数，按股票检索连板档案。">
   <title>连板档案 · A 股复盘</title>
   <link rel="preload" href="/fonts/NotoSansSC-VF.woff2?v=20261017-1" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/styles.css?v=20261207.12">
+  <link rel="stylesheet" href="/styles.css?v=20261208">
   <link rel="stylesheet" href="/boardui-home.css?v=20261207.13">
   <link rel="stylesheet" href="/intraday-compare.css?v=20261201-25">
   <link rel="stylesheet" href="/abnormal.css?v=20261201-23">
@@ -18,7 +18,7 @@
   <script src="/abnormal.js?v=20261202" defer></script>
   <link rel="stylesheet" href="/stock-card-charts.css?v=20261207.8">
   <script src="/stock-card-charts.js?v=20261207.8" defer></script>
-  <script src="/app.js?v=20261207.12" defer></script>
+  <script src="/app.js?v=20261208" defer></script>
   <script src="/intraday-compare.js?v=20261202" defer></script>
 </head>
 <body class="boardui-preview">
@@ -115,8 +115,9 @@
 
       <div class="panel results-panel" id="date-results-panel">
         <div class="results-heading">
-          <div class="date-detail-tabs" id="date-detail-tabs" role="tablist" aria-label="涨跌停明细">
+          <div class="date-detail-tabs" id="date-detail-tabs" role="tablist" aria-label="涨跌停与地域连板明细">
             <button type="button" id="date-detail-up" data-date-detail="up" role="tab" aria-selected="true" aria-label="涨停明细" aria-describedby="date-result-count-up" aria-controls="date-detail-panel" tabindex="0">涨停明细<span class="result-count" id="date-result-count-up">—</span></button>
+            <button type="button" id="date-detail-region" data-date-detail="region" role="tab" aria-selected="false" aria-label="地域连板" aria-describedby="date-result-count-region" aria-controls="date-detail-panel" tabindex="-1">地域连板<span class="result-count" id="date-result-count-region">—</span></button>
             <button type="button" id="date-detail-down" data-date-detail="down" role="tab" aria-selected="false" aria-label="跌停明细" aria-describedby="date-result-count-down" aria-controls="date-detail-panel" tabindex="-1">跌停明细<span class="result-count" id="date-result-count-down">—</span></button>
           </div>
         </div>

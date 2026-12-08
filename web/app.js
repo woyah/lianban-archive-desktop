@@ -1,7 +1,7 @@
 "use strict";
 
 const $ = (id) => document.getElementById(id);
-const state = { meta: null, tab: "date", grouping: "industry", excludeST: false, excludeGEM: false, relationExcludeST: false, relationExcludeGEM: false, relationExcludeLatest: false, dateData: null, stockData: null, selectedStock: null, suggestions: [], suggestionIndex: -1, retry: null, requests: {}, relationPeers: [], relationPeerCode: "", relationQuery: "", relationSort: "commonCount", relationSortDirection: "desc" };
+const state = { meta: null, tab: "date", grouping: "industry", excludeST: false, excludeGEM: false, relationExcludeST: false, relationExcludeGEM: false, relationExcludeLatest: false, dateData: null, regionalLeaders: null, regionalLeadersError: "", stockData: null, selectedStock: null, suggestions: [], suggestionIndex: -1, retry: null, requests: {}, relationPeers: [], relationPeerCode: "", relationQuery: "", relationSort: "commonCount", relationSortDirection: "desc" };
 const markets = { sh: "沪市主板", sz: "深市主板", gem: "创业板", star: "科创板", bj: "北交所", SH: "沪市主板", SZ: "深市主板", GEM: "创业板", STAR: "科创板", BJ: "北交所" };
 const icons = { search: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>', calendar: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M8 3v4m8-4v4m-8 7 2 2 4-4"/></svg>', arrow: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg>' };
 
@@ -1218,6 +1218,13 @@ async function refreshMeta() {
       loadSiteLinks();
       const archiveChanged = meta.archive_updated_at !== previousRevision || meta.available_start !== previousStart || meta.available_end !== previousEnd || meta.coverage?.records !== previousRecords;
       const profilesChanged = meta.industry_fetched_at !== previousIndustry || meta.registration_fetched_at !== previousRegistration || meta.concept_fetched_at !== previousConcepts || meta.convertible_bond_fetched_at !== previousBonds || meta.tag_alias_revision !== previousTagAliases || meta.tag_catalog_revision !== previousTagCatalog;
+      if (archiveChanged || profilesChanged) {
+        state.regionalLeaders = null;
+        if (state.tab === "date" && state.dateDetail === "region") {
+          state.regionalLeadersPending = false;
+          void loadRegionalLeaders();
+        }
+      }
       const latestQuery = meta.query_dates.at(-1);
       const queryDateChanged = followingLatest && latestQuery && latestQuery !== previousLatest;
       if (queryDateChanged) $("trade-date").value = latestQuery;
@@ -1279,7 +1286,9 @@ async function loadDate({quiet = false} = {}) {
     $("prev-date").disabled = true; $("next-date").disabled = true;
     $("date-provisional").hidden = true;
     $("date-subtitle").textContent = "选择交易日，查看涨跌停股票明细。";
-    $("date-coverage-note").textContent = "仅供参考"; updateURL(); return;
+    $("date-coverage-note").textContent = "仅供参考";
+    if (state.dateDetail === "region") void loadRegionalLeaders();
+    updateURL(); return;
   }
   const query = String(getDateQuery());
   const keepVisible = state.dateQuery === query;
@@ -1309,6 +1318,7 @@ async function loadDate({quiet = false} = {}) {
     updateURL();
   }
   if (state.meta?.capabilities?.limit_down) void loadDateDown(query, !quiet);
+  if (state.dateDetail === "region") void loadRegionalLeaders();
   try {
     const data = await request(`/api/date?${query}&sector=0`, "date", {reuse: true});
     if (!data || state.tab !== "date" || query !== String(getDateQuery())) return;
@@ -1384,7 +1394,7 @@ async function loadDate({quiet = false} = {}) {
     $("date-subtitle").textContent = "当日数据暂未读取成功";
     renderHistoricalSimilarity(null, "当日数据读取失败，暂无比较结果");
     renderDateLeaders(null, "当日数据读取失败，暂无排名");
-    if (state.dateDetail !== "down") {
+    if (state.dateDetail !== "down" && state.dateDetail !== "region") {
       $("date-table-area").innerHTML = emptyHTML("未能加载这个交易日", "请检查本地服务或点击上方「重新加载」。", "calendar");
       $("date-table-area").setAttribute("aria-busy", "false");
     }
@@ -1534,7 +1544,7 @@ function renderDateStatus(data) {
     : data.live ? "盘中来源待更新 · 每分钟自动重试" : "";
   $("date-provisional").hidden = !data.provisional;
   $("date-subtitle").textContent = `${dateLabel(date)} · ${weekday}${freshness ? ` · ${freshness}` : ""}`;
-  if (state.dateDetail === "down") return;
+  if (state.dateDetail === "down" || state.dateDetail === "region") return;
   $("date-coverage-note").textContent = freshness ? `${freshness} · 收盘后确认` : "仅供参考";
   $("date-coverage-note").title = data.provisional ? data.coverage_note : "";
 }
@@ -1593,35 +1603,102 @@ async function loadDateDown(query, refresh = false) {
 }
 
 function renderDateDetails(up = state.dateQuery === String(getDateQuery()) ? state.dateData : null) {
+  const regional = state.dateDetail === "region";
   const down = state.dateDetail === "down";
   const entry = down ? currentDateDown() : null;
-  const data = down ? entry?.data : up;
+  const data = regional ? state.regionalLeaders : down ? entry?.data : up;
   const rows = data?.rows || [];
   const area = $("date-table-area"), cover = $("date-coverage-note");
-  const failedUp = !down && !data && state.dateFailureQuery === String(getDateQuery());
-  const loading = !data && Boolean(down ? entry?.pending : $("trade-date").value && !failedUp);
+  const failedUp = !down && !regional && !data && state.dateFailureQuery === String(getDateQuery());
+  const loading = regional ? Boolean(state.regionalLeadersPending) : !data && Boolean(down ? entry?.pending : $("trade-date").value && !failedUp);
   const total = down ? data?.stats?.total : data ? rows.length : null;
   const label = !down ? "涨停" : data?.source_excludes_st && !state.excludeST ? "非 ST 跌停" : "跌停";
   $("date-result-count-up").textContent = numberValue(up ? dailyLadderRows(up.rows || []).length : null);
+  $("date-result-count-region").textContent = numberValue(state.regionalLeaders ? regionalLeaderGroups(state.regionalLeaders).length : null);
   area.setAttribute("aria-busy", String(loading));
-  if (down) {
+  if (regional) {
+    const span = data?.trading_days ? `${data.trading_days} 个交易日 · ${dateLabel(data.start_date)} 至 ${dateLabel(data.end_date)}` : "暂无已收录交易日";
+    cover.textContent = state.regionalLeadersError ? `地域连板读取失败：${state.regionalLeadersError}` : `${span} · 按公司注册省份统计`;
+    cover.title = "最高板数并列时全部展示；注册省份未补充的股票归入地区待补充。";
+  } else if (down) {
     const time = data?.fetched_at?.slice(11, 19);
     cover.textContent = [data?.provisional ? "盘中暂定" : "", time && data?.provisional ? `获取于 ${time}` : "",
       data?.stale ? "保留上次记录" : "", data?.coverage_note].filter(Boolean).join(" · ") || "仅供参考";
     cover.title = "";
   } else if (up) renderDateStatus(up);
   else { cover.textContent = "仅供参考"; cover.title = ""; }
-  cover.classList.toggle("warning", down ? total == null || Boolean(data?.stale || data?.unverified_boards)
+  cover.classList.toggle("warning", regional ? Boolean(state.regionalLeadersError) : down ? total == null || Boolean(data?.stale || data?.unverified_boards)
     : !rows.length || ["partial", "incomplete"].includes(state.meta?.coverage?.status));
   const suspendedRows = down ? [] : data?.suspended_rows || [];
   const options = {highlightLatest: !down && !data?.provisional, limitDown: down, suspendedRows};
-  area.innerHTML = loading ? loadingHTML() : rows.length || suspendedRows.length ? (down ? renderIndustryColumns(rows, data.tag_board_counts, options) : renderDailyLadder(rows, options))
+  area.innerHTML = loading ? loadingHTML() : regional ? renderRegionalLeaders(data)
+    : rows.length || suspendedRows.length ? (down ? renderIndustryColumns(rows, data.tag_board_counts, options) : renderDailyLadder(rows, options))
     : failedUp ? emptyHTML("未能加载这个交易日", "请检查本地服务或点击上方「重新加载」。", "calendar")
     : emptyHTML(!$("trade-date").value ? "请选择查询日期" : down && total == null ? "暂无可用跌停数据" : `没有符合条件的${label}记录`,
       data?.coverage_note || (down ? "选择交易日查看跌停明细。" : "这个日期可能不是交易日、尚未收录，或没有满足当前筛选条件的股票。"), "calendar");
   updateIndustryNavigation();
-  if (typeof StockCardCharts !== "undefined") StockCardCharts.mount(area, down ? "" : data?.date, down ? [] : rows, requestMinuteData, state.meta?.minute_dates || []);
-  if (!down && data) void loadDailyLadderIndustries(area);
+  if (typeof StockCardCharts !== "undefined" && !regional) StockCardCharts.mount(area, down ? "" : data?.date, down ? [] : rows, requestMinuteData, state.meta?.minute_dates || []);
+  if (!down && !regional && data) void loadDailyLadderIndustries(area);
+}
+
+function regionalLeaderGroups(data) {
+  const groups = new Map();
+  for (const scope of ["history", "current"]) {
+    for (const group of data?.[scope] || []) {
+      const existing = groups.get(group.province) || {province: group.province, history: null, current: null};
+      existing[scope] = group;
+      groups.set(group.province, existing);
+    }
+  }
+  return [...groups.values()].sort((left, right) => {
+    const leftBoards = Math.max(left.history?.boards || 0, left.current?.boards || 0);
+    const rightBoards = Math.max(right.history?.boards || 0, right.current?.boards || 0);
+    return rightBoards - leftBoards || regionLabel({registered_province: left.province})
+      .localeCompare(regionLabel({registered_province: right.province}), "zh-CN");
+  });
+}
+
+function regionalLeaderStockHTML(row) {
+  return `<a class="regional-leader-stock" data-stock-detail-link href="${escapeHTML(stockDetailHref(row.date, row.code))}" title="打开${escapeHTML(row.name)}的${escapeHTML(dateLabel(row.date))}档案"><span><strong>${escapeHTML(row.name)}</strong><small>${escapeHTML(row.code)} · ${escapeHTML(dateLabel(row.date))}</small></span><b>${numberValue(row.boards)}<small>板</small></b></a>`;
+}
+
+function renderRegionalLeaderScope(scope, group, emptyText) {
+  const rows = group?.rows || [];
+  return `<div class="regional-leader-row ${scope}"><span class="regional-leader-scope ${scope}">${scope === "history" ? "近 30 个交易日" : "当前连板"}</span><div class="regional-leader-stocks">${rows.length ? rows.map(regionalLeaderStockHTML).join("") : `<span class="regional-leader-empty">${escapeHTML(emptyText)}</span>`}</div></div>`;
+}
+
+function renderRegionalLeaders(data) {
+  if (!data) return state.regionalLeadersError
+    ? emptyHTML("地域连板暂时无法读取", state.regionalLeadersError)
+    : emptyHTML("正在读取地域连板", "正在统计最新档案和注册省份资料。");
+  const regions = regionalLeaderGroups(data);
+  const historyHint = data.trading_days < 30
+    ? `当前档案覆盖 ${data.trading_days} 个交易日`
+    : `统计 ${dateLabel(data.start_date)} 至 ${dateLabel(data.end_date)}`;
+  const currentHint = data.end_date ? `最新档案日 ${dateLabel(data.end_date)}` : "暂无最新档案日";
+  const frames = regions.map(region => {
+    const label = regionLabel({registered_province: region.province});
+    const codes = new Set([...(region.history?.rows || []), ...(region.current?.rows || [])].map(row => row.code));
+    return `<section class="regional-leader-region" aria-label="${escapeHTML(label)}地域连板"><header><strong>${escapeHTML(label)}</strong><span>${region.history && region.current ? "2" : "1"} 个口径 · ${codes.size} 只股票</span></header><div class="regional-leader-region-body">${renderRegionalLeaderScope("history", region.history, "近 30 个交易日暂无记录")}${renderRegionalLeaderScope("current", region.current, "当前暂无连板记录")}</div></section>`;
+  }).join("");
+  return `<div class="regional-leaders"><header class="regional-leaders-heading"><div><h3>地域连板</h3><p>每个省份合并展示两种口径的最高连板股票，最高板数并列时全部显示。</p></div><span>${escapeHTML(historyHint)} · ${escapeHTML(currentHint)}</span></header><div class="regional-leader-grid">${frames || '<p class="regional-leader-empty">这个范围内暂无可统计的涨停记录。</p>'}</div></div>`;
+}
+
+async function loadRegionalLeaders() {
+  if (state.regionalLeaders || state.regionalLeadersPending) { renderDateDetails(); return; }
+  state.regionalLeadersPending = true;
+  state.regionalLeadersError = "";
+  renderDateDetails();
+  try {
+    const data = await request("/api/regional-leaders", "regional-leaders");
+    if (!data) return;
+    state.regionalLeaders = data;
+  } catch (error) {
+    if (state.tab === "date" && state.dateDetail === "region") state.regionalLeadersError = error.message;
+  } finally {
+    state.regionalLeadersPending = false;
+    if (state.tab === "date" && state.dateDetail === "region") renderDateDetails();
+  }
 }
 
 function updateIndustryNavigation() {
@@ -5844,13 +5921,15 @@ $("date-detail-tabs").addEventListener("click", event => {
     tab.tabIndex = active ? 0 : -1;
   }
   $("date-detail-panel").setAttribute("aria-labelledby", button.id);
-  renderDateDetails();
+  if (state.dateDetail === "region") loadRegionalLeaders(); else renderDateDetails();
 });
 $("date-detail-tabs").addEventListener("keydown", event => {
   const tab = event.target.closest("[data-date-detail]");
   if (!tab || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
   event.preventDefault();
-  const key = event.key === "Home" ? "up" : event.key === "End" ? "down" : tab.dataset.dateDetail === "up" ? "down" : "up";
+  const tabs = [...$("date-detail-tabs").querySelectorAll("[data-date-detail]")];
+  const index = tabs.indexOf(tab);
+  const key = event.key === "Home" ? tabs[0].dataset.dateDetail : event.key === "End" ? tabs.at(-1).dataset.dateDetail : tabs[(index + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length].dataset.dateDetail;
   const next = $(`date-detail-${key}`);
   next.focus();
   next.click();

@@ -8,7 +8,7 @@
     "abnormal_events.py": "a06cb6c50e35cf678766863e4368eac40309d33f0a221aca91a548aa64a8755e",
     "abnormal_feed.py": "780f11c05cf2ac0f63ac256509d2f51b1c2fb6690bd5a05e4e6b57ee314dca72",
     "abnormal_quotes.py": "c264152f46ffd695edd283cd7be47bab7cc502df0ac0f739c9f9cc25308da6b2",
-    "app.py": "1165613c12f0f48162ec3fd6a98fc95fbeab7e522543ad0695a1c51696bb6f24",
+    "app.py": "e702222c4eb363ab14201f501452ff70ebb2d6c73c83197e3b8e60a11fdd6de2",
     "app_version.py": "b96cf7196fe2080507bfb3d492c57e27b2cbffdc4edd2a2fa0a634dbdf5c6ef8",
     "auction_history.py": "4861b76b22fd074ca3e722bcf952bee9e5d42aaa44946cd52e826abf8e341251",
     "backup_db.py": "541b45b764d721fbaed7a2ad6ca39d7936ef7c115d33f154967c1e054c71a914",
@@ -56,26 +56,27 @@
     "tdx_report_files.py": "b84c849e23e45bdae25d1e6cc21f4f839b176f9d98f1d1c6c978517b6f0e29a5",
     "web/abnormal.css": "bd6a4e4a42ce2e77161403b4b5353d88f01ef190e805a7d9bbf90070522ba8c2",
     "web/abnormal.js": "4892f5432b632f6f40990619a42ee5778e0d25003f849616b3c242cee7e96add",
-    "web/app.js": "cb0adebfba0880caa4bb3f7ea801a2c35e0cc0c8ee2b8b274c2ce76fedefda44",
+    "web/app.js": "f80017a3c954869667d80ad22abc544596b55bdd12047a9fa75aeb47d07d629c",
     "web/boardui-home.css": "2b37be830740247a3378566b1dede5a044639930443343e309020f6b95473a80",
     "web/fonts/NotoSansSC-VF.woff2": "7fabc1ef45ba1bd4d8dea904f51f408cfb515cf56c5ad813836df34c01171159",
     "web/fonts/OFL.txt": "1c05c68c34f9708415aada51f17e1b0092d2cea709bf4a94cd38114f9e73d7d9",
     "web/fonts/SOURCE.md": "59c7342b9060486786ac37f018f9f20d7f6cbf6763aaad1fe439086c02f7503c",
     "web/images/title-companions.jpg": "c69048e24698593955967ee22f2982235ee2b0fec1df9c67940f27a34f79dc67",
-    "web/index.html": "549d00e9356756acecaf61f75b147189d061da3cc04de436e623d6b167e979e5",
+    "web/index.html": "b572162e31d2157864ad6565509ffc7f517fa42a0aba9e1f1d18137b6c733f41",
     "web/intraday-compare.css": "2b58e96b2684a799f6d4cd36198db788de3f59c80beb779826682d02b815ddf4",
     "web/intraday-compare.js": "f043a4eec27842b82bfa49df254f4b3a85f84a1cda2122dbcb3bc901ba613f2a",
     "web/personal-preferences.js": "bd1b127ae18b219322eca1bdb6b6d91b7d2694b89463d95dbd3ecd396031f000",
     "web/stock-card-charts.css": "a6cca30767b8894fe3879de699bfa94944ef6dfb3601d5e77f4df33787b3eb14",
     "web/stock-card-charts.js": "c49e83b5ba83ea9d4a836f0949136e1b02cbb60530e269c79eb731a6411dd303",
-    "web/styles.css": "45e65d0d79f53e21d788cae8a111de8ca2de43165160da3a5c6a6aa7e937b4cb",
+    "web/styles.css": "d5777fc19dc09bc3801e9afdd78d1202302f90d688da72429098f6250ccc5023",
     "web/trading-calendar.css": "4b95bd9b921cc3c0f1478431b978246dc2c6e2c2e1f7b4ce6ab91ccd218cda40",
     "web/trading-calendar.js": "a17c9ee32c0470e7f292437d12237b2ee86ce764f34b714762c880e2196111fe",
     "web/ui-theme.js": "1ff4448da2f56a8f7db7d7ba76f5697ad3a7d43598db552605b4c0327775a7ad",
     "docs/STOCK-CARD-CHARTS.md": "cb29d0b0d19f1acfddcc92cc754a7a926ab21b2abea8815135a8ee755c548deb",
     "tdx_auction.py": "4ebdb737e01c7ba8d39d2bcbbbfa4147925583c8aaf14bc8307f1a57f6e1497a",
     "docs/HISTORY-CACHE.md": "88cb223f62630fabb0a72c7d686f6bd4a9afd7bb42ba9cc63eeaff0cd795de53",
-    "web/images/app-icon.png": "7041fb76e76b2b0fb20aa4f5c722d2dda320a5e2352cbae7c9c4cce21aa1fbdc"
+    "web/images/app-icon.png": "7041fb76e76b2b0fb20aa4f5c722d2dda320a5e2352cbae7c9c4cce21aa1fbdc",
+    "regional_leaders.py": "8c84edbfaf4ddfd4fc984481900f6ea8c3ce3a4421d71de74c78ac51b2264694"
   },
   "excluded_personal_tables": [
     "stock_tag_overrides",
@@ -85,11 +86,11 @@
     "stock_note_entries",
     "stock_note_options"
   ],
-  "description": "Shared v2026.12.02 adds folder-based preferences from local-test 799c967 and imports visitor data from online migration files. Shared v2026.12.05 source preview adds stock-card charts and adjacent trading-day navigation; full indicative auction history remains unavailable. Shared v2026.12.06 source preview unifies limit-up details into a height ladder with industry/region filters and original pinyin attribute matching; it retains the already committed auction-history collection. No installer release or update notification is published by this source change. Shared v2026.12.07 adds the user-requested native Mac window host and application icon; the native host starts the packaged local service without opening an external browser. Shared v2026.12.07.2 adds on-demand historical stock minute samples and dated 09:25 actual match backfill, verified with four sessions within the previous year. Full historical indicative auction curves remain unavailable. No installer release or update notification is published. Shared v2026.12.07.3: user-requested free dated opening-auction process backfill through public 0x056a dedicated nodes; retain prior evidence, actual opening trades and personal data. Verified December 2025 samples; earlier-year coverage is not guaranteed. This is a local source/package update, without a public Release or update notification. Shared v2026.12.07.4: user-requested local archival of all recorded limit-ups since December 2025. Accept validated post-auction boundary-minute updates without discarding the opening series; keep chart points within 09:15–09:25 and preserve raw evidence. No public Release or update notification. Shared v2026.12.07.5: preserve all raw same-second auction updates and retain the last source observation per second for charts; still reject reversed time and invalid fields.",
+  "description": "Shared v2026.12.02 adds folder-based preferences from local-test 799c967 and imports visitor data from online migration files. Shared v2026.12.05 source preview adds stock-card charts and adjacent trading-day navigation; full indicative auction history remains unavailable. Shared v2026.12.06 source preview unifies limit-up details into a height ladder with industry/region filters and original pinyin attribute matching; it retains the already committed auction-history collection. No installer release or update notification is published by this source change. Shared v2026.12.07 adds the user-requested native Mac window host and application icon; the native host starts the packaged local service without opening an external browser. Shared v2026.12.07.2 adds on-demand historical stock minute samples and dated 09:25 actual match backfill, verified with four sessions within the previous year. Full historical indicative auction curves remain unavailable. No installer release or update notification is published. Shared v2026.12.07.3: user-requested free dated opening-auction process backfill through public 0x056a dedicated nodes; retain prior evidence, actual opening trades and personal data. Verified December 2025 samples; earlier-year coverage is not guaranteed. This is a local source/package update, without a public Release or update notification. Shared v2026.12.07.4: user-requested local archival of all recorded limit-ups since December 2025. Accept validated post-auction boundary-minute updates without discarding the opening series; keep chart points within 09:15–09:25 and preserve raw evidence. No public Release or update notification. Shared v2026.12.07.5: preserve all raw same-second auction updates and retain the last source observation per second for charts; still reject reversed time and invalid fields. Shared v2026.12.07.14. Add the user-approved regional leaders view after limit-up details, ranking tied provincial maxima over the latest 30 archived trading days and the latest archived day. No public Release or update notification.",
   "published_tags_included": true,
   "authorized_adaptations": {
     "app.py": {
-      "reason": "Preserve the shared launcher, storage lifecycle and existing public capabilities. Add the user-requested stock-card auction/minute chart preview and independent trading-day navigation (2026-12-05); retain explicit missing-auction evidence. Shared v2026.12.07.9. Serve the requested F10 industry field for the daily limit-up detail. Shared v2026.12.07.13. Serve the packaged application icon as a web image.",
+      "reason": "Preserve the shared launcher, storage lifecycle and existing public capabilities. Add the user-requested stock-card auction/minute chart preview and independent trading-day navigation (2026-12-05); retain explicit missing-auction evidence. Shared v2026.12.07.9. Serve the requested F10 industry field for the daily limit-up detail. Shared v2026.12.07.13. Serve the packaged application icon as a web image. Shared v2026.12.07.14. Add the user-approved regional leaders view after limit-up details, ranking tied provincial maxima over the latest 30 archived trading days and the latest archived day.",
       "source_sha256": "5d74e2129ee99e581f210f9019bdcfc3edb88651fde547230877a5443290b057"
     },
     "app_version.py": {
@@ -180,7 +181,7 @@
       "reason": "Reusable standard report-file protocol for public Tongdaxin data."
     },
     "web/app.js": {
-      "reason": "Keep shared announcement delivery and the shared shareholder defaults. Add the user-requested stock-card auction/minute chart preview and independent trading-day navigation (2026-12-05); retain explicit missing-auction evidence. User-authorized shared v2026.12.06 source preview: unified limit-up height ladder, intersecting industry/region filters and hover/focus highlights; preserve original overlapping pinyin matching and existing stock-card actions. Shared v2026.12.07.2: user-requested dated historical minute and 09:25 actual-auction backfill with persistent local cache; preserve missing indicative auction fields and existing personal data. Shared v2026.12.07.6. Expose the focused auction and all-day chart from the single-stock minute view. Shared v2026.12.07.9. Display current F10 industry names in daily limit-up cards, with cached and missing values labeled. Shared v2026.12.07.10. Move F10 below the existing industry tags and reuse the ladder hover and keyboard highlight behavior. Shared v2026.12.07.12. Place the edit action beside the first row of stock tags in the daily limit-up card.",
+      "reason": "Keep shared announcement delivery and the shared shareholder defaults. Add the user-requested stock-card auction/minute chart preview and independent trading-day navigation (2026-12-05); retain explicit missing-auction evidence. User-authorized shared v2026.12.06 source preview: unified limit-up height ladder, intersecting industry/region filters and hover/focus highlights; preserve original overlapping pinyin matching and existing stock-card actions. Shared v2026.12.07.2: user-requested dated historical minute and 09:25 actual-auction backfill with persistent local cache; preserve missing indicative auction fields and existing personal data. Shared v2026.12.07.6. Expose the focused auction and all-day chart from the single-stock minute view. Shared v2026.12.07.9. Display current F10 industry names in daily limit-up cards, with cached and missing values labeled. Shared v2026.12.07.10. Move F10 below the existing industry tags and reuse the ladder hover and keyboard highlight behavior. Shared v2026.12.07.12. Place the edit action beside the first row of stock tags in the daily limit-up card. Shared v2026.12.07.14. Add the user-approved regional leaders view after limit-up details, ranking tied provincial maxima over the latest 30 archived trading days and the latest archived day. Shared v2026.12.08. Merge historical and current regional leaders into one provincial frame with external scope labels, dated stock links and tied results, matching the user-approved HTML preview. Preserve regional data across navigation, reload invalidated caches on return, and keep regional results and coverage independent of daily query failures and status refreshes.",
       "source_sha256": "4acd673c20b92de9983cbee218d54ce83a71703f8c28a62377afc2690d033b28"
     },
     "web/boardui-home.css": {
@@ -188,7 +189,7 @@
       "source_sha256": "95ba2ccd85c250d77e72f3fecdc74f12fbb943609834603fe09edc44a020045a"
     },
     "web/index.html": {
-      "reason": "Keep the shared announcement history while serving the new application views. Add the user-requested stock-card auction/minute chart preview and independent trading-day navigation (2026-12-05); retain explicit missing-auction evidence. Remove the four user-replaced limit-up layout controls and refresh the script/style cache keys for the unified daily ladder (2026-12-06 source preview). Shared v2026.12.07.3: user-requested free dated opening-auction process backfill through public 0x056a dedicated nodes; retain prior evidence, actual opening trades and personal data. Verified December 2025 samples; earlier-year coverage is not guaranteed. Shared v2026.12.07.6. Add the single-stock chart action and refresh chart asset keys. Shared v2026.12.07.7. Refresh the chart asset cache keys. Shared v2026.12.07.8. Refresh the chart asset cache keys. Shared v2026.12.07.9. Refresh cache keys for the daily limit-up detail assets. Shared v2026.12.07.10. Refresh cache keys for the daily limit-up detail assets. Shared v2026.12.07.12. Refresh the daily limit-up card asset keys. Shared v2026.12.07.13. Use the application icon beside the page title.",
+      "reason": "Keep the shared announcement history while serving the new application views. Add the user-requested stock-card auction/minute chart preview and independent trading-day navigation (2026-12-05); retain explicit missing-auction evidence. Remove the four user-replaced limit-up layout controls and refresh the script/style cache keys for the unified daily ladder (2026-12-06 source preview). Shared v2026.12.07.3: user-requested free dated opening-auction process backfill through public 0x056a dedicated nodes; retain prior evidence, actual opening trades and personal data. Verified December 2025 samples; earlier-year coverage is not guaranteed. Shared v2026.12.07.6. Add the single-stock chart action and refresh chart asset keys. Shared v2026.12.07.7. Refresh the chart asset cache keys. Shared v2026.12.07.8. Refresh the chart asset cache keys. Shared v2026.12.07.9. Refresh cache keys for the daily limit-up detail assets. Shared v2026.12.07.10. Refresh cache keys for the daily limit-up detail assets. Shared v2026.12.07.12. Refresh the daily limit-up card asset keys. Shared v2026.12.07.13. Use the application icon beside the page title. Shared v2026.12.07.14. Add the user-approved regional leaders view after limit-up details, ranking tied provincial maxima over the latest 30 archived trading days and the latest archived day. Shared v2026.12.08. Merge historical and current regional leaders into one provincial frame with external scope labels, dated stock links and tied results, matching the user-approved HTML preview.",
       "source_sha256": "aa09308bc206e8142f0772f447b3e4eaf0234bdd6ec5dd7cb153726c9b13f825"
     },
     "web/stock-card-charts.css": {
@@ -200,7 +201,7 @@
       "source_sha256": "2723d47b225e85c329e3473875295e1af66d65a9cfbe70d750b4e562c8680372"
     },
     "web/styles.css": {
-      "reason": "Preserve the shared announcement and installation UI styles. Style the unified daily ladder, stable industry/region label colors, attribute highlights, filter controls and narrow-screen layout (2026-12-06 source preview). Shared v2026.12.07.9. Style the F10 industry field in daily limit-up cards. Shared v2026.12.07.10. Lay out the F10 row below the existing industry tags. Shared v2026.12.07.12. Reduce the gap between tag rows and align the edit action on narrow cards.",
+      "reason": "Preserve the shared announcement and installation UI styles. Style the unified daily ladder, stable industry/region label colors, attribute highlights, filter controls and narrow-screen layout (2026-12-06 source preview). Shared v2026.12.07.9. Style the F10 industry field in daily limit-up cards. Shared v2026.12.07.10. Lay out the F10 row below the existing industry tags. Shared v2026.12.07.12. Reduce the gap between tag rows and align the edit action on narrow cards. Shared v2026.12.07.14. Add the user-approved regional leaders view after limit-up details, ranking tied provincial maxima over the latest 30 archived trading days and the latest archived day. Shared v2026.12.08. Merge historical and current regional leaders into one provincial frame with external scope labels, dated stock links and tied results, matching the user-approved HTML preview.",
       "source_sha256": "3c768ededdaa16ad474ba9ea7ee683a4e50d0b2762ebf708929c722522b804bc"
     },
     "intraday_comparison.py": {
@@ -220,6 +221,9 @@
     },
     "web/images/app-icon.png": {
       "reason": " Shared v2026.12.07.13. Reuse the native application icon for the two requested page locations."
+    },
+    "regional_leaders.py": {
+      "reason": "Shared v2026.12.07.14. Add the user-approved regional leaders view after limit-up details, ranking tied provincial maxima over the latest 30 archived trading days and the latest archived day. Use the local archive and current registered-province cache; do not include personal tables."
     }
   }
 }

@@ -20,6 +20,7 @@ import industry
 import concept_tags
 import convertible_bonds
 import registration
+import regional_leaders
 import shareholders
 import market_values
 import closing_speed
@@ -51,7 +52,7 @@ def query_etag(db_path, request_path):
     """Validate browser-cached queries against the local archive, including WAL writes."""
     route = urlparse(request_path).path
     minute_routes = ("/api/intraday", "/api/intraday/stock", "/api/intraday/timeline", "/api/intraday/comparison")
-    archive_routes = ("/api/stock", "/api/comparison", "/api/date", "/api/blacklist", "/api/tags",
+    archive_routes = ("/api/stock", "/api/comparison", "/api/date", "/api/regional-leaders", "/api/blacklist", "/api/tags",
                       "/api/tag-stocks", "/api/stock-tags", "/api/stock-note", "/api/stock-shareholders",
                       "/api/shareholder-alerts", "/api/seven-boards", "/api/announcement", "/api/site-links",
                       "/api/stocks", "/api/date/sector")
@@ -152,6 +153,9 @@ def read_api(server, path):
     if parsed.path == "/api/date/stock-industries":
         import intraday_sectors
         return intraday_sectors.stock_industries(server.db_path, arg("codes").split(","), refresh=editable)
+    if parsed.path == "/api/regional-leaders":
+        with closing(db.connect(server.db_path)) as conn:
+            return cached_archive_result(server, "/api/regional-leaders", lambda: regional_leaders.view(conn))
     if parsed.path == "/api/intraday":
         return intraday.overview(server.db_path, arg("date") or None, include_live=editable)
     if parsed.path == "/api/intraday/sectors":

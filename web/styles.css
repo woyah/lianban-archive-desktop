@@ -910,3 +910,29 @@ body.boardui-preview .daily-ladder .stock-tag.ladder-attribute,body.boardui-prev
 @media(max-width:850px){.daily-ladder-filter-hint{margin-inline-start:0;flex-basis:100%}.daily-ladder-summary>span:last-child{flex-basis:100%}}
 @media(max-width:640px){.daily-ladder-filters{padding:14px;gap:12px}.daily-ladder-filters>label{flex:1 1 130px;flex-direction:column;align-items:stretch;gap:5px}.daily-ladder-filters select{width:100%}.daily-ladder-summary{padding:12px 14px}.daily-ladder-tier{grid-template-columns:minmax(0,1fr)}.daily-ladder-tier-heading{flex-direction:row;align-items:center;justify-content:space-between;padding:12px 14px;border-inline-end:0;border-block-end:1px solid var(--line)}.daily-ladder-tier-heading h4{font-size:19px}.daily-ladder-stocks{padding:12px;gap:10px}}
 @media(prefers-reduced-motion:reduce){body.boardui-preview .daily-ladder .daily-ladder-stock{transition:none}}
+.regional-leaders{padding:18px 22px 24px}
+.regional-leaders-heading{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:18px;margin-bottom:16px}
+.regional-leaders-heading h3{font-size:15px;font-weight:650}
+.regional-leaders-heading p,.regional-leaders-heading>span{font-size:11px;color:var(--muted)}
+.regional-leaders-heading>span{overflow-wrap:anywhere}
+.regional-leader-grid{display:grid;gap:14px}
+.regional-leader-region{min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.regional-leader-region>header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:14px 16px 11px;border-bottom:1px solid var(--line)}
+.regional-leader-region>header strong{font-size:14px;font-weight:650}
+.regional-leader-region>header span{font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums}
+.regional-leader-region-body{display:grid;gap:9px;padding:12px 14px 14px}
+.regional-leader-row{display:grid;grid-template-columns:132px minmax(0,1fr);gap:14px;align-items:center;min-height:68px}
+.regional-leader-scope{justify-self:end;display:inline-flex;align-items:center;gap:7px;color:var(--blue);font-size:11px;white-space:nowrap}
+.regional-leader-scope:before{content:"";display:block;width:5px;height:5px;border-radius:50%;background:currentColor}
+.regional-leader-scope.current{color:var(--red-dark)}
+.regional-leader-stocks{display:flex;flex-wrap:wrap;gap:9px;padding:9px 10px;border:1px solid #dfe4ec;border-radius:9px;background:#fcfcfb;min-height:60px;align-items:center}
+.regional-leader-stock{min-width:200px;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:16px;align-items:center;padding:9px 11px;border:1px solid var(--line);border-radius:7px;background:var(--surface);text-decoration:none;color:inherit;transition:border-color .15s,transform .15s,box-shadow .15s}
+.regional-leader-stock:hover{border-color:#c3cad5;transform:translateY(-1px);box-shadow:0 4px 12px #2631430c}
+.regional-leader-stock strong{font-size:12px;font-weight:650}
+.regional-leader-stock span small{display:block;margin-top:2px;color:var(--muted);font-family:var(--mono);font-size:10px}
+.regional-leader-stock>b{font-size:18px;line-height:1;color:var(--red);font-family:var(--mono);font-weight:650;font-variant-numeric:tabular-nums;text-align:right}
+.regional-leader-row.history .regional-leader-stock>b{color:var(--blue)}
+.regional-leader-stock>b small{display:block;margin-top:3px;color:var(--muted);font-family:var(--font);font-size:9px;font-weight:500}
+.regional-leader-empty{display:block;width:100%;padding:8px 2px;color:var(--muted);font-size:11px}
+@media(max-width:640px){.regional-leaders{padding:15px 12px 18px}.regional-leaders-heading{display:block}.regional-leaders-heading p{margin-top:4px}.regional-leaders-heading>span{display:block;margin-top:7px;white-space:normal}.regional-leader-row{grid-template-columns:1fr;gap:6px;align-items:stretch}.regional-leader-scope{justify-self:start;padding-left:3px}.regional-leader-stocks{padding:8px}.regional-leader-stock{min-width:0;width:100%}}
+@media(prefers-reduced-motion:reduce){.regional-leader-stock{transition:none}.regional-leader-stock:hover{transform:none}}
