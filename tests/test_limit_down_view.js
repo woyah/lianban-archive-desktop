@@ -18,6 +18,7 @@ const state = {tab: "date", grouping: "industry", excludeST: false};
 const pending = [];
 const context = vm.createContext({
   state, $: element, URLSearchParams,
+  window: {scrollY: 321, scrollTo({top}) { this.scrollY = top; }},
   document: {querySelectorAll: () => []},
   request: path => new Promise((resolve, reject) => pending.push({path, resolve, reject})),
   loadingHTML: () => "正在加载",
@@ -28,6 +29,7 @@ function load(start, end) {
   vm.runInContext(source.slice(source.indexOf(start), source.indexOf(end)), context);
 }
 load("function escapeHTML", "function debounce");
+load("function applySavedTierNote", "function renderHistoricalSimilarity");
 load("function getDateQuery()", "async function loadDate(");
 load("function currentDateDown()", "function updateIndustryNavigation()");
 load("function stockTags(", "function renderTagEditor(");
@@ -88,8 +90,13 @@ element("trade-date").value = first;
   const newFilters = context.loadDateDown(query());
   const newResponse = pending.shift();
   assert.match(newResponse.path, /exclude_st=1/);
+  assert.equal(area["aria-busy"], "true");
+  assert.match(area.innerHTML, /二号/, "筛选时保留原有跌停列表的高度");
+  context.renderDateDetails();
+  assert.match(area.innerHTML, /二号/, "较快返回的涨停数据不能折叠正在更新的跌停页签");
   newResponse.resolve({data_status: "ok", stats: {total: 0}, rows: []});
   await newFilters;
+  assert.equal(context.window.scrollY, 321);
   oldResponse.resolve(groups);
   await oldFilters;
   assert.equal(count.textContent, "0");
@@ -113,6 +120,15 @@ element("trade-date").value = first;
   assert.equal(count.textContent, "2");
   assert.equal(element("date-result-count-down").textContent, "0", "the tab counts its covered detail rows, independently of the market total");
   assert.equal(element("date-limit-down-caption").textContent, "当前筛选结果");
+
+  state.excludeSTAR = true;
+  const withoutStar = context.loadDateDown(query());
+  const filteredResponse = pending.shift();
+  assert.match(filteredResponse.path, /exclude_star=1/);
+  filteredResponse.resolve({data_status: "provisional", market_count: 2, stats: {total: 0}, rows: []});
+  await withoutStar;
+  assert.equal(count.textContent, "0", "a board filter uses the filtered count instead of the whole-market total");
+  state.excludeSTAR = false;
 
   state.dateDetail = "up";
   context.renderDateDetails({rows: [{boards: 1, code: "600004", name: "涨停样本"}]});
@@ -139,7 +155,7 @@ element("trade-date").value = first;
   state.dateData = upData;
   state.dateQuery = query();
 
-  for (const [grouping, label] of [["industry", "芯片"], ["region", "浙江"], ["pinyin", "XZ"], ["code", "0123"]]) {
+  for (const [grouping, label] of [["ladder", ""], ["industry", "芯片"], ["region", "浙江"], ["pinyin", "XZ"], ["code", "0123"]]) {
     state.grouping = grouping;
     state.dateDetail = "up";
     context.renderDateDetails();
@@ -147,17 +163,18 @@ element("trade-date").value = first;
     const html = area.innerHTML;
     assert.doesNotMatch(html, /class="suspended-leaders"|aria-label="停牌保留高度"/, grouping);
     assert.match(html, /<strong>1<\/strong> 只涨停 · <strong>2<\/strong> 只停牌/, grouping);
-    const tiers = new Map([...html.matchAll(/data-board-height="(\d+)"([\s\S]*?)(?=<section class="daily-ladder-tier"|$)/g)]
+    const tiers = new Map([...html.matchAll(/data-board-height="(\d+)"([\s\S]*?)(?=<section class="(?:daily-ladder-tier|board-height-section)"|$)/g)]
       .map(([, height, content]) => [height, content]));
     assert.deepEqual([...tiers.keys()], ["5", "3"], grouping);
     const mixed = tiers.get("5"), heldTier = tiers.get("3");
     assert.match(mixed, /aria-label="5 板，1 只涨停 · 1 只停牌"/, grouping);
     assert.match(mixed, /<h4>5 板<\/h4><span><strong>1<\/strong> 只涨停 · <strong>1<\/strong> 只停牌<\/span>/, grouping);
     assert.match(heldTier, /<h4>3 板<\/h4><span><strong>0<\/strong> 只涨停 · <strong>1<\/strong> 只停牌<\/span>/, grouping);
-    const cell = mixed;
+    const cell = grouping === "ladder" ? mixed : mixed.split(`data-group-label="${label}"`)[1]?.split('<section class="matrix-cell')[0];
+    assert.ok(cell, `${grouping} retains its expected group`);
     for (const code of ["600123", "000123"]) assert.equal(
-      [...mixed.matchAll(new RegExp(`data-card-code="${code}"`, "g"))].length, 1,
-      "trading and suspended stocks share the same ladder tier exactly once");
+      [...cell.matchAll(new RegExp(`data-card-code="${code}"`, "g"))].length, 1,
+      "trading and suspended stocks appear exactly once in the same height and group");
     assert.doesNotMatch(mixed, /data-card-code="000321"/, grouping);
     assert.match(heldTier, /data-card-code="000321"/, grouping);
     assert.doesNotMatch(heldTier, /data-card-code="(?:600123|000123)"/, grouping);
@@ -166,12 +183,13 @@ element("trade-date").value = first;
     assert.match(cell, /预计复牌<\/dt><dd><time datetime="2026-11-30"/, grouping);
     assert.match(heldTier, /预计复牌<\/dt><dd>待公告<\/dd>/, grouping);
     assert.doesNotMatch(html, /09:25:00/, "the last active day's limit-up time is not today's seal time");
+    if (grouping === "ladder") assert.doesNotMatch(cell, /data-industry-sort=/, "the unified ladder has no per-industry sort controls");
     if (grouping === "industry") {
       assert.match(cell, /上午 1 只，下午 0 只/);
       assert.match(cell, />上 <strong>1<\/strong> 下 <strong>0<\/strong> · 停牌 <strong>1<\/strong><\/span>/);
       assert.match(heldTier, />上 <strong>0<\/strong> 下 <strong>0<\/strong> · 停牌 <strong>1<\/strong><\/span>/);
       assert.doesNotMatch(cell, /未知 <strong>1|上午 2 只|时间暂缺 1 只/);
-      assert.doesNotMatch(cell, /data-industry-sort=/, "the unified ladder has no former per-industry sort controls");
+      assert.match(cell, /data-industry-sort=/, "the optional industry matrix retains its subgroup sort controls");
       let sorted = context.renderIndustryColumns(upData.rows, upData.tag_board_counts, {suspendedRows: upData.suspended_rows}).split('data-board-height="5"')[1].split('<section class="board-height-section"')[0];
       const matrixCell = {
         querySelectorAll(selector) {

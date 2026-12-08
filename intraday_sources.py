@@ -198,7 +198,9 @@ def collect_requested(archive_path, day, code, *, force=False):
         detail = intraday.stock_view(archive_path, day, code, include_live=True)
         raw_dir = Path(archive_path).resolve().parent / "intraday_raw"
         symbol = ("sh" if code.startswith("6") else "sz") + code
-        if detail["status"] != "ok" or detail["needs_refresh"]:
+        historical_partial = detail["status"] != "ok" and day < db.now_iso()[:10]
+        if (not detail["points"] or detail["needs_refresh"] or historical_partial
+                or force and detail["status"] != "ok"):
             try:
                 payload, raw_path = fetch_json(intraday.TENCENT_URL, {"code": symbol}, raw_dir, f"mainboard_{code}")
                 event = dict(detail["stock"])

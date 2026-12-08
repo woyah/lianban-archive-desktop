@@ -64,7 +64,9 @@ const meta={latest_date:'2026-12-05',latest_limit_ups:[{code:'000002',boards:4}]
     assert.equal(await page.locator('#error-banner').isVisible(),false,'the complete application initializes successfully');
     const codes=()=>page.locator('.daily-ladder-stock').evaluateAll(nodes=>nodes.map(node=>node.dataset.cardCode));
     assert.deepEqual(await codes(),['000001','000006','000005','000002','000004','000003']);
-    assert.equal(await page.locator('[data-grouping]').count(),0,'four removed layout controls must not appear');
+    assert.equal(await page.locator('#date-layout-picker').evaluate(node=>node.open),false,'optional matrix controls start collapsed');
+    assert.equal(await page.locator('[data-grouping=ladder]').getAttribute('aria-pressed'),'true','daily ladder stays the default layout');
+    assert.equal(await page.locator('.industry-board').count(),0,'initial daily details contain no matrix');
     for (const [code, statusClass] of [['000002','latest-limit-up'], ['000005','blacklisted-stock']]) {
       const expected = await page.evaluate(statusClass => {
         const reference = document.createElement('li');
@@ -177,6 +179,23 @@ const meta={latest_date:'2026-12-05',latest_limit_ups:[{code:'000002',boards:4}]
     assert.equal((await codes()).length,6,'Chinese composition does not prematurely filter');
     await page.locator('#daily-ladder-filter-name').dispatchEvent('compositionend',{data:'海'});
     assert.deepEqual(await codes(),['000002'],'completed Chinese composition filters results');
+    await page.locator('#date-layout-picker > summary').click();
+    await page.locator('[data-grouping=industry]').click();
+    await page.waitForSelector('.industry-board');
+    assert.equal(new URL(page.url()).searchParams.get('layout'),'industry','optional matrix selection is navigable');
+    assert.equal(await page.locator('[data-grouping=industry]').getAttribute('aria-pressed'),'true');
+    assert.equal(await page.locator('.daily-ladder').count(),0);
+    assert.equal(await page.locator('#daily-ladder-filter-name').inputValue(),'海','matrix keeps the existing stock filters');
+    await page.locator('#date-detail-region').click();
+    await page.waitForSelector('#regional-leader-filter-region');
+    assert.equal(await page.locator('#date-layout-picker').isVisible(),false,'regional leaders use their independent controls');
+    await page.locator('#date-detail-up').click();
+    await page.waitForSelector('.industry-board');
+    assert.equal(await page.locator('[data-grouping=industry]').getAttribute('aria-pressed'),'true','returning restores the optional matrix');
+    await page.locator('[data-grouping=ladder]').click();
+    await page.waitForSelector('.daily-ladder');
+    assert.equal(new URL(page.url()).searchParams.has('layout'),false,'default ladder needs no layout parameter');
+    assert.equal(await page.locator('#daily-ladder-filter-name').inputValue(),'海');
     await page.locator('#date-detail-region').click();
     await page.waitForSelector('#regional-leader-filter-region');
     assert.equal(await page.locator('.regional-leader-region').count(),2);
