@@ -32,12 +32,17 @@ def view(archive_path, day, code):
     if not row:
         return missing
     result = json.loads(row[0])
-    age = (datetime.now(db.TZ) - datetime.fromisoformat(row[1])).total_seconds()
-    today = day == datetime.now(db.TZ).date().isoformat()
+    now = datetime.fromisoformat(db.now_iso())
+    age = (now - datetime.fromisoformat(row[1])).total_seconds()
+    today = day == now.date().isoformat()
     result["needs_collection"] = result["status"] != "full_fields" and (today and age >= 60 or bool(row[2]) and age >= 600)
+    if result.get("precision") == "indicative_ticks" and result.get("opening_complete") is False and age >= 60:
+        result["needs_collection"] = True
     if result.get("precision") == "indicative_ticks" and row[2] and age >= 600:
         result["needs_collection"] = True
     if day < db.now_iso()[:10] and result["status"] != "full_fields" and not result.get("historical_series_checked"):
+        result["needs_collection"] = True
+    if day < now.date().isoformat() and result.get("precision") == "indicative_ticks" and not result.get("historical_match_checked"):
         result["needs_collection"] = True
     if row[2]:
         result["refresh_error"] = row[2]
@@ -131,9 +136,18 @@ def collect(archive_path, day, code, *, force=False):
     if day < db.now_iso()[:10]:
         if not previous.get("historical_match_checked") or previous.get("refresh_error") or force:
             previous = collect_historical_match(archive_path, day, code, previous)
-        if previous["status"] == "full_fields":
+        if previous["status"] == "full_fields" and previous.get("opening_complete") is not False:
             return previous
         return collect_historical_series(archive_path, day, code, previous)
+    if day == db.now_iso()[:10]:
+        previous = collect_historical_series(archive_path, day, code, previous)
+        if previous["status"] == "full_fields":
+            return previous
+    return collect_eastmoney(archive_path, day, code, previous)
+
+
+def collect_eastmoney(archive_path, day, code, previous):
+    """Latest-day fallback, still checked against the requested date and match."""
     raw_paths = []
     try:
         secid = f"{1 if code.startswith('6') else 0}.{code}"
@@ -158,9 +172,11 @@ def collect(archive_path, day, code, *, force=False):
                 raise ValueError("竞价过程的最终撮合与已核验09:25记录不符")
         if previous.get("points") and not data["points"]:
             raise ValueError(data["note"])
+        _retain_evidence(data, previous)
         _save(archive_path, day, code, data, json.dumps(raw_paths))
     except Exception as exc:
-        error = f"竞价过程获取失败：{type(exc).__name__}: {str(exc)[:160]}"
+        error = "；".join(filter(None, [previous.get("refresh_error"),
+            f"东方财富竞价过程获取失败：{type(exc).__name__}: {str(exc)[:160]}"]))[:500]
         data = {key: value for key, value in previous.items() if key not in ("needs_collection", "refresh_error")}
         if not data.get("points"):
             data.update(date=day, code=code, status="error", note="竞价过程未取得，可稍后重试。")
@@ -168,8 +184,28 @@ def collect(archive_path, day, code, *, force=False):
     return view(archive_path, day, code)
 
 
+def _retain_evidence(data, previous):
+    if previous.get("previous_close") and not data.get("previous_close"):
+        data["previous_close"] = previous["previous_close"]
+    if not previous.get("points"):
+        return
+    # Repeated live refreshes must not nest another full copy of the same source.
+    if previous.get("source") != data["source"]:
+        data["previous_evidence"] = {key: previous[key] for key in
+            ("source", "precision", "points", "fetched_at", "previous_evidence") if key in previous}
+    elif previous.get("previous_evidence"):
+        data["previous_evidence"] = previous["previous_evidence"]
+    incoming_times = {point["time"] for point in data["points"]}
+    retained = [{**point, "source": point.get("source", previous.get("source", "已有竞价缓存"))}
+                for point in previous["points"] if point["time"] not in incoming_times]
+    data["points"] = sorted(data["points"] + retained, key=lambda point: point["time"])
+    if retained:
+        data["note"] += f"另保留已有来源的 {len(retained)} 个独有时刻，缺少字段留空。"
+
+
 def collect_historical_series(archive_path, day, code, previous):
-    """Upgrade old missing/match-only caches without changing actual trades."""
+    """Read the dated endpoint for past or current sessions, keeping trades separate."""
+    current = day == db.now_iso()[:10]
     data = {key: value for key, value in previous.items() if key not in ("needs_collection", "refresh_error")}
     raw_path = ""
     error = ""
@@ -185,21 +221,16 @@ def collect_historical_series(archive_path, day, code, previous):
         Path(raw_path).write_bytes(evidence["raw"])
         points = evidence["points"]
         data = {"date": day, "code": code, "status": "full_fields", "source": tdx_auction.SOURCE,
-                "points": points, "historical_match_checked": True, "unmatched_available": True,
+                "points": points, "historical_match_checked": bool(previous.get("historical_match_checked")), "unmatched_available": True,
                 "precision": "indicative_ticks", "fetched_at": db.now_iso(),
+                "opening_complete": not current or db.now_iso()[11:19] >= "09:25:00",
                 "note": f"已取得 {points[0]['time']}—{points[-1]['time']} 的 {len(points)} 个竞价快照，含价格、虚拟匹配量及未匹配量；按来源实际时刻展示，缺少的时刻不补造。09:25 正式成交单独核验。"}
-        if previous.get("points"):
-            data["previous_evidence"] = {key: previous[key] for key in
-                ("source", "precision", "points", "fetched_at", "previous_evidence") if key in previous}
-            incoming_times = {point["time"] for point in points}
-            retained = [{**point, "source": previous.get("source", "已有竞价缓存")}
-                        for point in previous["points"] if point["time"] not in incoming_times]
-            data["points"] = sorted(points + retained, key=lambda point: point["time"])
-            if retained:
-                data["note"] += f"另保留已有来源的 {len(retained)} 个独有时刻，缺少字段留空。"
-        error = previous.get("refresh_error", "")
+        _retain_evidence(data, previous)
+        error = "" if current else previous.get("refresh_error", "")
     except (OSError, ValueError) as exc:
         error = "；".join(filter(None, [previous.get("refresh_error"), str(exc)]))[:500]
+        if current and not data.get("points"):
+            data.update(date=day, code=code, status="error", note="竞价过程未取得，可稍后重试。")
     data["historical_series_checked"] = True
     _save(archive_path, day, code, data, raw_path, error)
     return view(archive_path, day, code)
