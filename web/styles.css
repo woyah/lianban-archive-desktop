@@ -914,11 +914,11 @@
 .daily-ladder-tier:first-child .daily-ladder-tier-heading h4{color:var(--red)}
 .daily-ladder-tier-heading>span{font-size:11px;color:var(--muted)}
 .daily-ladder-stocks{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));align-items:start;gap:12px;margin:0;padding:16px;list-style:none;min-width:0}
-body.boardui-preview .daily-ladder .daily-ladder-stock{min-width:0;margin:0;padding:13px 14px;border:1px solid var(--line);border-radius:10px;transition:opacity .12s ease,border-color .12s ease,box-shadow .12s ease}
+body.boardui-preview .daily-ladder .daily-ladder-stock{min-width:0;margin:0;padding:13px 14px;border:1px solid var(--line);border-radius:10px;transition:border-color .08s ease,box-shadow .08s ease}
 body.boardui-preview .daily-ladder .daily-ladder-stock .industry-stock-meta{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin-block-start:6px}
-body.boardui-preview .daily-ladder .daily-ladder-stock.is-ladder-dimmed{opacity:.27;filter:saturate(.3)}
+body.boardui-preview .daily-ladder .daily-ladder-stock.is-ladder-dimmed{opacity:.27}
 body.boardui-preview .daily-ladder .daily-ladder-stock.is-ladder-highlighted{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue);opacity:1}
-.daily-ladder .ladder-attribute{cursor:default;display:inline-flex;align-items:center;border-radius:4px;outline-offset:2px}
+.daily-ladder .ladder-attribute{cursor:pointer;display:inline-flex;align-items:center;border-radius:4px;outline-offset:2px}
 body.boardui-preview .daily-ladder .stock-tag.ladder-attribute,body.boardui-preview .daily-ladder .stock-location.ladder-attribute{color:hsl(var(--ladder-hue) 52% 33%);background:hsl(var(--ladder-hue) 55% 95%);border:1px solid hsl(var(--ladder-hue) 38% 82%);padding:1px 5px;font-size:10px;line-height:1.7;max-width:100%;white-space:normal;overflow-wrap:anywhere}
 .daily-ladder .ladder-attribute:hover,.daily-ladder .ladder-attribute:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
 .daily-ladder .stock-initials{display:inline-flex;white-space:nowrap}
@@ -966,3 +966,5 @@ body.boardui-preview .daily-ladder .stock-tag.ladder-attribute,body.boardui-prev
 .regional-leader-stock>b small{display:block;margin-top:3px;color:var(--muted);font-family:var(--font);font-size:9px;font-weight:500}
 .regional-leader-empty{display:block;width:100%;padding:8px 2px;color:var(--muted);font-size:11px}
 @media(max-width:640px){.regional-leaders{padding:15px 12px 18px}.regional-leaders-heading{display:block}.regional-leaders-heading p{margin-top:4px}.regional-leaders-heading>span{display:block;margin-top:7px;white-space:normal}.regional-leader-row{grid-template-columns:1fr;gap:6px;align-items:stretch}.regional-leader-scope{justify-self:start;padding-left:3px}.regional-leader-stocks{padding:8px}.regional-leader-card{flex-basis:100%;width:100%}}
+
+.daily-ladder .ladder-attribute.is-ladder-pinned{outline:2px solid var(--blue);outline-offset:1px}

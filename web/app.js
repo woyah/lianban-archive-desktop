@@ -2642,6 +2642,7 @@ async function loadDailyLadderIndustries(area) {
   const values = state.dailyLadderIndustries ||= new Map();
   const updateCards = () => {
     const pending = new Set();
+    let changed = false;
     const now = Date.now();
     for (const node of area.querySelectorAll("[data-ths-industry-code]")) {
       const code = node.dataset.thsIndustryCode;
@@ -2653,9 +2654,15 @@ async function loadDailyLadderIndustries(area) {
             ? dailyLadderAttribute("ths-industry", entry.name, "stock-tag") + (entry.stale ? ' <span class="stock-tag-empty">缓存</span>' : "")
             : '<span class="stock-tag-empty">暂缺</span>';
           node.dataset.thsIndustryDisplay = display;
+          changed = true;
         }
       }
       if (!entry || now - entry.checkedAt >= 10 * 60 * 1000) pending.add(code);
+    }
+    if (changed && area.dispatchEvent) {
+      const ladder = area.querySelector(".daily-ladder");
+      if (ladder) ladder.dataset.ladderRevision = String(Number(ladder.dataset.ladderRevision || 0) + 1);
+      area.dispatchEvent(new Event("ladderattributeschange"));
     }
     return [...pending].slice(0, 12);
   };
@@ -2787,44 +2794,64 @@ function bindDailyLadder(area) {
     const node = target?.closest?.("[data-ladder-kind]");
     return node && area.contains(node) ? node : null;
   };
-  let pinnedAttribute = null;
-  const highlight = node => {
-    // Re-rendered cards start fresh; a removed badge must not restore an old pin.
-    if (pinnedAttribute && !area.contains(pinnedAttribute)) pinnedAttribute = null;
-    const selected = pinnedAttribute || node;
-    setDailyLadderHighlight(area, selected?.dataset.ladderKind, selected?.dataset.ladderValue);
+  let pinnedAttribute = null, pointerAttribute = null, focusedAttribute = null, previewSource = "pointer";
+  let appliedRoot, appliedRevision, appliedKind, appliedValue;
+  const clearPin = () => {
+    pinnedAttribute?.classList?.remove("is-ladder-pinned");
+    pinnedAttribute = null;
+  };
+  const highlight = () => {
+    // Data refreshes replace the ladder; removed badges must not keep a pin alive.
+    if (pinnedAttribute && !area.contains(pinnedAttribute)) clearPin();
+    if (pointerAttribute && !area.contains(pointerAttribute)) pointerAttribute = null;
+    if (focusedAttribute && !area.contains(focusedAttribute)) focusedAttribute = null;
+    const selected = pinnedAttribute || (previewSource === "focus" ? focusedAttribute || pointerAttribute : pointerAttribute || focusedAttribute);
+    const kind = selected?.dataset.ladderKind || "", value = selected?.dataset.ladderValue || "";
+    const root = area.querySelector(".daily-ladder");
+    const revision = root?.dataset?.ladderRevision;
+    // A child span, a peer with the same value, or a hover under a pin needs no DOM work.
+    if (root === appliedRoot && revision === appliedRevision && kind === appliedKind && value === appliedValue) return;
+    appliedRoot = root; appliedRevision = revision; appliedKind = kind; appliedValue = value;
+    setDailyLadderHighlight(area, kind, value);
   };
   area.addEventListener("pointerover", event => {
+    if (event.pointerType === "touch") return;
     const node = attribute(event.target);
-    if (node) highlight(node);
+    if (!node || node === attribute(event.relatedTarget)) return;
+    pointerAttribute = node; previewSource = "pointer";
+    highlight();
   });
   area.addEventListener("pointerout", event => {
-    if (!attribute(event.target)) return;
-    highlight(attribute(event.relatedTarget));
+    if (event.pointerType === "touch" || !attribute(event.target)) return;
+    const next = attribute(event.relatedTarget);
+    if (next === attribute(event.target)) return;
+    pointerAttribute = next; previewSource = next ? "pointer" : "focus";
+    highlight();
   });
-  area.addEventListener("focusin", event => highlight(attribute(event.target)));
-  area.addEventListener("focusout", event => highlight(attribute(event.relatedTarget)));
+  area.addEventListener("focusin", event => { focusedAttribute = attribute(event.target); previewSource = "focus"; highlight(); });
+  area.addEventListener("focusout", event => { focusedAttribute = attribute(event.relatedTarget); previewSource = focusedAttribute ? "focus" : "pointer"; highlight(); });
+  area.addEventListener("ladderattributeschange", highlight);
   // Capture also sees outside controls that stop propagation or replace the cards.
   document.addEventListener("click", event => {
     const node = attribute(event.target);
     if (node) {
-      pinnedAttribute = node;
-      highlight(node);
+      if (pinnedAttribute !== node) { clearPin(); pinnedAttribute = node; node.classList?.add("is-ladder-pinned"); }
+      highlight();
     } else if (!area.contains(event.target?.closest?.(".daily-ladder-stock"))) {
-      pinnedAttribute = null;
-      highlight(null);
+      clearPin(); pointerAttribute = focusedAttribute = null;
+      highlight();
     }
   }, true);
   document.addEventListener("keydown", event => {
     const node = attribute(event.target);
     if ((event.key === "Enter" || event.key === " ") && node) {
       event.preventDefault();
-      pinnedAttribute = node;
-      highlight(node);
-    } else if (event.key === "Escape" && (node || pinnedAttribute)) {
-      pinnedAttribute = null;
+      if (pinnedAttribute !== node) { clearPin(); pinnedAttribute = node; node.classList?.add("is-ladder-pinned"); }
+      highlight();
+    } else if (event.key === "Escape" && (node || pinnedAttribute || pointerAttribute || focusedAttribute)) {
+      clearPin(); pointerAttribute = focusedAttribute = null;
       node?.blur();
-      highlight(null);
+      highlight();
     }
   });
   const filterInput = event => {

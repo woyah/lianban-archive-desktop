@@ -229,6 +229,46 @@ const meta={latest_date:'2026-12-05',latest_limit_ups:[{code:'000002',boards:4}]
     const overflow=await page.locator('.daily-ladder').evaluate(node=>({scroll:node.scrollWidth,client:node.clientWidth}));
     assert.ok(overflow.scroll<=overflow.client+1,`mobile ladder overflow ${JSON.stringify(overflow)}`);
     await page.locator('#date-results-panel').screenshot({path:path.join(output,'lianban-daily-ladder-mobile.png')});
+    const interactionWork = await page.evaluate(() => {
+      const area=document.querySelector('#date-table-area');
+      const list=area.querySelector('.daily-ladder-stocks');
+      const reference=area.querySelector('.daily-ladder-stock');
+      for(let i=0;i<200;i++) {
+        const card=reference.cloneNode(true);card.dataset.cardCode=String(100000+i);
+        const plot=document.createElementNS('http://www.w3.org/2000/svg','svg');
+        plot.setAttribute('viewBox','0 0 600 120');
+        const line=document.createElementNS(plot.namespaceURI,'path');
+        line.setAttribute('d',Array.from({length:240},(_,n)=>`${n?'L':'M'}${n*2},${30+n%43}`).join(' '));
+        line.setAttribute('fill','none');line.setAttribute('stroke','currentColor');plot.append(line);card.append(plot);list.append(card);
+      }
+      const ladder=area.querySelector('.daily-ladder');ladder.replaceWith(ladder.cloneNode(true));
+      const first=area.querySelector('[data-ladder-kind="industry"][data-ladder-value="电力"]');
+      const other=area.querySelector('[data-ladder-kind="region"]');
+      const child=document.createElement('span');child.textContent=first.textContent;first.replaceChildren(child);
+      const query=area.querySelectorAll;let scans=0;
+      area.querySelectorAll=function(selector){if(selector==='.daily-ladder-stock')scans++;return query.call(this,selector);};
+      const point=(type,target,relatedTarget=null)=>target.dispatchEvent(new PointerEvent(type,{bubbles:true,pointerType:'mouse',relatedTarget}));
+      const start=performance.now();
+      try {
+        point('pointerover',first);
+        for(let n=0;n<50;n++){point('pointerout',first,child);point('pointerover',child,first);}
+        const nested=scans;
+        first.click();
+        for(let n=0;n<50;n++){point('pointerout',first,other);point('pointerover',other);point('pointerout',other);}
+        const pinned=scans;
+        const style=getComputedStyle(area.querySelector('.is-ladder-dimmed'));
+        const filter=style.filter, transition=style.transitionProperty;
+        area.querySelector('.daily-ladder-summary').click();
+        return {cards:query.call(area,'.daily-ladder-stock').length,nested,pinned,cleared:scans,
+          elapsed_ms:Math.round((performance.now()-start)*100)/100,filter,transition};
+      } finally {area.querySelectorAll=query;}
+    });
+    assert.equal(interactionWork.nested,1,'100 nested pointer transitions apply a highlight once');
+    assert.equal(interactionWork.pinned,1,'150 pointer transitions under a pin never rescan cards');
+    assert.equal(interactionWork.cleared,2,'outside dismissal clears all cards in one pass');
+    assert.equal(interactionWork.filter,'none','SVG plots are not repainted through a whole-card color filter');
+    assert.ok(!interactionWork.transition.split(',').map(s=>s.trim()).includes('opacity'),'restoration has no delayed opacity fade');
+    console.log('Attribute highlight stress:',JSON.stringify(interactionWork));
     assert.deepEqual(pageErrors,[]);
     assert.deepEqual(unexpectedAPIs,[],'only expected local test endpoints are requested');
     console.log('Browser PASS: stock and regional filters; four-condition intersections; IME/caret; date changes; empty/reset; counts; hover/focus; desktop/mobile fit.');
