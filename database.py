@@ -183,6 +183,21 @@ def connect(path=DEFAULT_DB):
             status TEXT NOT NULL, checked_at TEXT NOT NULL, raw_paths TEXT NOT NULL,
             error TEXT, PRIMARY KEY(code,previous_date,next_date)
         );
+        CREATE TABLE IF NOT EXISTS review_plans (
+            date TEXT PRIMARY KEY, thesis TEXT NOT NULL, candidates_json TEXT NOT NULL,
+            created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS review_outcomes (
+            plan_date TEXT NOT NULL, outcome_date TEXT NOT NULL, code TEXT NOT NULL,
+            status TEXT NOT NULL, evidence TEXT NOT NULL, updated_at TEXT NOT NULL,
+            PRIMARY KEY(plan_date, outcome_date, code)
+        );
+        CREATE TABLE IF NOT EXISTS market_context_snapshots (
+            date TEXT NOT NULL, code TEXT NOT NULL, name TEXT NOT NULL, close REAL,
+            previous_close REAL, pct_change REAL, status TEXT NOT NULL,
+            source TEXT NOT NULL, fetched_at TEXT NOT NULL, note TEXT NOT NULL,
+            PRIMARY KEY(date, code)
+        );
     """)
     for table, columns in (("stock_shareholders", {"holding_ratio": "REAL", "holding_shares": "INTEGER"}),
                            ("shareholder_profiles", {"ratio_checked": "INTEGER NOT NULL DEFAULT 0",

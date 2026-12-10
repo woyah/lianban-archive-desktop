@@ -1418,6 +1418,7 @@ async function loadDate({quiet = false} = {}) {
       renderDateStatus(data);
       if (state.dateDetail !== "down") $("date-table-area").setAttribute("aria-busy", "false");
     }
+    window.ReviewFlow?.load(data.date);
     if (data.sector_pending && state.dateSectorData !== data) {
       state.dateSectorData = data;
       const current = () => state.tab === "date" && state.dateData === data && query === String(getDateQuery());

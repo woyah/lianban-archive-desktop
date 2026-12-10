@@ -197,6 +197,15 @@ def read_api(server, path):
     args = parse_qs(parsed.query)
     arg = lambda name, default="": args.get(name, [default])[0]
     editable = not getattr(server, "read_only", False)
+    if parsed.path == "/api/review":
+        day = valid_day(arg("date"))
+        with closing(db.connect(server.db_path)) as conn:
+            calendar_dates = intraday.trading_dates(conn, include_live=editable)
+        import market_context
+        import review
+        return {**review.view(server.db_path, day, calendar_dates),
+                "market_context": market_context.view(server.db_path, day),
+                "editable": editable}
     if editable and parsed.path in ("/api/abnormal", "/api/abnormal/metrics", "/api/abnormal/suspensions"):
         day = valid_day(arg("date")) if arg("date") else None
         if day and day > db.now_iso()[:10]:
@@ -476,7 +485,7 @@ class Handler(SimpleHTTPRequestHandler):
             if parsed.path in ("/", "/index.html", "/styles.css", "/boardui-home.css", "/ui-theme.js", "/app.js",
                                "/intraday-compare.css", "/intraday-compare.js", "/abnormal.css", "/abnormal.js",
                                "/stock-card-charts.js", "/stock-card-charts.css",
-                               "/trading-calendar.css", "/trading-calendar.js", "/personal-preferences.js", "/favicon.ico") or parsed.path in FONT_ASSETS | IMAGE_ASSETS:
+                               "/trading-calendar.css", "/trading-calendar.js", "/personal-preferences.js", "/review.css", "/review.js", "/favicon.ico") or parsed.path in FONT_ASSETS | IMAGE_ASSETS:
                 return super().do_GET()
             return self.reply({"error": "页面不存在"}, 404)
         try:
@@ -552,20 +561,36 @@ class Handler(SimpleHTTPRequestHandler):
         if path == EBK_EXPORT_ROUTE:
             return self.send_ebk_export()
         note_route = path in ("/api/stock-note", "/api/tier-note")
-        if not note_route and path not in ("/api/stock-tags", "/api/blacklist", "/api/tag-rename", "/api/tag-stocks", "/api/tag-delete", "/api/tag-node", "/api/intraday/collect", "/api/intraday/comparison/collect", "/api/intraday/timeline/times", "/api/intraday/broken-pool", "/api/intraday/closing-speed"):
+        review_route = path in ("/api/review/plan", "/api/review/outcome", "/api/review/market-context/collect")
+        if not note_route and not review_route and path not in ("/api/stock-tags", "/api/blacklist", "/api/tag-rename", "/api/tag-stocks", "/api/tag-delete", "/api/tag-node", "/api/intraday/collect", "/api/intraday/comparison/collect", "/api/intraday/timeline/times", "/api/intraday/broken-pool", "/api/intraday/closing-speed"):
             return self.reply({"error": "接口不存在"}, 404)
         if getattr(self.server, "read_only", False):
             return self.reply({"error": "公开版本仅供查询"}, 403)
-        subject = "分时" if path.startswith("/api/intraday/") else "黑名单" if path == "/api/blacklist" else "备注" if note_route else "标签"
+        subject = "复盘" if review_route else "分时" if path.startswith("/api/intraday/") else "黑名单" if path == "/api/blacklist" else "备注" if note_route else "标签"
         if self.headers.get("Content-Type", "").split(";", 1)[0].strip() != "application/json":
             return self.reply({"error": f"请使用 JSON 提交{subject}"}, 415)
         try:
             length = int(self.headers.get("Content-Length", "0"))
-            if length < 1 or length > (65536 if note_route else 16384):
+            if length < 1 or length > (131072 if path == "/api/review/plan" else 65536 if note_route else 16384):
                 return self.reply({"error": f"{subject}内容大小无效"}, 413)
             data = json.loads(self.rfile.read(length))
             if not isinstance(data, dict):
                 raise ValueError(f"{subject}内容格式无效")
+            if path == "/api/review/plan":
+                import review
+                return self.reply(review.save_plan(self.server.db_path, valid_day(data.get("date", "")), data))
+            if path == "/api/review/outcome":
+                import review
+                day = valid_day(data.get("date", ""))
+                with closing(db.connect(self.server.db_path)) as conn:
+                    calendar_dates = intraday.trading_dates(conn)
+                result = review.save_outcome(self.server.db_path, valid_day(data.get("plan_date", "")), day,
+                                             data.get("code"), data, calendar_dates)
+                return self.reply(result)
+            if path == "/api/review/market-context/collect":
+                import market_context
+                return self.reply(market_context.collect(self.server.db_path, valid_day(data.get("date", "")),
+                                                         force=data.get("force") is True))
             if path == "/api/intraday/closing-speed":
                 return self.reply(self.server.closing_speed_collector.start(valid_day(data.get("date", "")), retry=data.get("retry") is True))
             if path == "/api/intraday/collect":

@@ -1,0 +1,35 @@
+.review-market,.review-plan{margin:16px 0 20px;padding:18px 20px;border-radius:12px}
+.review-section-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:14px}
+.review-section-heading h3{margin:0;font-size:14px;font-weight:600}
+.review-section-heading p,.review-note,.review-candidate-help{margin:4px 0 0;color:var(--muted);font-size:10px;line-height:1.7}
+.review-market-indices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.review-index{min-width:0;padding:12px 14px;background:var(--surface)}
+.review-index-name{display:block;color:var(--muted);font-size:10px}
+.review-index-values{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-top:3px;font-variant-numeric:tabular-nums}
+.review-index-values strong{font-size:19px;font-weight:600;white-space:nowrap}
+.review-index-values span{font-size:12px;color:var(--muted);white-space:nowrap}
+.review-index-values .positive{color:var(--red-dark)}.review-index-values .negative{color:#16855b}
+.review-plan{padding:20px}
+.review-plan>form>label{display:block;margin:4px 0 6px;font-size:11px;font-weight:500}
+.review-plan textarea,.review-candidate input,.review-outcome select{width:100%;min-height:36px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);font:inherit;font-size:11px;padding:8px 10px}
+.review-plan textarea{resize:vertical;line-height:1.7}
+.review-candidates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+.review-candidate{min-width:0;padding:14px;border:1px solid var(--line);border-radius:8px;background:#fbfcfd}
+.review-candidate-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
+.review-candidate-heading strong{font-size:11px}.review-candidate-heading button{color:var(--muted)}
+.review-candidate-fields{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.review-candidate-fields label{display:block;min-width:0;color:var(--muted);font-size:9px}
+.review-candidate-fields input,.review-candidate-fields textarea{display:block;margin-top:3px}
+.review-candidate-fields .wide{grid-column:1/-1}
+.review-previous-plan{margin:0 0 14px}
+.review-previous-plan:empty{display:none}
+.review-prior{padding:12px 14px;border-left:2px solid #9ba9a0;background:#f7f8f6;border-radius:0 7px 7px 0}
+.review-prior h4{margin:0 0 5px;font-size:11px}.review-prior>p{margin:0 0 8px;font-size:10px;line-height:1.7;white-space:pre-wrap}
+.review-prior-candidate{display:grid;grid-template-columns:minmax(130px,.6fr) minmax(0,1.4fr) minmax(150px,.9fr);align-items:start;gap:10px;padding-top:9px;border-top:1px solid var(--line)}
+.review-prior-candidate+.review-prior-candidate{margin-top:9px}
+.review-prior-candidate strong{font-size:10px}.review-prior-candidate p{margin:2px 0;color:var(--muted);font-size:9px;line-height:1.6;white-space:pre-wrap}
+.review-outcome{display:grid;gap:5px}.review-outcome label{font-size:9px;color:var(--muted)}.review-outcome button{justify-self:start}
+.review-form-actions{display:flex;align-items:center;justify-content:flex-end;gap:12px;margin-top:12px}.review-form-actions>span{margin-right:auto;color:var(--muted);font-size:10px}
+.review-empty{margin:8px 0;color:var(--muted);font-size:10px;line-height:1.7}
+@media(max-width:900px){.review-prior-candidate{grid-template-columns:minmax(110px,.7fr) minmax(0,1.3fr)}.review-outcome{grid-column:1/-1;grid-template-columns:auto minmax(140px,1fr) auto;align-items:center}}
+@media(max-width:640px){.review-market,.review-plan{padding:14px 12px;border-radius:9px}.review-section-heading{gap:8px}.review-section-heading h3{font-size:12px}.review-section-heading p,.review-note{font-size:9px}.review-market-indices{grid-template-columns:1fr}.review-index{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:8px 10px}.review-index-values{gap:12px;margin:0}.review-index-values strong{font-size:15px}.review-index-values span{font-size:10px}.review-candidates{grid-template-columns:1fr;gap:8px}.review-candidate{padding:11px}.review-candidate-fields{gap:7px}.review-prior-candidate{grid-template-columns:1fr;gap:5px}.review-outcome{grid-column:auto;grid-template-columns:1fr;align-items:stretch}.review-form-actions{justify-content:space-between}.review-section-heading .button{font-size:9px;padding:6px 8px}}

@@ -12,14 +12,16 @@
   <link rel="stylesheet" href="/intraday-compare.css?v=20261201-25">
   <link rel="stylesheet" href="/abnormal.css?v=2026.12.09">
   <link rel="stylesheet" href="/trading-calendar.css?v=20261201-34">
+  <link rel="stylesheet" href="/review.css?v=2026.12.10">
   <script src="/ui-theme.js?v=2026.12.09" defer></script>
   <script src="/trading-calendar.js?v=20261201-33" defer></script>
   <script src="/personal-preferences.js?v=2026.12.09" defer></script>
   <script src="/abnormal.js?v=2026.12.09" defer></script>
   <link rel="stylesheet" href="/stock-card-charts.css?v=20261207.8">
   <script src="/stock-card-charts.js?v=20261208.2" defer></script>
-  <script src="/app.js?v=2026.12.09" defer></script>
+  <script src="/app.js?v=2026.12.10" defer></script>
   <script src="/intraday-compare.js?v=2026.12.09" defer></script>
+  <script src="/review.js?v=2026.12.10" defer></script>
 </head>
 <body class="boardui-preview">
   <a class="skip-link" href="#main">跳到主要内容</a>
@@ -112,6 +114,23 @@
         <p id="tail-leaders-rule" class="date-leader-rule">全部 A 股 · 14:59—15:00</p><ol id="tail-leaders" class="date-leader-list" aria-live="polite"><li class="date-leader-empty">选择交易日，查看尾盘涨速</li></ol>
       </section>
       </div>
+
+      <section class="panel review-market" aria-labelledby="review-market-title">
+        <div class="review-section-heading"><div><h3 id="review-market-title">市场环境</h3><p id="review-market-status" role="status">等待读取所选日期</p></div><button class="button secondary small" type="button" id="review-market-collect" hidden>采集指数收盘</button></div>
+        <div id="review-market-indices" class="review-market-indices" aria-live="polite"></div>
+        <p id="review-market-note" class="review-note">成交额与全市场涨跌家数尚未接入。</p>
+      </section>
+
+      <section class="panel review-plan" aria-labelledby="review-plan-title">
+        <div class="review-section-heading"><div><h3 id="review-plan-title">盘前预案与次日回看</h3><p id="review-feedback" role="status">按选定交易日记录预期，次日按交易日核对。</p></div><button class="button secondary small" id="review-add-candidate" type="button">添加候选</button></div>
+        <div id="review-previous-plan" class="review-previous-plan"></div>
+        <form id="review-plan-form">
+          <label for="review-thesis">市场判断</label>
+          <textarea id="review-thesis" maxlength="2000" rows="2" placeholder="记录盘前市场假设"></textarea>
+          <div id="review-candidates" class="review-candidates"></div>
+          <div class="review-form-actions"><span id="review-readonly" hidden>当前为只读浏览。</span><button class="button primary small" id="review-save-plan" type="submit">保存预案</button></div>
+        </form>
+      </section>
 
       <div class="panel results-panel" id="date-results-panel">
         <div class="results-heading">
