@@ -49,7 +49,6 @@ const meta={latest_date:'2026-12-05',latest_limit_ups:[{code:'000002',boards:4}]
         else if(url.pathname==='/api/date/limit-down') payload={date:data.date,data_status:'ok',stats:{total:0},rows:[]};
         else if(url.pathname==='/api/site-links') payload={links:{}};
         else if(url.pathname==='/api/shareholder-alerts') payload={rows:[]};
-        else if(url.pathname==='/api/announcement/popup') payload={show:false,cached:true,history:[]};
         else if(url.pathname==='/api/intraday/stock') payload={date:data.date,stock:rows.find(row=>row.code===url.searchParams.get('code')),previous_close:10,points:[],auction:{status:'unavailable',points:[]},needs_collection:false};
         else {unexpectedAPIs.push(url.pathname);return route.fulfill({status:404,contentType:'application/json',body:JSON.stringify({error:'Unmocked test endpoint'})});}
         return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(payload)});

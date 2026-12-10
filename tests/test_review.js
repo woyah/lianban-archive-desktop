@@ -50,3 +50,16 @@ async function testDateLoadKeepsMissingDataEmptyAndHonorsReadOnlyMode() {
 }
 
 testDateLoadKeepsMissingDataEmptyAndHonorsReadOnlyMode().then(() => console.log("Review date loading and read-only state passed."));
+
+async function testDateLoaderIsExposedOnBrowserAPI() {
+  const modulePath = path.join(__dirname, "..", "web", "review.js");
+  delete require.cache[require.resolve(modulePath)];
+  try {
+    const api = require(modulePath);
+    assert.equal(typeof api.load, "function");
+  } finally {
+    delete require.cache[require.resolve(modulePath)];
+  }
+}
+
+testDateLoaderIsExposedOnBrowserAPI().then(() => console.log("Review browser API loading passed."));

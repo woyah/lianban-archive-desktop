@@ -415,7 +415,7 @@ class LocalQueryCacheTests(unittest.TestCase):
     def test_other_archive_pages_reuse_cached_results_without_cycle_side_effects(self):
         self.server.suspension_refresher = Mock()
         routes = ("/api/tags", "/api/tag-stocks?tag=测试", "/api/blacklist", "/api/stock-tags?code=001229",
-                  "/api/stock-note?code=001229", "/api/announcement", "/api/site-links",
+                  "/api/stock-note?code=001229", "/api/site-links",
                   "/api/shareholder-alerts?date=2026-10-13", "/api/stock-shareholders?code=001229&date=2026-10-13",
                   "/api/seven-boards?exclude_st=1&exclude_gem=1")
         for route in routes:

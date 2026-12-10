@@ -59,7 +59,7 @@ def query_etag(db_path, request_path):
     minute_routes = ("/api/intraday", "/api/intraday/stock", "/api/intraday/timeline", "/api/intraday/comparison")
     archive_routes = ("/api/stock", "/api/comparison", "/api/date", "/api/regional-leaders", "/api/blacklist", "/api/tags",
                       "/api/tag-stocks", "/api/stock-tags", "/api/stock-note", "/api/stock-shareholders",
-                      "/api/shareholder-alerts", "/api/seven-boards", "/api/announcement", "/api/site-links",
+                      "/api/shareholder-alerts", "/api/seven-boards", "/api/site-links",
                       "/api/stocks", "/api/date/sector")
     if route not in archive_routes + minute_routes or str(db_path) == ":memory:":
         return None
@@ -287,8 +287,6 @@ def read_api(server, path):
             return shareholders.stock_view(conn, arg("code"), day=valid_day(arg("date")) if arg("date") else None, include_live=editable)
         if parsed.path == "/api/shareholder-alerts":
             return shareholders.date_alerts(conn, valid_day(arg("date")), include_live=editable)
-        if parsed.path == "/api/announcement":
-            return db.get_announcement(conn)
         if parsed.path == "/api/site-links":
             return db.get_site_links(conn)
         if parsed.path == "/api/blacklist":

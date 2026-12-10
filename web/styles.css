@@ -542,11 +542,6 @@
 @media(max-width:640px){.blacklist-add-panel{padding:19px 17px}.blacklist-list-panel .results-heading h2{font-size:15px}.blacklist-add-heading p{font-size:11px}#blacklist-add-form{flex-direction:column;gap:10px}#blacklist-add-form .stock-picker{width:100%;grid-column:auto}#blacklist-add-button{width:100%;justify-content:center}.blacklist-table{min-width:540px}.blacklist-created>span{display:block;margin-left:0}.blacklist-list-panel .results-heading{align-items:flex-start}.blacklist-list-panel .muted{max-width:210px;line-height:1.8}}
 @media(max-width:640px){.blacklist-table{min-width:620px}.blacklist-table td{padding-top:15px;padding-bottom:15px}.blacklist-table .stock-name-button{font-size:13px}}
 
-.announcement-dialog .announcement-updated{margin:-5px 0 14px;font-size:10px;color:var(--muted)}
-.announcement-content{max-height:min(55vh,480px);overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.9;color:#616c7d;padding:3px 0 20px}
-.announcement-content.empty{padding:26px 0 38px;text-align:center;color:var(--muted)}
-.announcement-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px}
-.announcement-actions .primary{min-width:100px}
 
 .intro-identity{display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:stretch}
 .intro-avatar{position:relative;aspect-ratio:1;min-width:0}

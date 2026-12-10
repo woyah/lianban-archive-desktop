@@ -5,7 +5,8 @@ const links = ["author_url", "author_url", "feedback_url"].map(key => ({dataset:
 const requests = [];
 const context = vm.createContext({URL, state: {}, document: {querySelectorAll() {return links;}},
   request: () => new Promise((resolve, reject) => requests.push({resolve, reject}))});
-vm.runInContext(source.slice(source.indexOf("function validSiteLink"), source.indexOf("async function openAnnouncement")), context);
+const linksStart = source.indexOf("function validSiteLink");
+vm.runInContext(source.slice(linksStart, source.indexOf('$("nav-settings")', linksStart)), context);
 (async () => {
   const initial = context.loadSiteLinks();
   requests[0].resolve({links: {author_url: "https://www.tgb.cn/blog/5894557", feedback_url: ""}});

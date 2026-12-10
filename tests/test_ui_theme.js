@@ -47,7 +47,6 @@ vm.runInNewContext(script, {
 assert.equal(replacements.get("date-stats"), parts.stats);
 assert.equal(replacements.get("stock-stats"), parts.stockStats);
 assert.match(nodes.get("loading-placeholder").innerHTML, /bui-skeleton/);
-assert.match(replacements.get("close-announcement"), /aria-label="关闭公告"/);
 assert.equal(replacements.size, parts.buttons.length + parts.stockEditorHeadings.length + parts.dateStatusChips.length + 2);
 for (const [id, markup] of replacements) assert.ok(ids(markup).includes(id));
 assert.deepEqual(inserted, [

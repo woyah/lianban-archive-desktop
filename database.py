@@ -275,26 +275,6 @@ def get_site_links(conn):
     return {"links": {key: public_site_link(links.get(key, default)) for key, default in DEFAULT_SITE_LINKS.items()}}
 
 
-def get_announcement(conn):
-    """Public display fields only; disabled drafts never leave the database."""
-    row = conn.execute("SELECT value FROM settings WHERE key='site_announcement'").fetchone()
-    try:
-        notice = json.loads(row["value"]) if row else {}
-    except (TypeError, json.JSONDecodeError):
-        notice = {}
-    if not isinstance(notice, dict):
-        notice = {}
-    content = notice.get("content")
-    enabled = notice.get("enabled") is True and isinstance(content, str) and bool(content.strip())
-    title = notice.get("title")
-    revision = notice.get("revision")
-    updated_at = notice.get("updated_at")
-    return {"announcement": {"title": title[:120] if enabled and isinstance(title, str) else "",
-                             "content": content[:20000] if enabled else "", "enabled": enabled,
-                             "revision": revision if type(revision) is int and revision >= 0 else 0,
-                             "updated_at": updated_at[:64] if isinstance(updated_at, str) else None}}
-
-
 def bump_suspension_revision(conn):
     conn.execute("INSERT INTO settings VALUES ('suspension_revision','1') ON CONFLICT(key) "
                  "DO UPDATE SET value=CAST(CAST(value AS INTEGER)+1 AS TEXT)")

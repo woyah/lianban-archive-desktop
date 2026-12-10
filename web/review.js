@@ -155,8 +155,9 @@
     return {load, drawCandidates};
   }
 
-  const api = {renderMarket, renderCandidate, renderPrevious, init};
+  let page;
+  const api = {renderMarket, renderCandidate, renderPrevious, init, load: (...args) => page?.load(...args)};
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else window.ReviewFlow = api;
-  if (typeof window !== "undefined" && window.document) init(window.document);
+  if (typeof window !== "undefined" && window.document) page = init(window.document);
 })();

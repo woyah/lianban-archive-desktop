@@ -1,4 +1,4 @@
-"""Launch the shared application with per-copy lifecycle management."""
+"""Launch the private application with per-copy lifecycle management."""
 from pathlib import Path
 import argparse
 import hashlib
@@ -12,8 +12,6 @@ import sys
 import threading
 from urllib.parse import unquote, urlsplit
 from http.server import SimpleHTTPRequestHandler
-from update_notices import NoticeService
-from shared_announcements import AnnouncementService
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
@@ -30,26 +28,17 @@ def serve(port, no_updates=False):
     session = {'pid': os.getpid(), 'port': port, 'project_key': PROJECT_KEY,
                'instance_id': secrets.token_hex(16), 'token': secrets.token_hex(32), 'state': 'starting'}
     session_file.write_text(json.dumps(session), encoding='utf-8')
-    version = json.loads((ROOT/'VERSION.json').read_text(encoding='utf-8'))['version']
-    notices = NoticeService(version, ROOT/'data/update-notice-cache.json')
-    notices.refresh()
-    announcements = AnnouncementService(ROOT/"data/shared-announcements.json")
-    announcements.refresh()
-
     class DesktopHandler(app.LocalHandler):
         def send_head(self):
             path = urlsplit(self.path).path
-            if path in ('/', '/index.html', '/updates.js', '/updates.css', '/migration.js', '/migration.css'):
+            if path in ('/', '/index.html', '/migration.js', '/migration.css'):
                 filename = 'index.html' if path in ('/', '/index.html') else path[1:]
                 raw = (ROOT/'web'/filename).read_bytes()
                 if filename == 'index.html':
-                    extension = ('<link rel="stylesheet" href="/updates.css?v=' + version + '">'
-                                 '<script src="/updates.js?v=' + version + '" defer></script>'
-                                 '<link rel="stylesheet" href="/migration.css?v=' + version + '">'
-                                 '<script src="/migration.js?v=' + version + '" defer></script>')
+                    extension = ('<link rel="stylesheet" href="/migration.css">'
+                                 '<script src="/migration.js" defer></script>')
                     raw = raw.replace(b'</head>', extension.encode('utf-8') + b'</head>', 1)
-                content_type = {'index.html':'text/html', 'updates.js':'text/javascript',
-                                'updates.css':'text/css', 'realtime.js':'text/javascript',
+                content_type = {'index.html':'text/html', 'realtime.js':'text/javascript',
                                 'migration.js':'text/javascript', 'migration.css':'text/css'}[filename]
                 self.send_response(200)
                 self.send_header('Content-Type', content_type + '; charset=utf-8')
@@ -60,22 +49,13 @@ def serve(port, no_updates=False):
 
         def do_GET(self):
             parsed = urlsplit(self.path)
-            if parsed.path == '/api/announcement':
-                return self.reply(announcements.snapshot())
-            if parsed.path == '/__desktop__/updates':
-                return self.reply(notices.snapshot(force=parsed.query == 'check=1'))
             if parsed.path == '/__desktop__/status':
                 return self.reply({k:v for k,v in session.items() if k!='token'})
-            if parsed.path in ('/updates.js', '/updates.css', '/realtime.js', '/migration.js', '/migration.css'):
+            if parsed.path in ('/realtime.js', '/migration.js', '/migration.css'):
                 return SimpleHTTPRequestHandler.do_GET(self)
             return super().do_GET()
 
         def do_POST(self):
-            if urlsplit(self.path).path == '/api/announcement/popup':
-                if self.headers.get('Origin') != 'http://' + self.headers.get('Host', ''):
-                    return self.reply({'error': '请在本共享版页面操作。'}, 403)
-                return self.reply(announcements.snapshot(claim=True))
-
             if urlsplit(self.path).path in ('/__desktop__/personal-data/preview', '/__desktop__/personal-data/import'):
                 import personal_data
                 if self.headers.get('Content-Type', '').split(';')[0].strip() != 'application/json':

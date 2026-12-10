@@ -42,7 +42,7 @@ def main():
     current = session()
     if options.action == 'stop':
         if not current:
-            print('本共享版已经停止。')
+            print('本私人版已经停止。')
             return
         request = Request(f"http://127.0.0.1:{current['port']}/__desktop__/shutdown", data=b'{}',
                           headers={'X-Desktop-Token': current['token'], 'Content-Type': 'application/json'})
@@ -50,7 +50,7 @@ def main():
             pass
         for _ in range(60):
             if not session():
-                print('本共享版已停止。')
+                print('本私人版已停止。')
                 return
             time.sleep(.25)
         raise RuntimeError('程序仍在停止中，请稍后重试。')

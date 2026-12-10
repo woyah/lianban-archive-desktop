@@ -9,7 +9,7 @@ import { cx } from "@/utils/cx";
 import { DirectionProvider } from "@/components/foundations/direction/direction";
 import {
   RiArrowRightLine, RiBarChartBoxLine, RiStackLine, RiFireLine, RiFlagLine, RiFileCopyLine, RiDownload2Line,
-  RiSearchLine, RiLineChartLine, RiForbid2Line, RiPriceTag3Line, RiSettings3Line, RiStickyNoteLine, RiCloseLine, RiFolderOpenLine, RiArrowRightSLine, RiArrowLeftSLine, RiAddLine, RiMegaphoneLine,
+  RiSearchLine, RiLineChartLine, RiForbid2Line, RiPriceTag3Line, RiSettings3Line, RiStickyNoteLine, RiCloseLine, RiFolderOpenLine, RiArrowRightSLine, RiArrowLeftSLine, RiAddLine,
 } from "@remixicon/react";
 
 const stats: Stat[] = [
@@ -39,7 +39,6 @@ const dateArrows = [
 ];
 
 const closeButtons = [
-  { id: "close-announcement", label: "关闭公告" },
   { id: "close-cycle-day", label: "关闭当天梯队数据", autoFocus: true },
   { id: "close-shareholder-info", label: "关闭共同股东说明" },
   { id: "close-tags", label: "关闭股票资料", autoFocus: true },
@@ -75,8 +74,6 @@ export function renderHomeParts() {
       { id: "minute-refresh", html: renderToStaticMarkup(<Button id="minute-refresh" className="button secondary query-control-button query-action" variant="secondary">刷新数据</Button>) },
       { id: "minute-compare-clear", html: renderToStaticMarkup(<Button id="minute-compare-clear" className="button secondary query-control-button" variant="secondary" aria-label="清空股票选择" disabled>清空</Button>) },
       { id: "minute-sector-clear", html: renderToStaticMarkup(<Button id="minute-sector-clear" className="button secondary query-control-button" variant="secondary" aria-label="清空板块选择" disabled>清空</Button>) },
-      { id: "announcement-button", html: renderToStaticMarkup(<Button id="announcement-button" variant="ghost" size="small" trailingIcon={RiMegaphoneLine} aria-haspopup="dialog" aria-controls="announcement-dialog">公告</Button>) },
-      { id: "confirm-announcement", html: renderToStaticMarkup(<Button id="confirm-announcement" className="button primary">知道了</Button>) },
       { id: "close-industry-ebk", html: renderToStaticMarkup(<IconButton id="close-industry-ebk" className="icon-button" type="submit" icon={RiCloseLine} aria-label="关闭导出弹窗" />) },
       { id: "industry-ebk-copy", html: renderToStaticMarkup(<Button id="industry-ebk-copy" variant="secondary" size="small" leadingIcon={RiFileCopyLine}>复制地址</Button>) },
       { id: "industry-ebk-all", html: renderToStaticMarkup(

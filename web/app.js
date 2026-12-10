@@ -6185,80 +6185,6 @@ async function loadSiteLinks() {
   } catch { /* Keep the current links while their configuration is unavailable. */ }
 }
 
-async function openAnnouncement() {
-  const dialog = $("announcement-dialog");
-  if (!dialog.open) dialog.showModal();
-  const generation = (state.announcementRequest || 0) + 1;
-  state.announcementRequest = generation;
-  $("announcement-title").textContent = "公告";
-  $("announcement-content").textContent = "正在读取公告…";
-  $("announcement-content").classList.remove("empty");
-  $("announcement-updated").hidden = true;
-  $("announcement-history-list").innerHTML = "";
-  $("announcement-history-status").textContent = "正在读取更新记录…";
-  $("announcement-history-status").hidden = false;
-  $("retry-announcement").hidden = true;
-  try {
-    const data = await request("/api/announcement", "announcement");
-    if (!data || state.announcementRequest !== generation || !dialog.open) return;
-    renderAnnouncement(data.announcement || {}, data.history);
-  } catch {
-    if (state.announcementRequest !== generation || !dialog.open) return;
-    $("announcement-content").textContent = "公告暂时无法读取，请稍后重试。";
-    $("announcement-history-status").textContent = "更新记录暂时无法读取。";
-    $("retry-announcement").hidden = false;
-  }
-}
-
-function renderAnnouncement(notice, history = []) {
-  const enabled = notice.enabled === true && typeof notice.content === "string" && notice.content.trim();
-  $("announcement-title").textContent = enabled && typeof notice.title === "string" && notice.title.trim() ? notice.title : "公告";
-  $("announcement-content").textContent = enabled ? notice.content : "暂无公告";
-  $("announcement-content").classList.toggle("empty", !enabled);
-  $("announcement-updated").hidden = !enabled || !notice.updated_at;
-  $("announcement-updated").textContent = enabled && notice.updated_at ? `更新于 ${String(notice.updated_at).replace("T", " ").slice(0, 16)}` : "";
-  $("retry-announcement").hidden = true;
-  $("announcement-history-list").innerHTML = history.map(entry=>`<article class="announcement-history-entry"><div><strong>${escapeHTML(entry.version)}</strong><time>${escapeHTML(entry.date)}</time></div><p>${escapeHTML(entry.content)}</p></article>`).join("");
-  $("announcement-history-status").textContent = history.length ? "" : "暂无历史更新记录";
-  $("announcement-history-status").hidden = history.length > 0;
-}
-
-async function maybeAutoAnnouncement() {
-  if (document.hidden || document.querySelector("dialog[open]")) return;
-  if (!state.autoAnnouncementChecked && !state.autoAnnouncementPending) {
-    // Manual reading and HEAD/GET requests never consume the IP's automatic popup.
-    const generation = state.announcementRequest || 0;
-    state.autoAnnouncementPending = true;
-    try {
-      const result = await request("/api/announcement/popup", "announcement-auto", {
-        method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"
-      });
-      if (!result) return;
-      state.autoAnnouncementChecked = result.cached === true && !result.checking;
-      const pinned = result.announcement?.enabled === true && typeof result.announcement.content === "string" && result.announcement.content.trim();
-      const updates = Array.isArray(result.history) && result.history.length > 0;
-      if (result.show === true && (pinned || updates) &&
-          generation === (state.announcementRequest || 0)) state.pendingAnnouncement = result;
-    } catch {
-      // A failed automatic check must not open an error dialog over the query page.
-    } finally { state.autoAnnouncementPending = false; }
-  }
-  if (!state.pendingAnnouncement || document.hidden || document.querySelector("dialog[open]")) return;
-  renderAnnouncement(state.pendingAnnouncement.announcement, state.pendingAnnouncement.history);
-  $("announcement-dialog").showModal();
-  state.pendingAnnouncement = null;
-}
-
-
-$("announcement-button").addEventListener("click", openAnnouncement);
-$("retry-announcement").addEventListener("click", openAnnouncement);
-["close-announcement", "confirm-announcement"].forEach(id => $(id).addEventListener("click", () => $("announcement-dialog").close()));
-$("announcement-dialog").addEventListener("close", () => { state.requests.announcement?.abort(); });
-$("announcement-dialog").addEventListener("click", event => {
-  if (event.target !== $("announcement-dialog")) return;
-  const rect = event.target.getBoundingClientRect();
-  if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) event.target.close();
-});
 $("nav-settings").addEventListener("click", () => {
   if (state.tab !== "settings") {
     setView("settings");
@@ -7102,8 +7028,3 @@ document.fonts.ready.then(() => {
   document.documentElement.dataset.uiFont = loaded.length ? "Noto Sans SC" : "fallback";
   document.documentElement.dataset.uiFontWeights = loaded.map(face => face.weight).join(",");
 });
-
-setInterval(maybeAutoAnnouncement, 5000);
-setInterval(() => { state.autoAnnouncementChecked = false; maybeAutoAnnouncement(); }, 300000);
-document.addEventListener("visibilitychange", maybeAutoAnnouncement);
-setTimeout(maybeAutoAnnouncement, 1500);

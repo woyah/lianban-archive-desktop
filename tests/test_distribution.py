@@ -14,7 +14,13 @@ class DistributionTests(unittest.TestCase):
         baseline=json.loads((ROOT/'SOURCE_BASELINE.json').read_text(encoding='utf-8'))
         actual={str(p.relative_to(ROOT)).replace('\\','/') for p in (ROOT/'web').rglob('*') if p.is_file()}
         expected={n for n in baseline['identity_sha256'] if n.startswith('web/')}
-        self.assertEqual(actual,expected | {'web/updates.js', 'web/updates.css', 'web/realtime.js', 'web/migration.js', 'web/migration.css'})
+        self.assertEqual(actual,expected | {'web/realtime.js', 'web/migration.js', 'web/migration.css',
+                                            'web/updates.js', 'web/updates.css'})
+        bundle = json.loads((ROOT/'BUNDLE.json').read_text(encoding='utf-8'))
+        self.assertNotIn('web/updates.js', bundle['sha256'])
+        self.assertNotIn('web/updates.css', bundle['sha256'])
+        for name in ('shared_announcements.py', 'update_notices.py'):
+            self.assertNotIn(name, bundle['sha256'])
         for name,digest in baseline['identity_sha256'].items():
             self.assertEqual(hashlib.sha256((ROOT/name).read_bytes()).hexdigest(),digest,name)
 

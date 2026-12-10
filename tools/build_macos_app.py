@@ -59,7 +59,7 @@ def make_app(arch, binary=None):
     (resources/'NativeSources.json').write_text(json.dumps(provenance(),indent=2)+'\n')
     run(['/usr/bin/codesign','--force','--sign','-','--timestamp=none',app]);run(['/usr/bin/codesign','--verify','--deep','--strict',app])
     (image/'Applications').symlink_to('/Applications',target_is_directory=True)
-    (image/'安装说明.txt').write_text(f'''连板档案 · 共享版 v{version} · 原生独立窗口
+    (image/'安装说明.txt').write_text(f'''连板档案 · 私人版 v{version} · 原生独立窗口
 
 将“连板档案.app”放进应用程序或 ~/Applications 后打开。
 本应用有自己的窗口、Dock 图标和菜单栏，启动不会打开外部浏览器。
