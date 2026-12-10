@@ -80,25 +80,153 @@ def _decode_plan(row, outcomes=()):
 
 def _cached_coverage(archive_path, day, codes):
     cache_path = Path(archive_path).resolve().parent / "intraday.sqlite3"
-    coverage = {code: {"auction": "missing", "minutes": "missing"} for code in codes}
+    coverage = {code: {
+        "auction": "missing",
+        "auction_process": {"status": "missing", "point_count": 0, "key_points": [], "points": [], "source": None, "fetched_at": None,
+                            "opening_complete": None, "unmatched_available": None, "note": "未缓存竞价过程"},
+        "minutes": "missing",
+        "minutes_detail": {"status": "missing", "point_count": 0, "source": None, "fetched_at": None,
+                            "open": None, "note": "未缓存个股分时"},
+        "price_feedback": {"status": "missing", "first_limit_up": None, "last_limit_up": None,
+                           "open_times": None, "source": None, "fetched_at": None},
+        "broken_board": {"status": "missing", "available": False, "present": False,
+                         "source": None, "fetched_at": None},
+        "related_board": {"status": "unavailable", "leaders": [], "helpers": [], "dropouts": [],
+                          "industry": None, "source": None,
+                          "note": "未按交易日保存题材归属及板块表现，无法核验同方向领涨、助攻和掉队股票。"},
+    } for code in codes}
     if not cache_path.is_file() or not codes:
         return coverage
     placeholders = ",".join("?" for _ in codes)
     uri = cache_path.as_uri() + "?mode=ro"
     with closing(sqlite3.connect(uri, uri=True)) as conn:
+        conn.row_factory = sqlite3.Row
         tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        columns = {table: {row[1] for row in conn.execute(f"PRAGMA table_info({table})")} for table in tables}
         if "auctions" in tables:
-            for code, status, fetched_at in conn.execute(
-                    f"SELECT code,status,fetched_at FROM auctions WHERE date=? AND code IN ({placeholders})",
-                    [day, *codes]):
-                coverage[code]["auction"] = status
-                coverage[code]["auction_fetched_at"] = fetched_at
+            fields = columns["auctions"]
+            selected = [field for field in ("code", "status", "points_json", "source", "fetched_at", "note") if field in fields]
+            for row in conn.execute(f"SELECT {','.join(selected)} FROM auctions WHERE date=? AND code IN ({placeholders})", [day, *codes]):
+                item = coverage[row["code"]]
+                item["auction"] = row["status"]
+                item["auction_fetched_at"] = row["fetched_at"] if "fetched_at" in fields else None
+                item["auction_detail"] = {
+                    "status": row["status"],
+                    "point_count": len(json.loads(row["points_json"])) if "points_json" in fields else None,
+                    "source": row["source"] if "source" in fields else None,
+                    "fetched_at": row["fetched_at"] if "fetched_at" in fields else None,
+                    "note": row["note"] if "note" in fields else None,
+                }
+                if "points_json" in fields:
+                    points = json.loads(row["points_json"])
+                    item["auction_detail"]["actual"] = next((point for point in points if point.get("time", "").startswith("09:25")), None)
         if "sessions" in tables:
-            for code, status, fetched_at in conn.execute(
-                    f"SELECT code,status,fetched_at FROM sessions WHERE date=? AND code IN ({placeholders})",
+            fields = columns["sessions"]
+            selected = [field for field in ("code", "status", "points_json", "source", "fetched_at", "note") if field in fields]
+            for row in conn.execute(f"SELECT {','.join(selected)} FROM sessions WHERE date=? AND code IN ({placeholders})", [day, *codes]):
+                points = json.loads(row["points_json"]) if "points_json" in fields else []
+                opening = next((point for point in points if point["time"] == "09:30"), None)
+                if opening is None:
+                    opening = next((point for point in points if "09:30" <= point["time"] <= "09:35"), None)
+                coverage[row["code"]]["minutes"] = row["status"]
+                coverage[row["code"]]["minutes_detail"] = {
+                    "status": row["status"], "point_count": len(points) if "points_json" in fields else None,
+                    "source": row["source"] if "source" in fields else None,
+                    "fetched_at": row["fetched_at"] if "fetched_at" in fields else None,
+                    "open": {"time": opening["time"], "price": opening["price"]} if opening else None,
+                    "note": row["note"] if "note" in fields else None,
+                }
+        if "auction_history" in tables:
+            for row in conn.execute(
+                    f"SELECT code,payload_json,checked_at,error FROM auction_history WHERE date=? AND code IN ({placeholders})",
                     [day, *codes]):
-                coverage[code]["minutes"] = status
-                coverage[code]["minutes_fetched_at"] = fetched_at
+                payload = json.loads(row["payload_json"])
+                points = payload.get("points", [])
+                opening_points = [point for point in points if point.get("kind") == "indicative" or point.get("time", "") < "09:25"]
+                selected_points = []
+                for index in (0, min(5, len(opening_points) - 1), len(opening_points) - 1):
+                    if opening_points and opening_points[index] not in selected_points:
+                        point = opening_points[index]
+                        selected_points.append({key: point[key] for key in (
+                            "time", "price", "matched_volume", "unmatched_volume", "unmatched_side") if key in point})
+                coverage[row["code"]]["auction_process"] = {
+                    "status": payload.get("status", "unknown"),
+                    "point_count": len(points), "key_points": selected_points,
+                    "points": [{key: point[key] for key in (
+                        "time", "price", "matched_volume", "unmatched_volume", "unmatched_side") if key in point}
+                        for point in opening_points],
+                    "source": payload.get("source"),
+                    "fetched_at": payload.get("fetched_at") or row["checked_at"],
+                    "opening_complete": payload.get("opening_complete"),
+                    "unmatched_available": payload.get("unmatched_available"),
+                    "note": payload.get("note") or row["error"] or "已缓存竞价过程",
+                    "error": row["error"] or None,
+                }
+        event_data = {}
+        peer_events = []
+        with closing(db.connect(archive_path)) as archive:
+            event_data = {row["code"]: dict(row) for row in archive.execute(
+                f"SELECT code,close,first_time,last_time,open_times FROM events WHERE date=? AND code IN ({placeholders})",
+                [day, *codes])}
+            peer_events = [dict(row) for row in archive.execute(
+                "SELECT code,name,industry,boards,first_time,close FROM events WHERE date=? AND industry IS NOT NULL AND industry!=''",
+                (day,))]
+        seal_cache = None
+        if "seal_times" in tables:
+            seal_cache = conn.execute("SELECT stocks_json,source,fetched_at FROM seal_times WHERE date=?", (day,)).fetchone()
+        if seal_cache:
+            seal_stocks = json.loads(seal_cache["stocks_json"])
+            for code in codes:
+                event = event_data.get(code)
+                supplement = seal_stocks.get(code)
+                if not event or not supplement or event["close"] is None or supplement.get("close") is None:
+                    continue
+                if round(float(event["close"]), 2) != round(float(supplement["close"]), 2):
+                    continue
+                feedback = coverage[code]["price_feedback"]
+                feedback.update(status="ok", source=seal_cache["source"], fetched_at=seal_cache["fetched_at"])
+                for field in ("first_limit_up", "last_limit_up", "open_times"):
+                    value = supplement.get({"first_limit_up": "first_time", "last_limit_up": "last_time"}.get(field, field))
+                    if value is not None:
+                        feedback[field] = value
+        for code, event in event_data.items():
+            feedback = coverage[code]["price_feedback"]
+            for target, source in (("first_limit_up", "first_time"), ("last_limit_up", "last_time"), ("open_times", "open_times")):
+                if feedback[target] is None and event[source] is not None:
+                    feedback[target] = event[source]
+                    feedback["status"] = "partial" if feedback["status"] == "missing" else feedback["status"]
+                    feedback["source"] = "当日涨停档案"
+        broken_codes = set()
+        if "broken_pools" in tables:
+            row = conn.execute("SELECT stocks_json,source,fetched_at FROM broken_pools WHERE date=?", (day,)).fetchone()
+            if row:
+                broken_codes = {item.get("code") for item in json.loads(row["stocks_json"])}
+                for code in codes:
+                    coverage[code]["broken_board"] = {
+                        "status": "available", "available": True, "present": code in broken_codes,
+                        "source": row["source"], "fetched_at": row["fetched_at"],
+                    }
+        peer_by_code = {row["code"]: row for row in peer_events}
+        for code in codes:
+            candidate = peer_by_code.get(code)
+            if not candidate or not candidate.get("industry"):
+                continue
+            peers = [row for row in peer_events if row["industry"] == candidate["industry"]]
+            limit_ups = [row for row in peers if row.get("boards", 0) > 0]
+            limit_ups.sort(key=lambda row: (-row["boards"], row.get("first_time") or "99:99:99", row["code"]))
+            top_board = max((row["boards"] for row in limit_ups), default=0)
+            leaders = [row for row in limit_ups if row["boards"] == top_board]
+            helpers = [row for row in limit_ups if row["code"] not in {item["code"] for item in leaders}]
+            dropouts = [row for row in peers if row["code"] in broken_codes and not row.get("boards")]
+            coverage[code]["related_board"] = {
+                "status": "partial" if not broken_codes else "available",
+                "industry": candidate["industry"],
+                "leaders": [{"code": row["code"], "name": row["name"], "boards": row["boards"], "first_time": row["first_time"]} for row in leaders],
+                "helpers": [{"code": row["code"], "name": row["name"], "boards": row["boards"], "first_time": row["first_time"]} for row in helpers],
+                "dropouts": [{"code": row["code"], "name": row["name"]} for row in dropouts],
+                "source": "所选日涨停档案行业字段" + ("、所选日炸板池" if broken_codes else ""),
+                "note": "同一所选日行业档案中的高板股列为领涨、其他涨停股列为助攻候选，炸板池同组股票列为掉队。题材关系与行业指数表现未取得。",
+            }
     return coverage
 
 

@@ -29,6 +29,18 @@
 .review-prior-candidate+.review-prior-candidate{margin-top:9px}
 .review-prior-candidate strong{font-size:10px}.review-prior-candidate p{margin:2px 0;color:var(--muted);font-size:9px;line-height:1.6;white-space:pre-wrap}
 .review-outcome{display:grid;gap:5px}.review-outcome label{font-size:9px;color:var(--muted)}.review-outcome button{justify-self:start}
+.review-evidence{margin-top:6px;border-top:1px solid var(--line);padding-top:5px;color:var(--muted);font-size:9px;line-height:1.6}
+.review-evidence summary{cursor:pointer;color:var(--ink);font-weight:500}
+.review-evidence-grid{display:grid;gap:2px;margin-top:5px}
+.review-evidence-grid p{margin:0!important}
+.review-evidence-grid strong{display:inline-block;min-width:84px;color:var(--ink);font-weight:500}
+.review-evidence-grid .review-evidence-note{white-space:normal}
+.review-auction-table-wrap{max-height:220px;overflow:auto;margin:4px 0;border:1px solid var(--line);border-radius:5px}
+.review-auction-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.review-auction-table th,.review-auction-table td{padding:3px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.review-auction-table th:first-child,.review-auction-table td:first-child{text-align:left}
+.review-auction-table th{position:sticky;top:0;background:var(--surface);color:var(--muted);font-weight:500}
+.review-evidence small{display:block;color:var(--muted);font-size:8px}
 .review-form-actions{display:flex;align-items:center;justify-content:flex-end;gap:12px;margin-top:12px}.review-form-actions>span{margin-right:auto;color:var(--muted);font-size:10px}
 .review-empty{margin:8px 0;color:var(--muted);font-size:10px;line-height:1.7}
 @media(max-width:900px){.review-prior-candidate{grid-template-columns:minmax(110px,.7fr) minmax(0,1.3fr)}.review-outcome{grid-column:1/-1;grid-template-columns:auto minmax(140px,1fr) auto;align-items:center}}

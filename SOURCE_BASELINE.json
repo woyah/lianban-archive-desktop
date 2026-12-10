@@ -62,7 +62,7 @@
     "web/fonts/OFL.txt": "1c05c68c34f9708415aada51f17e1b0092d2cea709bf4a94cd38114f9e73d7d9",
     "web/fonts/SOURCE.md": "59c7342b9060486786ac37f018f9f20d7f6cbf6763aaad1fe439086c02f7503c",
     "web/images/title-companions.jpg": "c69048e24698593955967ee22f2982235ee2b0fec1df9c67940f27a34f79dc67",
-    "web/index.html": "8ef32e45e1bc32735f33efefd6e7243574260191fc44aac6db1563805dfbf137",
+    "web/index.html": "24fe411df50038bc05d30f1a19c2f5d7f6b37c4f84fcb63d3b180d76931282ea",
     "web/intraday-compare.css": "2b58e96b2684a799f6d4cd36198db788de3f59c80beb779826682d02b815ddf4",
     "web/intraday-compare.js": "f0c3984d98522940971b37170c729ef0840078cf2583350c0b6813282de31955",
     "web/personal-preferences.js": "98807772dac5a9389838382dc2387acf152b08a71bbb93bce72ff1d3a3c15852",
@@ -80,12 +80,12 @@
     "industry_ebk_files.py": "2ab836e0696ac15a71522c53cd844bcbfb147c558026c0c0fe195a18852af4d0",
     "leader_auctions.py": "0cbee4fd7e1518268aa0c51c4bc6ca5d0929617591421df7a5202798b9c6f551",
     "leader_refresh.py": "b52da61a776fea1538a352e97098abee84859bd81e7cae3572352bb7c3b09efa",
-    "review.py": "39359232fe48f2b5e3b3b2a99f45fe8f187ffe9156e779436818f79402e251d4",
+    "review.py": "3ec7334c4ba8806f5f705ed927a1b0763b6b879502df98cc1899229aa96f20df",
     "market_context.py": "83dd81636a96433f127adffd7d463dd14f9c504164d76c80e108a3f55cb63fea",
-    "web/review.css": "e2c881540583533a9c8420f55e1a363a20ee776b9cfaebd4557608c30bd9085a",
-    "web/review.js": "0fcd3b7a241a0fb682eb0591dbf8c54f91cbfad3ce292cd785151b0724484ec3",
-    "docs/SHORT-TERM-REVIEW.md": "bb221538ce442c6eff5eb69ea3e0b6d29ed696ecf5b1d05821c4e8ced7e1af9b",
-    "docs/SHORT-TERM-REVIEW-TODO.md": "47d16d5736505c53bbdf8fd7e0d40d78025e5f8db25c0c5f581435a58765064f"
+    "web/review.css": "e62c9cf8f328e52595d6804206685f01e97b9904f09e38cd472934978565c645",
+    "web/review.js": "36b4a316539743b62719c71eea7ebbccf52c77db88a9bc08d1c81ec441670551",
+    "docs/SHORT-TERM-REVIEW.md": "2079ee5c6b2ce1de687d782244b49eb8098664f02ccbe5a4110c9b1e320c50f3",
+    "docs/SHORT-TERM-REVIEW-TODO.md": "00f015a1b31c537eb08f1635ff4765723a0e5e3bbbe2e8c60afccac30fa14241"
   },
   "excluded_personal_tables": [
     "stock_tag_overrides",
@@ -235,16 +235,16 @@
       "reason": "Shared v2026.12.07.14. Add the user-approved regional leaders view after limit-up details, ranking tied provincial maxima over the latest 30 archived trading days and the latest archived day. Use the local archive and current registered-province cache; do not include personal tables. Shared v2026.12.08.1: regional leaders follow the selected date for the trailing 30 trading days and the selected day; isolate date caches and ignore stale requests after date changes. Use the selected local live snapshot for provisional current leaders until confirmed; trailing history remains archive-only and live refresh invalidates the current result."
     },
     "review.py": {
-      "reason": "Add local pre-market plan storage, transaction-calendar matching, human-reviewed outcomes, and cached auction/minute coverage. Shared v2026.12.10."
+      "reason": "Add local pre-market plan storage, transaction-calendar matching, human-reviewed outcomes, and cached auction/minute coverage. Shared v2026.12.10. Extend next-session evidence with dated auction-process, opening, intraday, limit-up and broken-board cache coverage."
     },
     "market_context.py": {
       "reason": "Add opt-in, date-checked TDX index closing snapshots with local cache and explicit missing-source states. Shared v2026.12.10."
     },
     "web/review.js": {
-      "reason": "Add the date-page market context, plan editing, and manual next-session review. Shared v2026.12.10."
+      "reason": "Add the date-page market context, plan editing, and manual next-session review. Shared v2026.12.10. Show candidate-level auction, intraday and same-day industry-ladder evidence with explicit source and coverage states."
     },
     "web/review.css": {
-      "reason": "Style the integrated date-page review sections using the existing application design. Shared v2026.12.10."
+      "reason": "Style the integrated date-page review sections and expandable candidate evidence using the existing application design. Shared v2026.12.10."
     },
     "web/ui-theme.js": {
       "reason": "Remove the announcement control from generated BoardUI markup in the private edition.",
@@ -255,7 +255,7 @@
   "integration": {
     "development_parent": "daf77d6b537bc471732970a0afab849493bb6385",
     "main_parent": "4265bfac0f52a8bdfb6a0aa8cb61895bf87327f0",
-    "version": "2026.12.10",
+    "version": "2026.12.10.4",
     "unpublished": true,
     "shareholder_defaults": "Preserve developer defaults and explicit personal selections."
   }

@@ -33,6 +33,47 @@
     return `<article class="review-candidate" data-candidate-index="${index}"><div class="review-candidate-heading"><strong>候选 ${index + 1}</strong><button class="text-button" type="button" data-review-remove="${index}" ${readonly ? "disabled" : ""}>移除</button></div><div class="review-candidate-fields">${content}</div></article>`;
   }
 
+  function renderCandidateEvidence(coverage = {}) {
+    const auction = coverage.auction_detail || {};
+    const process = coverage.auction_process || {};
+    const minutes = coverage.minutes_detail || (typeof coverage.minutes === "object" ? coverage.minutes : {});
+    const price = coverage.price_feedback || {};
+    const broken = coverage.broken_board || {};
+    const related = coverage.related_board || {};
+    const label = value => ({
+      missing: "未缓存", unchecked: "未核查", unsupported_date: "来源不支持该日",
+      unavailable: "不可核验", error: "采集失败", partial: "部分", ok: "完整",
+      full_fields: "字段较完整", matched_only: "仅撮合", match_only: "仅撮合", available: "已取得",
+    }[value] || value || "未缓存");
+    const points = value => Number.isFinite(value) ? `${value} 点` : "—";
+    const minuteStatus = minutes.status || (typeof coverage.minutes === "string" ? coverage.minutes : "missing");
+    const opening = minutes.open ? `${minutes.open.time} ${minutes.open.price}` : "未取得";
+    const processPoints = (process.points || process.key_points || []).map(point => {
+      const unmatched = point.unmatched_volume === undefined ? "未提供未匹配量"
+        : `${point.unmatched_side === "buy" ? "买" : point.unmatched_side === "sell" ? "卖" : "无方向"}${point.unmatched_volume}股未匹配`;
+      return `<tr><td>${escapeHTML(point.time)}</td><td>${escapeHTML(point.price)}</td><td>${escapeHTML(point.matched_volume ?? "—")}</td><td>${escapeHTML(point.unmatched_volume ?? "未提供")}</td><td>${escapeHTML(point.unmatched_side === "buy" ? "买" : point.unmatched_side === "sell" ? "卖" : point.unmatched_side === "none" ? "无" : "未提供")}</td></tr>`;
+    }).join("");
+    const actual = auction.actual;
+    const actualText = actual ? `${actual.price} · ${actual.volume ?? "—"}股 · ${actual.amount ?? "—"}元` : "未缓存实际撮合明细";
+    const limitTimes = [price.first_limit_up && `首次封板 ${price.first_limit_up}`, price.last_limit_up && `末次封板 ${price.last_limit_up}`].filter(Boolean).join(" · ") || "封板时间未取得";
+    const opens = price.open_times === null || price.open_times === undefined ? "开板次数未取得" : `开板 ${price.open_times} 次`;
+    const brokenLabel = broken.available ? broken.present ? "在炸板池中" : "未列入当日炸板池" : "炸板池未缓存";
+    const names = rows => (rows || []).map(row => `${row.name} ${row.code}${row.boards ? ` ${row.boards}板` : ""}`).join("、") || "未取得";
+    const relatedLines = related.status === "unavailable" ? related.note || "同方向板块反馈未取得"
+      : `${related.industry || "行业未标注"} · 领涨 ${names(related.leaders)} · 助攻候选 ${names(related.helpers)} · 掉队 ${names(related.dropouts)}`;
+    return `<details class="review-evidence"><summary>竞价与盘中证据</summary><div class="review-evidence-grid">
+      <p><strong>竞价过程</strong>${escapeHTML(label(process.status))} · ${escapeHTML(points(process.point_count))}</p>
+      <div class="review-evidence-note"><strong>竞价过程点</strong>${processPoints ? `<details><summary>查看 ${escapeHTML(process.point_count)} 条时序快照</summary><div class="review-auction-table-wrap"><table class="review-auction-table"><thead><tr><th>时间</th><th>价格</th><th>匹配量（股）</th><th>未匹配量（股）</th><th>方向</th></tr></thead><tbody>${processPoints}</tbody></table></div></details><small>快照量变化可能来自委托新增、撮合或撤单，数据本身不能单独归因撤单。</small>` : "未取得竞价过程点"}</div>
+      <p><strong>09:25 实际撮合</strong>${escapeHTML(label(auction.status || coverage.auction))} · ${escapeHTML(actualText)}</p>
+      <p><strong>个股分时</strong>${escapeHTML(label(minuteStatus))} · ${escapeHTML(points(minutes.point_count))}</p>
+      <p><strong>开盘附近</strong>${escapeHTML(opening)}</p>
+      <p><strong>封板与开板</strong>${escapeHTML(limitTimes)} · ${escapeHTML(opens)}</p>
+      <p><strong>炸板池</strong>${escapeHTML(brokenLabel)}</p>
+      <p class="review-evidence-note"><strong>同方向板块</strong>${escapeHTML(relatedLines)}<br>${escapeHTML(related.note || "")}</p>
+      <p class="review-evidence-note">来源：${escapeHTML([process.source, auction.source, minutes.source, price.source, broken.source].filter(Boolean).join("、") || "无缓存来源")}。缺失项保持未取得。</p>
+    </div></details>`;
+  }
+
   function renderPrevious(plan, outcomeDate, editable) {
     if (!plan) return '<p class="review-empty">没有可关联的前一交易日预案。</p>';
     const candidates = (plan.candidates || []).map(candidate => {
@@ -40,8 +81,9 @@
       const options = `<option value="" ${outcome.status ? "" : "selected"}>选择判断</option>` + Object.entries(states).map(([value, label]) => `<option value="${value}" ${outcome.status === value ? "selected" : ""}>${label}</option>`).join("");
       const coverage = candidate.coverage || {};
       const coverageLabel = value => ({missing: "未缓存", ok: "已缓存", match_only: "仅撮合", partial: "部分", error: "采集失败", failed: "采集失败"}[value] || value || "未缓存");
-      const coverageText = `09:25竞价 ${coverageLabel(coverage.auction)} · 分时 ${coverageLabel(coverage.minutes)}`;
-      return `<article class="review-prior-candidate" data-outcome-code="${escapeHTML(candidate.code)}"><div><strong>${escapeHTML(candidate.name)} ${escapeHTML(candidate.code)}</strong><p>${escapeHTML(candidate.role)}</p><p>当日覆盖：${escapeHTML(coverageText)}</p></div><div><p>预期：${escapeHTML(candidate.expectation)}</p><p>确认：${escapeHTML(candidate.confirm)}</p><p>失效：${escapeHTML(candidate.invalidation)}</p><p>动作：${escapeHTML(candidate.action)}</p></div><div class="review-outcome"><label>次日判断</label><select data-outcome-status ${editable ? "" : "disabled"}>${options}</select><textarea data-outcome-evidence rows="2" maxlength="1000" placeholder="记录观察依据" ${editable ? "" : "disabled"}>${escapeHTML(outcome.evidence || "")}</textarea><button type="button" class="button secondary small" data-save-outcome="${escapeHTML(candidate.code)}" data-plan-date="${escapeHTML(plan.date)}" data-outcome-date="${escapeHTML(outcomeDate)}" ${editable ? "" : "disabled"}>保存核验</button></div></article>`;
+      const minuteStatus = coverage.minutes_detail?.status || (typeof coverage.minutes === "string" ? coverage.minutes : coverage.minutes?.status);
+      const coverageText = `09:25竞价 ${coverageLabel(coverage.auction)} · 分时 ${coverageLabel(minuteStatus)}`;
+      return `<article class="review-prior-candidate" data-outcome-code="${escapeHTML(candidate.code)}"><div><strong>${escapeHTML(candidate.name)} ${escapeHTML(candidate.code)}</strong><p>${escapeHTML(candidate.role)}</p><p>当日覆盖：${escapeHTML(coverageText)}</p>${renderCandidateEvidence(coverage)}</div><div><p>预期：${escapeHTML(candidate.expectation)}</p><p>确认：${escapeHTML(candidate.confirm)}</p><p>失效：${escapeHTML(candidate.invalidation)}</p><p>动作：${escapeHTML(candidate.action)}</p></div><div class="review-outcome"><label>次日判断</label><select data-outcome-status ${editable ? "" : "disabled"}>${options}</select><textarea data-outcome-evidence rows="2" maxlength="1000" placeholder="记录观察依据" ${editable ? "" : "disabled"}>${escapeHTML(outcome.evidence || "")}</textarea><button type="button" class="button secondary small" data-save-outcome="${escapeHTML(candidate.code)}" data-plan-date="${escapeHTML(plan.date)}" data-outcome-date="${escapeHTML(outcomeDate)}" ${editable ? "" : "disabled"}>保存核验</button></div></article>`;
     }).join("") || '<p class="review-empty">前一交易日预案没有候选股票。</p>';
     return `<section class="review-prior"><h4>${escapeHTML(plan.date)} 预案回看</h4><p>${escapeHTML(plan.thesis || "未填写市场判断")}</p>${candidates}</section>`;
   }
@@ -156,7 +198,7 @@
   }
 
   let page;
-  const api = {renderMarket, renderCandidate, renderPrevious, init, load: (...args) => page?.load(...args)};
+  const api = {renderMarket, renderCandidate, renderCandidateEvidence, renderPrevious, init, load: (...args) => page?.load(...args)};
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else window.ReviewFlow = api;
   if (typeof window !== "undefined" && window.document) page = init(window.document);
