@@ -950,6 +950,10 @@ body.boardui-preview .daily-ladder .stock-tag.ladder-attribute,body.boardui-prev
 .regional-leader-scope:before{content:"";display:block;width:5px;height:5px;border-radius:50%;background:currentColor}
 .regional-leader-scope.current{color:var(--red-dark)}
 .regional-leader-stocks{display:flex;flex-wrap:wrap;gap:9px;padding:9px 10px;border:1px solid #dfe4ec;border-radius:9px;background:#fcfcfb;min-height:60px;align-items:flex-start}
+.daily-ladder .regional-leader-stocks.daily-ladder-stocks{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));align-items:start;gap:12px;margin:0;padding:12px;list-style:none;min-width:0;border:0;background:transparent}
+.regional-leader-board-count{font-size:18px;line-height:1;color:var(--red);font-family:var(--mono);font-weight:650;font-variant-numeric:tabular-nums;text-align:right}
+.regional-leader-row.history .regional-leader-board-count{color:var(--blue)}
+.regional-leader-board-count small{display:block;margin-top:3px;color:var(--muted);font-family:var(--font);font-size:9px;font-weight:500}
 .regional-leader-card{flex:0 1 320px;min-width:0;max-width:100%;padding:11px;border:1px solid var(--line);border-radius:7px;background:var(--surface)}
 .regional-leader-stock{min-width:0;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:16px;align-items:center;text-decoration:none;color:inherit;border-radius:3px}
 .regional-leader-stock:hover strong{text-decoration:underline}

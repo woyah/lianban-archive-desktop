@@ -7,7 +7,7 @@
   <meta name="description" content="按交易日期查看 A 股涨跌停和板数，按股票检索连板档案。">
   <title>连板档案 · A 股复盘</title>
   <link rel="preload" href="/fonts/NotoSansSC-VF.woff2?v=20261017-1" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/styles.css?v=2026.12.09">
+  <link rel="stylesheet" href="/styles.css?v=2026.12.10.5">
   <link rel="stylesheet" href="/boardui-home.css?v=2026.12.09">
   <link rel="stylesheet" href="/intraday-compare.css?v=20261201-25">
   <link rel="stylesheet" href="/abnormal.css?v=2026.12.09">
@@ -19,7 +19,7 @@
   <script src="/abnormal.js?v=2026.12.09" defer></script>
   <link rel="stylesheet" href="/stock-card-charts.css?v=20261207.8">
   <script src="/stock-card-charts.js?v=20261208.2" defer></script>
-  <script src="/app.js?v=2026.12.10" defer></script>
+  <script src="/app.js?v=2026.12.10.5" defer></script>
   <script src="/intraday-compare.js?v=2026.12.09" defer></script>
   <script src="/review.js?v=2026.12.10.4" defer></script>
 </head>
@@ -134,10 +134,11 @@
 
       <div class="panel results-panel" id="date-results-panel">
         <div class="results-heading">
-          <div class="date-detail-tabs" id="date-detail-tabs" role="tablist" aria-label="涨跌停与地域连板明细">
+          <div class="date-detail-tabs" id="date-detail-tabs" role="tablist" aria-label="涨跌停、炸板与地域连板明细">
             <button type="button" id="date-detail-up" data-date-detail="up" role="tab" aria-selected="true" aria-label="涨停明细" aria-describedby="date-result-count-up" aria-controls="date-detail-panel" tabindex="0">涨停明细<span class="result-count" id="date-result-count-up">—</span></button>
             <button type="button" id="date-detail-region" data-date-detail="region" role="tab" aria-selected="false" aria-label="地域连板" aria-describedby="date-result-count-region" aria-controls="date-detail-panel" tabindex="-1">地域连板<span class="result-count" id="date-result-count-region">—</span></button>
             <button type="button" id="date-detail-down" data-date-detail="down" role="tab" aria-selected="false" aria-label="跌停明细" aria-describedby="date-result-count-down" aria-controls="date-detail-panel" tabindex="-1">跌停明细<span class="result-count" id="date-result-count-down">—</span></button>
+            <button type="button" id="date-detail-broken" data-date-detail="broken" role="tab" aria-selected="false" aria-label="炸板明细" aria-describedby="date-result-count-broken" aria-controls="date-detail-panel" tabindex="-1">炸板明细<span class="result-count" id="date-result-count-broken">—</span></button>
           </div>
           <details id="date-layout-picker" class="date-layout-picker"><summary>切换布局</summary><div class="grouping-switch" role="group" aria-label="切换布局"><button type="button" data-grouping="ladder" aria-pressed="true">连板天梯</button><button type="button" data-grouping="industry" aria-pressed="false">按行业</button><button type="button" data-grouping="region" aria-pressed="false">按地区</button><button type="button" data-grouping="pinyin" aria-pressed="false">按拼音</button><button type="button" data-grouping="code" aria-pressed="false" title="代码后四位同位置只差一位时以 X 标出，也支持共同数字分组">按代码</button></div></details>
         </div>

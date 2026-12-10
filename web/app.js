@@ -1,7 +1,7 @@
 "use strict";
 
 const $ = (id) => document.getElementById(id);
-const state = { meta: null, tab: "date", grouping: "ladder", excludeST: false, excludeGEM: false, excludeSTAR: true, excludeBSE: true, relationExcludeST: false, relationExcludeGEM: false, relationExcludeBSE: true, relationExcludeLatest: false, dateData: null, regionalLeaders: null, regionalLeadersError: "", stockData: null, selectedStock: null, suggestions: [], suggestionIndex: -1, retry: null, requests: {}, relationPeers: [], relationPeerCode: "", relationQuery: "", relationSort: "commonCount", relationSortDirection: "desc" };
+const state = { meta: null, tab: "date", grouping: "ladder", excludeST: false, excludeGEM: false, excludeSTAR: true, excludeBSE: true, relationExcludeST: false, relationExcludeGEM: false, relationExcludeBSE: true, relationExcludeLatest: false, dateData: null, dateBroken: null, regionalLeaders: null, regionalLeadersError: "", stockData: null, selectedStock: null, suggestions: [], suggestionIndex: -1, retry: null, requests: {}, relationPeers: [], relationPeerCode: "", relationQuery: "", relationSort: "commonCount", relationSortDirection: "desc" };
 const markets = { sh: "沪市主板", sz: "深市主板", gem: "创业板", star: "科创板", bj: "北交所", SH: "沪市主板", SZ: "深市主板", GEM: "创业板", STAR: "科创板", BJ: "北交所" };
 const icons = { search: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>', calendar: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M8 3v4m8-4v4m-8 7 2 2 4-4"/></svg>', arrow: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg>' };
 
@@ -1305,6 +1305,7 @@ async function refreshMeta() {
         state.regionalLeaders = null;
         state.regionalLeadersPending = false;
         if (state.tab === "date" && state.dateDetail === "region") void loadRegionalLeaders();
+        if (state.tab === "date" && state.dateDetail === "broken" && liveChanged) void loadDateBroken(String(getDateQuery()), true);
       }
       const closing = meta.closing_speed_update;
       const closingChanged = closing && closing.date === $("trade-date").value &&
@@ -1351,6 +1352,7 @@ async function loadDate({quiet = false} = {}) {
   if (!$("trade-date").value) {
     state.requests.date?.abort(); state.dateData = null; state.dateQuery = null; clearError(); setStats("date-stats");
     state.requests["date-down"]?.abort(); state.dateDown = null;
+    state.dateBroken = null;
     if (state.meta?.capabilities?.limit_down) renderDateDownMetric();
     renderHistoricalSimilarity();
     renderDateLeaders();
@@ -1359,6 +1361,7 @@ async function loadDate({quiet = false} = {}) {
     $("date-table-area").setAttribute("aria-busy", "false");
     $("date-result-count-up").textContent = "0";
     $("date-result-count-down").textContent = "—";
+    $("date-result-count-broken").textContent = "—";
     $("prev-date").disabled = true; $("next-date").disabled = true;
     $("date-provisional").hidden = true;
     $("date-subtitle").textContent = "选择交易日，查看涨跌停股票明细。";
@@ -1398,7 +1401,8 @@ async function loadDate({quiet = false} = {}) {
     updateURL();
   }
   if (state.meta?.capabilities?.limit_down) void loadDateDown(query, !quiet);
-  if (state.dateDetail === "region") void loadRegionalLeaders();
+    if (state.dateDetail === "region") void loadRegionalLeaders();
+    if (state.dateDetail === "broken") void loadDateBroken(String(getDateQuery()));
   try {
     state.dateLastReadAt = Date.now();
     const data = await requestDateWithNotes(`/api/date?${query}&sector=0`, "date", {reuse: true});
@@ -1490,7 +1494,7 @@ async function loadDate({quiet = false} = {}) {
     $("date-subtitle").textContent = "当日数据暂未读取成功";
     renderHistoricalSimilarity(null, "当日数据读取失败，暂无比较结果");
     renderDateLeaders(null, "当日数据读取失败，暂无排名");
-    if (state.dateDetail !== "down" && state.dateDetail !== "region") {
+    if (state.dateDetail !== "down" && state.dateDetail !== "region" && state.dateDetail !== "broken") {
       $("date-table-area").innerHTML = emptyHTML("未能加载这个交易日", "请检查本地服务或点击上方「重新加载」。", "calendar");
       $("date-table-area").setAttribute("aria-busy", "false");
     }
@@ -1673,7 +1677,7 @@ function renderDateStatus(data) {
     : data.live ? "盘中来源待更新 · 每分钟自动重试" : "";
   $("date-provisional").hidden = !data.provisional;
   $("date-subtitle").textContent = `${dateLabel(date)} · ${weekday}${freshness ? ` · ${freshness}` : ""}`;
-  if (state.dateDetail === "down" || state.dateDetail === "region") return;
+  if (state.dateDetail === "down" || state.dateDetail === "region" || state.dateDetail === "broken") return;
   $("date-coverage-note").textContent = freshness ? `${freshness} · 收盘后确认` : "仅供参考";
   $("date-coverage-note").title = data.provisional ? data.coverage_note : "";
 }
@@ -1681,6 +1685,35 @@ function renderDateStatus(data) {
 function currentDateDown() {
   const entry = state.dateDown;
   return entry && entry.query === String(getDateQuery()) ? entry : null;
+}
+
+function currentDateBroken() {
+  const entry = state.dateBroken;
+  return entry && entry.query === String(getDateQuery()) ? entry : null;
+}
+
+async function loadDateBroken(query = String(getDateQuery()), refresh = false) {
+  const previous = state.dateBroken?.query === query ? state.dateBroken : null;
+  if (previous?.pending || previous?.data && !refresh) { renderDateDetails(); return; }
+  const entry = state.dateBroken = previous || {query, data: null};
+  entry.pending = true;
+  entry.error = "";
+  renderDateDetails();
+  try {
+    const data = await request("/api/intraday/broken-pool", "date-broken-pool", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({date: $("trade-date").value})});
+    if (data && state.dateBroken === entry && query === String(getDateQuery())) entry.data = data;
+  } catch (error) {
+    if (state.dateBroken === entry && query === String(getDateQuery())) {
+      entry.error = error.message || "炸板名单暂时无法获取。";
+      try {
+        const cached = await request(`/api/intraday?date=${encodeURIComponent($("trade-date").value)}`, "date-broken-cache");
+        if (cached && state.dateBroken === entry && query === String(getDateQuery())) entry.data = {...cached, stale: true};
+      } catch { /* Keep the collection error visible when no cached pool can be read. */ }
+    }
+  } finally {
+    entry.pending = false;
+    if (state.dateBroken === entry && query === String(getDateQuery())) renderDateDetails();
+  }
 }
 
 function dateDownOverviewCount(data) {
@@ -1736,17 +1769,21 @@ async function loadDateDown(query, refresh = false) {
 function renderDateDetails(up = state.dateQuery === String(getDateQuery()) ? state.dateData : null) {
   const regional = state.dateDetail === "region";
   const down = state.dateDetail === "down";
+  const broken = state.dateDetail === "broken";
   const entry = down ? currentDateDown() : null;
+  const brokenEntry = broken ? currentDateBroken() : null;
   const regionalData = state.regionalLeadersDate === $("trade-date").value ? state.regionalLeaders : null;
-  const data = regional ? regionalData : down ? entry?.data : up;
+  const data = regional ? regionalData : down ? entry?.data : broken ? brokenEntry?.data : up;
   const rows = data?.rows || [];
   const area = $("date-table-area"), cover = $("date-coverage-note");
   const failedUp = !down && !regional && !data && state.dateFailureQuery === String(getDateQuery());
-  const loading = regional ? Boolean(state.regionalLeadersPending) : !data && Boolean(down ? entry?.pending : $("trade-date").value && !failedUp);
-  const total = down ? data?.stats?.total : data ? rows.length : null;
+  const loading = regional ? Boolean(state.regionalLeadersPending) : !data && Boolean(down ? entry?.pending : broken ? brokenEntry?.pending : $("trade-date").value && !failedUp);
+  const brokenRows = broken ? rows.filter(row => row.stock_type === "broken") : [];
+  const total = down ? data?.stats?.total : broken ? data ? brokenRows.length : null : data ? rows.length : null;
   const label = !down ? "涨停" : data?.source_excludes_st && !state.excludeST ? "非 ST 跌停" : "跌停";
   $("date-result-count-up").textContent = numberValue(up ? dailyLadderRows(up.rows || []).length : null);
   $("date-result-count-region").textContent = numberValue(regionalData ? filteredRegionalLeaderGroups(regionalData).length : null);
+  $("date-result-count-broken").textContent = numberValue(brokenEntry?.data ? (brokenEntry.data.rows || []).filter(row => row.stock_type === "broken").length : null);
   area.setAttribute("aria-busy", String(loading));
   if (down && loading && state.renderedDownDate === $("trade-date").value) return;
   state.renderedDownDate = down && data ? $("trade-date").value : null;
@@ -1759,9 +1796,14 @@ function renderDateDetails(up = state.dateQuery === String(getDateQuery()) ? sta
     cover.textContent = [data?.provisional ? "盘中暂定" : "", time && data?.provisional ? `获取于 ${time}` : "",
       data?.stale ? "保留上次记录" : "", data?.coverage_note].filter(Boolean).join(" · ") || "仅供参考";
     cover.title = "";
+  } else if (broken) {
+    const pool = data?.broken_pool || {};
+    const time = pool.fetched_at?.slice(11, 19);
+    cover.textContent = [pool.source || "炸板池", time ? `采集于 ${time}` : "", brokenEntry?.error || ""].filter(Boolean).join(" · ") || "炸板名单尚未采集";
+    cover.title = "收盘时仍未封板的当日触板股票";
   } else if (up) renderDateStatus(up);
   else { cover.textContent = "仅供参考"; cover.title = ""; }
-  cover.classList.toggle("warning", regional ? Boolean(state.regionalLeadersError) : down ? total == null || Boolean(data?.stale || data?.unverified_boards)
+  cover.classList.toggle("warning", regional ? Boolean(state.regionalLeadersError) : broken ? total == null || Boolean(brokenEntry?.error) : down ? total == null || Boolean(data?.stale || data?.unverified_boards)
     : !rows.length || ["partial", "incomplete"].includes(state.meta?.coverage?.status));
   const suspendedRows = down ? [] : data?.suspended_rows || [];
   const day = data?.date || $("trade-date").value;
@@ -1771,17 +1813,18 @@ function renderDateDetails(up = state.dateQuery === String(getDateQuery()) ? sta
     return;
   }
   state.tierRefreshPending = false;
-  const options = {highlightLatest: !down && !data?.provisional, limitDown: down, suspendedRows, day, tierNotes: data?.tier_notes, firstBoardNotes: data?.first_board_notes};
+  const options = {highlightLatest: !down && !broken && !data?.provisional, limitDown: down, ladderCards: down, suspendedRows, day, tierNotes: data?.tier_notes, firstBoardNotes: data?.first_board_notes};
   const grouped = down || state.grouping && state.grouping !== "ladder";
   const filteredRows = down ? rows : dailyLadderRows(rows);
   const filteredSuspended = down ? [] : dailyLadderRows(suspendedRows);
   const layoutPicker = $("date-layout-picker");
-  if (layoutPicker) layoutPicker.hidden = regional;
+  if (layoutPicker) layoutPicker.hidden = regional || broken;
   document.querySelectorAll("[data-grouping]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.grouping === (state.grouping || "ladder"))));
-  area.innerHTML = loading ? loadingHTML() : regional ? renderRegionalLeaders(data)
-    : rows.length || suspendedRows.length ? (grouped
-      ? `${down ? "" : renderDailyLadderFilters(dailyLadderRows([...rows, ...suspendedRows], {}))}${renderIndustryColumns(filteredRows, data.tag_board_counts, {...options, suspendedRows: filteredSuspended, noteRows: [...rows, ...suspendedRows]})}`
-      : renderDailyLadder(rows, options))
+  area.innerHTML = loading ? loadingHTML() : broken && brokenEntry?.error && !data ? emptyHTML("炸板名单暂时无法获取", brokenEntry.error, "calendar") : regional ? renderRegionalLeaders(data)
+    : broken ? brokenRows.length ? renderDateEventCards(brokenRows, day, "broken", "当日炸板") : emptyHTML("没有炸板记录", data ? "数据源未返回当日炸板股票。" : "正在获取所选日期的炸板名单。", "calendar")
+    : rows.length || suspendedRows.length ? grouped
+      ? `${down ? '<div class="daily-ladder date-down-ladder">' : renderDailyLadderFilters(dailyLadderRows([...rows, ...suspendedRows], {}))}${renderIndustryColumns(filteredRows, data.tag_board_counts, {...options, suspendedRows: filteredSuspended, noteRows: [...rows, ...suspendedRows]})}${down ? "</div>" : ""}`
+      : renderDailyLadder(rows, options)
     : failedUp ? emptyHTML("未能加载这个交易日", "请检查本地服务或点击上方「重新加载」。", "calendar")
     : emptyHTML(!$("trade-date").value ? "请选择查询日期" : down && total == null ? "暂无可用跌停数据" : `没有符合条件的${label}记录`,
       data?.coverage_note || (down ? "选择交易日查看跌停明细。" : "这个日期可能不是交易日、尚未收录，或没有满足当前筛选条件的股票。"), "calendar");
@@ -1790,7 +1833,12 @@ function renderDateDetails(up = state.dateQuery === String(getDateQuery()) ? sta
     const chartRows = regional ? [...(data?.history || []), ...(data?.current || [])].flatMap(group => group.rows || []) : down ? [] : rows;
     StockCardCharts.mount(area, regional ? data?.current_date : down ? "" : data?.date, chartRows, requestMinuteData, state.meta?.minute_dates || []);
   }
-  if (!down && !regional && data) void loadDailyLadderIndustries(area);
+  if (!down && !broken && !regional && data) void loadDailyLadderIndustries(area);
+}
+
+function renderDateEventCards(rows, day, type, heading) {
+  const cards = rows.map(row => renderStockCard({...row, limit_down: type === "down" || row.limit_down}, {highlightLatest: false, ladder: true})).join("");
+  return `<div class="daily-ladder"><div class="daily-ladder-summary"><span>${escapeHTML(heading)} · <strong>${numberValue(rows.length)}</strong> 只</span></div><section class="daily-ladder-tier" aria-label="${escapeHTML(heading)}"><header class="daily-ladder-tier-heading"><h3>${escapeHTML(heading)}</h3></header><ul class="daily-ladder-stocks">${cards}</ul></section></div>`;
 }
 
 function regionalLeaderGroups(data) {
@@ -1825,12 +1873,15 @@ function renderRegionalLeaderFilter(data) {
 }
 
 function regionalLeaderStockHTML(row) {
-  return `<article class="regional-leader-card" data-card-code="${escapeHTML(row.code)}" data-card-date="${escapeHTML(row.date)}"><a class="regional-leader-stock" data-stock-detail-link href="${escapeHTML(stockDetailHref(row.date, row.code))}" title="打开${escapeHTML(row.name)}的${escapeHTML(dateLabel(row.date))}档案"><span><strong>${escapeHTML(row.name)}</strong><small>${escapeHTML(row.code)} · ${escapeHTML(dateLabel(row.date))}</small></span><b>${numberValue(row.boards)}<small>板</small></b></a></article>`;
+  const tags = (Array.isArray(row.tags) ? row.tags : []).map(tag => `<span class="stock-tag">${escapeHTML(tag)}</span>`).join("") || '<span class="stock-tag-empty">暂无标签</span>';
+  const initials = String(row.initials || "").toUpperCase();
+  const location = regionLabel({registered_province: row.province || row.registered_province});
+  return `<li class="industry-stock daily-ladder-stock" data-card-code="${escapeHTML(row.code)}" data-card-date="${escapeHTML(row.date)}" data-ladder-cohorts="[]" data-ladder-tags="${escapeHTML(JSON.stringify(row.tags || []))}" data-ladder-region="${escapeHTML(row.province || row.registered_province ? location : "")}" data-ladder-initials="${escapeHTML(initials)}"><div class="industry-stock-top"><a class="stock-name-button" data-stock-detail-link href="${escapeHTML(stockDetailHref(row.date, row.code))}" title="打开${escapeHTML(row.name)}的${escapeHTML(dateLabel(row.date))}档案">${escapeHTML(row.name)}</a><time class="stock-first-time" datetime="${escapeHTML(row.first_time || "")}" title="首次涨停时间：${escapeHTML(row.first_time || "暂缺")}">${escapeHTML(row.first_time || "—")}</time><strong class="regional-leader-board-count">${numberValue(row.boards)}<small>板</small></strong></div><div class="industry-stock-meta"><span class="row-stock-code">${escapeHTML(row.code)}</span><span class="stock-initials" title="股票名称首字母：${escapeHTML(initials || "暂未获取")}">${escapeHTML(initials || "—")}</span>${row.province || row.registered_province ? `<span class="ladder-attribute stock-location">${escapeHTML(location)}</span>` : ""}</div><div class="daily-ladder-tags"><div class="stock-tags">${tags}</div></div><div class="stock-note-row">暂无备注</div></li>`;
 }
 
 function renderRegionalLeaderScope(scope, group, emptyText) {
   const rows = group?.rows || [];
-  return `<div class="regional-leader-row ${scope}"><span class="regional-leader-scope ${scope}">${scope === "history" ? "近 30 个交易日" : "当前连板"}</span><div class="regional-leader-stocks">${rows.length ? rows.map(regionalLeaderStockHTML).join("") : `<span class="regional-leader-empty">${escapeHTML(emptyText)}</span>`}</div></div>`;
+  return `<div class="regional-leader-row ${scope}"><span class="regional-leader-scope ${scope}">${scope === "history" ? "近 30 个交易日" : "当前连板"}</span>${rows.length ? `<ul class="regional-leader-stocks daily-ladder-stocks">${rows.map(regionalLeaderStockHTML).join("")}</ul>` : `<div class="regional-leader-stocks"><span class="regional-leader-empty">${escapeHTML(emptyText)}</span></div>`}</div>`;
 }
 
 function renderRegionalLeaders(data) {
@@ -1848,7 +1899,7 @@ function renderRegionalLeaders(data) {
     const codes = new Set([...(region.history?.rows || []), ...(region.current?.rows || [])].map(row => row.code));
     return `<section class="regional-leader-region" aria-label="${escapeHTML(label)}地域连板"><header><strong>${escapeHTML(label)}</strong><span>${region.history && region.current ? "2" : "1"} 个口径 · ${codes.size} 只股票</span></header><div class="regional-leader-region-body">${renderRegionalLeaderScope("history", region.history, "近 30 个交易日暂无记录")}${renderRegionalLeaderScope("current", region.current, "当前暂无连板记录")}</div></section>`;
   }).join("");
-  return `<div class="regional-leaders"><header class="regional-leaders-heading"><div><h3>地域连板</h3><p>按所选日期展示当天及截至当天近 30 个交易日的最高连板股票，并列时全部显示。近 30 日仅统计已归档记录。</p></div><span>${escapeHTML(historyHint)} · ${escapeHTML(currentHint)}</span></header>${renderRegionalLeaderFilter(data)}<div id="regional-leader-results" class="regional-leader-grid">${frames || `<p class="regional-leader-empty">${state.regionalLeaderRegion ? "所选地域在这个范围内暂无记录，可切换地域或清空筛选。" : "这个范围内暂无可统计的涨停记录。"}</p>`}</div></div>`;
+  return `<div class="regional-leaders daily-ladder"><header class="regional-leaders-heading"><div><h3>地域连板</h3><p>按所选日期展示当天及截至当天近 30 个交易日的最高连板股票，并列时全部显示。近 30 日仅统计已归档记录。</p></div><span>${escapeHTML(historyHint)} · ${escapeHTML(currentHint)}</span></header>${renderRegionalLeaderFilter(data)}<div id="regional-leader-results" class="regional-leader-grid">${frames || `<p class="regional-leader-empty">${state.regionalLeaderRegion ? "所选地域在这个范围内暂无记录，可切换地域或清空筛选。" : "这个范围内暂无可统计的涨停记录。"}</p>`}</div></div>`;
 }
 
 async function loadRegionalLeaders() {
@@ -1970,9 +2021,10 @@ function compareStockFirstTime(a, b) {
   return stockSortTime(a).localeCompare(stockSortTime(b)) || String(a.code).localeCompare(String(b.code));
 }
 
-function renderHierarchyStockGroups(rows, roots, highlightLatest) {
+function renderHierarchyStockGroups(rows, roots, highlightLatest, {ladderCards = false} = {}) {
+  const cardOptions = {highlightLatest, ladder: ladderCards};
   if (!Array.isArray(roots)) roots = [roots];
-  if (!roots.some(root => tagHierarchy().parentKeys.has(root.toLocaleLowerCase()))) return `<ul class="industry-stock-list">${[...rows].sort(compareStockFirstTime).map(row => renderStockCard(row, {highlightLatest})).join("")}</ul>`;
+  if (!roots.some(root => tagHierarchy().parentKeys.has(root.toLocaleLowerCase()))) return `<ul class="industry-stock-list">${[...rows].sort(compareStockFirstTime).map(row => renderStockCard(row, cardOptions)).join("")}</ul>`;
   const rootKeys = new Set(roots.map(root => root.toLocaleLowerCase()));
   const groups = new Map();
   rows.forEach(row => {
@@ -2000,7 +2052,7 @@ function renderHierarchyStockGroups(rows, roots, highlightLatest) {
       const ancestors = tagAncestors(tag).reverse().slice(roots.length > 1 ? 0 : 1);
       return `${ancestors.length ? `<small>${escapeHTML(ancestors.join(" / "))} / </small>` : ""}${industryColumnHeading([tag], canManageTags(), {compact: true})}`;
     }).join('<span class="matrix-label-divider" aria-hidden="true"> / </span>')}<small>${boardStockCount(stocks, `${stocks.length} 只`)}</small></header>`;
-    return `<section class="matrix-tag-subgroup" data-child-tag="${escapeHTML(name)}">${heading}<ul class="industry-stock-list">${stocks.map(row => renderStockCard(row, {highlightLatest})).join("")}</ul></section>`;
+    return `<section class="matrix-tag-subgroup" data-child-tag="${escapeHTML(name)}">${heading}<ul class="industry-stock-list">${stocks.map(row => renderStockCard(row, cardOptions)).join("")}</ul></section>`;
   }).join("");
 }
 
@@ -2217,7 +2269,7 @@ function renderStockCard(row, {highlightLatest = true, detailDate = "", leaderRa
   const blacklisted = row.blacklisted === true;
   const initials = nameInitials(row);
   const archiveEntry = row.archived !== false;
-  const direction = row.limit_down ? "跌停" : "涨停";
+  const direction = row.stock_type === "broken" ? "炸板" : row.limit_down ? "跌停" : "涨停";
   const stockName = !archiveEntry ? `<strong>${escapeHTML(textValue(row.name))}</strong>` : detailDate
     ? `<a class="stock-name-button" data-stock-detail-link href="${escapeHTML(stockDetailHref(detailDate, row.code))}" target="_blank" rel="noopener noreferrer" title="在新标签页查看股票详情">${escapeHTML(textValue(row.name))}</a>`
     : `<button type="button" class="stock-name-button" data-stock-code="${escapeHTML(row.code)}" data-stock-name="${escapeHTML(row.name)}">${escapeHTML(textValue(row.name))}</button>`;
@@ -2225,9 +2277,10 @@ function renderStockCard(row, {highlightLatest = true, detailDate = "", leaderRa
   const seal = row.horizontal_seal;
   const sealBadge = seal ? `<span class="stock-horizontal-seal" title="${escapeHTML(`${seal.start} 至收盘，封单量波动 ${seal.variation_pct}%`)}">疑似横单</span>` : "";
   const lastLimitDownTime = row.limit_down && !row.first_time ? row.last_time : null;
-  const time = escapeHTML(row.first_time || lastLimitDownTime || "");
-  const timeLabel = lastLimitDownTime ? "最后跌停" : `首次${direction}`;
-  const timeHTML = closingRate ? `<span class="stock-closing-rate">${escapeHTML(closingRate)}</span>` : showFirstTime && !row.suspended ? `<time class="stock-first-time"${time ? ` datetime="${time}"` : ""} title="${time ? `${timeLabel}时间：${time}` : `${timeLabel}时间暂缺`}">${lastLimitDownTime ? "末封 " : ""}${time || "—"}</time>` : "";
+  const lastBrokenTime = row.stock_type === "broken" ? row.broken_time : null;
+  const time = escapeHTML(lastBrokenTime || row.first_time || lastLimitDownTime || "");
+  const timeLabel = lastBrokenTime ? "最后炸板" : lastLimitDownTime ? "最后跌停" : `首次${direction}`;
+  const timeHTML = closingRate ? `<span class="stock-closing-rate">${escapeHTML(closingRate)}</span>` : showFirstTime && !row.suspended ? `<time class="stock-first-time"${time ? ` datetime="${time}"` : ""} title="${time ? `${timeLabel}时间：${time}` : `${timeLabel}时间暂缺`}">${lastBrokenTime ? "末炸 " : lastLimitDownTime ? "末封 " : ""}${time || "—"}</time>` : "";
   const tagList = tags.map(tag => ladder ? renderDailyLadderTag(tag) : `<span class="stock-tag">${escapeHTML(tag)}</span>`).join("")
     || '<span class="stock-tag-empty">暂无标签</span>';
   const editTags = archiveEntry && !detailDate && canEditTags()
@@ -2235,7 +2288,7 @@ function renderStockCard(row, {highlightLatest = true, detailDate = "", leaderRa
   const tagSection = ladder
     ? `<div class="daily-ladder-tags"><div class="stock-tags">${tagList}</div>${editTags}<div class="daily-ladder-ths" title="同花顺 F10 当前行业归属">同花顺行业 <span data-ths-industry-code="${escapeHTML(row.code)}"><span class="stock-tag-empty">读取中…</span></span></div></div>`
     : `<div class="stock-tags">${tagsHTML}${editTags}</div>`;
-  return `<li class="industry-stock ${marker ? "latest-limit-up" : ""}${blacklisted ? " blacklisted-stock" : ""}${leaderRank !== null ? " date-leader-stock" : ""}${ladder ? " daily-ladder-stock" : ""}"${ladder ? ` data-ladder-cohorts="${escapeHTML(JSON.stringify((row.first_board_cohorts || []).map(cohort => cohort.date)))}" data-ladder-tags="${escapeHTML(JSON.stringify(dailyLadderTags(row)))}" data-ladder-region="${escapeHTML(row.registered_province ? location : "")}" data-ladder-initials="${escapeHTML(initials)}"` : ""} data-card-code="${escapeHTML(row.code)}"${canHighlight ? " data-highlight-latest" : ""}><div class="industry-stock-top">${leaderRank !== null ? `<span class="date-leader-rank">${leaderRank}</span>` : ""}${stockName}${detailDate || !archiveEntry ? "" : renderShareholderIcon(row)}${row.has_convertible_bond === true ? '<span class="stock-blacklist-badge stock-bond-badge" aria-label="可转债正股" title="可转债正股">债</span>' : ""}${blacklisted ? '<span class="stock-blacklist-badge">黑名单</span>' : ""}${timeHTML}</div>${marker}<div class="industry-stock-meta"><span class="row-stock-code">${escapeHTML(row.code)}</span><span class="stock-initials" title="股票名称首字母：${escapeHTML(initials || "暂未获取")}">${ladder && initials ? [...initials].map(letter => dailyLadderAttribute("pinyin", letter, "ladder-initial")).join("") : escapeHTML(initials || "—")}</span>${marketCaps}${ladder && row.registered_province ? dailyLadderAttribute("region", location, "stock-location") : ""}</div>${ladder ? `<div class="daily-ladder-pinyin-groups">${pinyinGroups.filter(([token]) => initials.includes(token)).map(([token]) => dailyLadderAttribute("pinyin", token, "ladder-pinyin-group")).join("")}</div>` : ""}${ladder ? renderFirstBoardCohorts(row) : ""}${leaderDetail ? `<div class="date-leader-detail">${leaderDetail}</div>` : ""}${sealBadge}${row.suspended ? renderSuspensionNote(row) : ""}${tagSection}${archiveEntry ? `<div class="stock-note-row" data-note-code="${escapeHTML(row.code)}">${note}</div>` : ""}</li>`;
+  return `<li class="industry-stock ${marker ? "latest-limit-up" : ""}${blacklisted ? " blacklisted-stock" : ""}${leaderRank !== null ? " date-leader-stock" : ""}${ladder ? " daily-ladder-stock" : ""}"${ladder ? ` data-ladder-cohorts="${escapeHTML(JSON.stringify((row.first_board_cohorts || []).map(cohort => cohort.date)))}" data-ladder-tags="${escapeHTML(JSON.stringify(dailyLadderTags(row)))}" data-ladder-region="${escapeHTML(row.registered_province ? location : "")}" data-ladder-initials="${escapeHTML(initials)}"` : ""} data-card-code="${escapeHTML(row.code)}"${canHighlight ? " data-highlight-latest" : ""}${detailDate ? ` data-card-date="${escapeHTML(detailDate)}"` : ""}><div class="industry-stock-top">${leaderRank !== null ? `<span class="date-leader-rank">${leaderRank}</span>` : ""}${stockName}${detailDate || !archiveEntry ? "" : renderShareholderIcon(row)}${row.has_convertible_bond === true ? '<span class="stock-blacklist-badge stock-bond-badge" aria-label="可转债正股" title="可转债正股">债</span>' : ""}${blacklisted ? '<span class="stock-blacklist-badge">黑名单</span>' : ""}${timeHTML}</div>${marker}<div class="industry-stock-meta"><span class="row-stock-code">${escapeHTML(row.code)}</span><span class="stock-initials" title="股票名称首字母：${escapeHTML(initials || "暂未获取")}">${ladder && initials ? [...initials].map(letter => dailyLadderAttribute("pinyin", letter, "ladder-initial")).join("") : escapeHTML(initials || "—")}</span>${marketCaps}${ladder && row.registered_province ? dailyLadderAttribute("region", location, "stock-location") : ""}</div>${ladder ? `<div class="daily-ladder-pinyin-groups">${pinyinGroups.filter(([token]) => initials.includes(token)).map(([token]) => dailyLadderAttribute("pinyin", token, "ladder-pinyin-group")).join("")}</div>` : ""}${ladder ? renderFirstBoardCohorts(row) : ""}${leaderDetail ? `<div class="date-leader-detail">${leaderDetail}</div>` : ""}${sealBadge}${row.suspended ? renderSuspensionNote(row) : ""}${tagSection}${archiveEntry ? `<div class="stock-note-row" data-note-code="${escapeHTML(row.code)}">${note}</div>` : ""}</li>`;
 }
 
 function renderSuspensionNote(row) {
@@ -2568,7 +2621,7 @@ function industryColumnKey(labels) {
   return JSON.stringify([...labels].sort());
 }
 
-function renderIndustryColumns(rows, dailyTagBoards = null, {highlightLatest = true, limitDown = false, suspendedRows = [], day, tierNotes = {}, firstBoardNotes = {}, noteRows = null} = {}) {
+function renderIndustryColumns(rows, dailyTagBoards = null, {highlightLatest = true, limitDown = false, ladderCards = false, suspendedRows = [], day, tierNotes = {}, firstBoardNotes = {}, noteRows = null} = {}) {
   if (suspendedRows.length) {
     rows = [...rows, ...suspendedRows];
     if (dailyTagBoards) dailyTagBoards = industryTagBoardCounts(suspendedRows, dailyTagBoards);
@@ -2600,7 +2653,7 @@ function renderIndustryColumns(rows, dailyTagBoards = null, {highlightLatest = t
       const sortable = !regional && !matchingMode && matching.length && labels.some(root => tagHierarchy().parentKeys.has(root.toLocaleLowerCase()));
       const sortLabel = flat ? "默认排序" : "按细分排序";
       const sortButton = sortable ? `<button type="button" class="matrix-sort-toggle" data-industry-sort="${escapeHTML(sortKey)}" aria-label="${sortLabel}" title="${sortLabel}" aria-pressed="${flat}"><svg class="matrix-sort-grouped" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16m0-12h4m-4 8h4M12 5h8M12 9h8M12 15h8M12 19h8"/></svg><svg class="matrix-sort-flat" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v14m-3-3 3 3 3-3M11 5h10M11 12h7M11 19h4"/></svg></button>` : "";
-      const content = matching.length ? (!regional && !matchingMode && !flat ? renderHierarchyStockGroups(matching, labels, highlightLatest) : `<ul class="industry-stock-list">${matching.map(row => renderStockCard(row, {highlightLatest})).join("")}</ul>`) : '<div class="matrix-empty" aria-label="本组没有这个板数的股票">—</div>';
+      const content = matching.length ? (!regional && !matchingMode && !flat ? renderHierarchyStockGroups(matching, labels, highlightLatest, {ladderCards}) : `<ul class="industry-stock-list">${matching.map(row => renderStockCard(row, {highlightLatest, ladder: ladderCards})).join("")}</ul>`) : '<div class="matrix-empty" aria-label="本组没有这个板数的股票">—</div>';
       const suspended = matching.filter(row => row.suspended).length;
       const count = boardStockCount(matching, `${matching.length} 只股票`);
       const groupCountHTML = suspended ? count : `${matching.length}<small>只</small>`;
@@ -6587,7 +6640,7 @@ $("date-detail-tabs").addEventListener("click", event => {
     tab.tabIndex = active ? 0 : -1;
   }
   $("date-detail-panel").setAttribute("aria-labelledby", button.id);
-  if (state.dateDetail === "region") loadRegionalLeaders(); else renderDateDetails();
+  if (state.dateDetail === "region") loadRegionalLeaders(); else if (state.dateDetail === "broken") loadDateBroken(); else renderDateDetails();
 });
 $("date-detail-tabs").addEventListener("keydown", event => {
   const tab = event.target.closest("[data-date-detail]");

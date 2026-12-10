@@ -41,17 +41,17 @@ assert.doesNotMatch(frames[0], /粤桂股份|广百股份|拓日新能/);
 assert.match(frames[1], /广东[\s\S]*粤桂股份[\s\S]*广百股份[\s\S]*拓日新能/);
 assert.equal((html.match(/class="regional-leader-scope history"/g) || []).length, 2);
 assert.equal((html.match(/class="regional-leader-scope current"/g) || []).length, 2);
-assert.match(html, /闽发铝业<\/strong>[\s\S]*2026\.11\.28/);
-assert.match(html, /华映科技<\/strong>[\s\S]*2026\.12\.05/);
+assert.match(html, /闽发铝业<\/a>[\s\S]*2026\.11\.28/);
+assert.match(html, /华映科技<\/a>[\s\S]*2026\.12\.05/);
 assert.match(html, /近 30 个交易日/);
 assert.match(html, /当前连板 2026\.12\.05/);
 assert.match(context.renderRegionalLeaders({...data, provisional: true}), /当前连板 2026\.12\.05 · 盘中暂定/);
 assert.match(html, /href="\?date=2026-11-28&amp;code=002578"/);
 assert.match(html, /href="\?date=2026-12-05&amp;code=000536"/);
-assert.match(html, /<article class="regional-leader-card" data-card-code="002578" data-card-date="2026-11-28"><a/);
-assert.match(html, /<article class="regional-leader-card" data-card-code="000536" data-card-date="2026-12-05"><a/);
-assert.match(frames[0], /<b>6<small>板/);
-assert.match(frames[0], /<b>4<small>板/);
+assert.match(html, /<li class="industry-stock daily-ladder-stock" data-card-code="002578" data-card-date="2026-11-28"/);
+assert.match(html, /<li class="industry-stock daily-ladder-stock" data-card-code="000536" data-card-date="2026-12-05"/);
+assert.match(frames[0], /<strong class="regional-leader-board-count">6<small>板/);
+assert.match(frames[0], /<strong class="regional-leader-board-count">4<small>板/);
 assert.match(frames[1], /3 只股票/);
 assert.equal(JSON.stringify(data), original, "rendering leaves archive objects unchanged");
 
@@ -76,7 +76,7 @@ assert.equal(JSON.stringify(data), original, "filters never rewrite regional res
 const sameStock = {...data, history: [data.history[0]], current: [data.history[0]]};
 const sameHTML = context.renderRegionalLeaders(sameStock);
 assert.equal((sameHTML.match(/class="regional-leader-region"/g) || []).length, 1);
-assert.equal((sameHTML.match(/class="regional-leader-stock"/g) || []).length, 2,
+assert.equal((sameHTML.match(/class="industry-stock daily-ladder-stock"/g) || []).length, 2,
   "a stock leading both scopes retains both dated results");
 assert.match(sameHTML, /2 个口径 · 1 只股票/);
 const pastOnly = context.renderRegionalLeaders({...data, current: []});

@@ -20,12 +20,13 @@ rows[0].first_board_cohorts=[firstBoardCohort];
 rows[2].first_board_cohorts=[firstBoardCohort];
 const hierarchy=[{name:'电网设备',parent:'电力'}];
 const data={date:'2026-12-04',rows,suspended_rows:[suspended],stats:{total:5,first_boards:1,consecutive:4,max_boards:5},suspension_status:'ok',sector_pending:false};
-const meta={latest_date:'2026-12-05',latest_limit_ups:[{code:'000002',boards:4}],dates:['2026-12-04','2026-12-05'],minute_dates:['2026-12-04','2026-12-05'],available_start:'2026-12-04',available_end:'2026-12-04',coverage:{days:1,records:5,status:'ok'},tag_hierarchy:hierarchy,app_version:{channel:'共享版',version},capabilities:{edit_tags:false,edit_notes:false,manage_tags:false,personal_preferences:false,limit_down:true}};
+const meta={latest_date:'2026-12-05',latest_limit_ups:[{code:'000002',boards:4}],dates:['2026-12-04','2026-12-05'],minute_dates:['2026-12-04','2026-12-05'],available_start:'2026-12-04',available_end:'2026-12-04',coverage:{days:1,records:5,status:'ok'},tag_hierarchy:hierarchy,app_version:{channel:'共享版',version},capabilities:{edit_tags:true,edit_notes:false,manage_tags:false,personal_preferences:false,limit_down:true}};
+const brokenRows=[{date:'2026-12-04',code:'000007',name:'炸板样本',market:'深市主板',boards:0,stock_type:'broken',close:10.2,pct_change:2,first_time:'09:32:00',broken_time:'14:21:00',tags:['电力']}];
 (async()=>{
   const browser=await chromium.launch({headless:true,...(process.env.LIANBAN_CHROMIUM_EXECUTABLE ? {executablePath:process.env.LIANBAN_CHROMIUM_EXECUTABLE} : {channel:"chrome"})});
   try {
     const page=await browser.newPage({viewport:{width:1440,height:1100},deviceScaleFactor:1});
-    const pageErrors=[], unexpectedAPIs=[]; page.on('pageerror',e=>pageErrors.push(e.message));
+    const pageErrors=[], unexpectedAPIs=[]; let brokenPoolRequests=0; page.on('pageerror',e=>pageErrors.push(e.message));
     const html=fs.readFileSync(path.join(root,'web/index.html'),'utf8');
     await page.route('**/*', async route=>{
       const url=new URL(route.request().url());
@@ -47,6 +48,7 @@ const meta={latest_date:'2026-12-05',latest_limit_ups:[{code:'000002',boards:4}]
             current:groups.map(group=>({...group,rows:group.rows.map(row=>({...row,date:day}))}))};
         }
         else if(url.pathname==='/api/date/limit-down') payload={date:data.date,data_status:'ok',stats:{total:0},rows:[]};
+        else if(url.pathname==='/api/intraday/broken-pool') {brokenPoolRequests++;payload={date:data.date,broken_pool:{needs_collection:false,source:'炸板池',fetched_at:'2026-12-04T15:10:00+08:00'},rows:brokenRows};}
         else if(url.pathname==='/api/site-links') payload={links:{}};
         else if(url.pathname==='/api/shareholder-alerts') payload={rows:[]};
         else if(url.pathname==='/api/intraday/stock') payload={date:data.date,stock:rows.find(row=>row.code===url.searchParams.get('code')),previous_close:10,points:[],auction:{status:'unavailable',points:[]},needs_collection:false};
@@ -187,6 +189,7 @@ const meta={latest_date:'2026-12-05',latest_limit_ups:[{code:'000002',boards:4}]
     assert.equal(await page.locator('#daily-ladder-filter-name').inputValue(),'海','matrix keeps the existing stock filters');
     await page.locator('#date-detail-region').click();
     await page.waitForSelector('#regional-leader-filter-region');
+    assert.ok(await page.locator('.regional-leader-stocks .daily-ladder-stock').count()>0,'regional leader stocks use the daily ladder stock card');
     assert.equal(await page.locator('#date-layout-picker').isVisible(),false,'regional leaders use their independent controls');
     await page.locator('#date-detail-up').click();
     await page.waitForSelector('.industry-board');
@@ -204,6 +207,13 @@ const meta={latest_date:'2026-12-05',latest_limit_ups:[{code:'000002',boards:4}]
     assert.equal(await page.locator('#date-result-count-region').textContent(),'1');
     await page.locator('#date-detail-up').click();
     assert.equal(await page.locator('#daily-ladder-filter-name').inputValue(),'海','regional filters do not change stock filters');
+    await page.locator('#date-detail-down').click();
+    await page.waitForSelector('.daily-ladder-stock');
+    assert.ok(await page.locator('.daily-ladder-stock').count()>0,'limit-down stocks use the daily ladder stock card');
+    await page.locator('#date-detail-broken').click();
+    await page.waitForFunction(()=>document.querySelector('.daily-ladder-stock[data-card-code="000007"]'));
+    assert.equal(brokenPoolRequests,1,'opening broken-board details collects the selected date once');
+    assert.equal(await page.locator('#date-result-count-broken').textContent(),'1');
     await page.locator('#date-detail-region').click();
     assert.equal(await page.locator('#regional-leader-filter-region').inputValue(),'广西');
     await page.locator('#next-date').click();

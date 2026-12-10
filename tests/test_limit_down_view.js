@@ -76,7 +76,7 @@ element("trade-date").value = first;
   assert.match(context.renderStockCard(up), /title="首次涨停时间暂缺">—<\/time>/);
   assert.doesNotMatch(context.renderStockCard(up, {showFirstTime: false}), /stock-first-time/);
   assert.match(context.renderStockCard(up, {ladder: true}), /同花顺行业 <span data-ths-industry-code="600002">/);
-  assert.doesNotMatch(area.innerHTML, /data-ths-industry-code/);
+  assert.match(area.innerHTML, /data-ths-industry-code/, "跌停卡片复用涨停天梯卡片内容");
 
   const refresh = context.loadDateDown(query(), true);
   pending.shift().reject(new Error("source offline"));

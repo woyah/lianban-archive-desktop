@@ -16,6 +16,7 @@ assert.deepEqual([...parts.stats.matchAll(/data-stat="([^"]+)"/g)].map(m=>m[1]),
 assert.ok(ids(parts.stats).includes("date-limit-down-count"));
 assert.match(html, /id="date-detail-up"[^>]+aria-selected="true"[^>]+aria-describedby="date-result-count-up"[^>]*>涨停明细<span[^>]+id="date-result-count-up"/);
 assert.match(html, /id="date-detail-down"[^>]+aria-selected="false"[^>]+aria-describedby="date-result-count-down"[^>]*>跌停明细<span[^>]+id="date-result-count-down"/);
+assert.match(html, /id="date-detail-broken"[^>]+aria-selected="false"[^>]+aria-describedby="date-result-count-broken"[^>]*>炸板明细<span[^>]+id="date-result-count-broken"/);
 assert.deepEqual([...parts.stockStats.matchAll(/data-stat="([^"]+)"/g)].map(m=>m[1]), ["limit_days","max_boards","cycles"]);
 assert.ok(parts.buttons.find(item=>item.id==="stock-query-button").html.includes('type="submit"'));
 
