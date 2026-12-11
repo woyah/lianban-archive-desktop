@@ -234,6 +234,9 @@ def read_api(server, path):
     if parsed.path == "/api/date/stock-industries":
         import intraday_sectors
         return intraday_sectors.stock_industries(server.db_path, arg("codes").split(","), refresh=editable)
+    if parsed.path == "/api/date/auction-one-price":
+        import auction_one_price
+        return auction_one_price.view_day(server.db_path, valid_day(arg("date")))
     if parsed.path == "/api/regional-leaders":
         day = valid_day(arg("date")) if arg("date") else None
         key = "/api/regional-leaders" + ("?" + urlencode({"date": day}) if day else "")
