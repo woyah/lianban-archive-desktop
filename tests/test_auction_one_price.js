@@ -1,0 +1,98 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+const source = fs.readFileSync(path.join(__dirname, "../web/app.js"), "utf8");
+const markup = fs.readFileSync(path.join(__dirname, "../web/index.html"), "utf8");
+const context = vm.createContext({
+  state: {meta: {live: {today: "2026-12-11"}}},
+  escapeHTML: value => String(value ?? "").replace(/[&<>"']/g, char => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[char])),
+  emptyHTML: (title, note) => `<div class="empty-state"><h4>${title}</h4><p>${note}</p></div>`,
+  renderStockCard: (row, options) => `<article data-code="${row.code}"><a data-stock-detail-link href="${options.detailDate}?${row.code}">${row.name}</a>${options.leaderDetail}</article>`,
+  numberValue: value => value == null ? "—" : String(value)
+});
+vm.runInContext(source.slice(source.indexOf("function localISODate"), source.indexOf("function dateDownOverviewCount")), context);
+
+const brokenIndex = markup.indexOf('data-date-detail="broken"');
+const auctionIndex = markup.indexOf('data-date-detail="auction-one-price"');
+assert.ok(brokenIndex >= 0 && auctionIndex > brokenIndex, "竞价一字板 tab follows 炸板明细");
+assert.equal(markup.slice(brokenIndex, auctionIndex).match(/data-date-detail=/g).length, 1, "the tabs are adjacent");
+assert.match(markup.slice(auctionIndex, markup.indexOf("</button>", auctionIndex)), /已返回并核验记录数/);
+
+const row = {code: "600000", name: "浦发银行", match_price: 10, match_volume: 12000, boards: 2, broken_time: "10:03", source: "通达信历史成交"};
+const complete = context.renderAuctionOnePrice({status: "complete", rows: [row], source: "通达信历史成交", note: "核验完成", available_through: "2026-12-09", coverage: {checked_count: 18, candidate_count: 18, accepted_count: 1}}, "2026-12-10");
+for (const value of ["600000", "浦发银行", "10", "12000", "2", "盘中炸板", "通达信历史成交", "核验完成", "数据截至 2026-12-09", "已核验候选 18 / 18", "确认一字板 1"]) assert.ok(complete.includes(value), `complete card/footer includes ${value}`);
+assert.match(complete, /data-stock-detail-link/);
+const withoutBrokenFeedback = context.renderAuctionOnePrice({status: "complete", rows: [{...row, broken_time: null}], source: "通达信历史成交", note: "核验完成"}, "2026-12-10");
+assert.match(withoutBrokenFeedback, /炸板反馈待核验|炸板反馈未记录/);
+assert.doesNotMatch(withoutBrokenFeedback, /盘中未炸板/);
+const completeEmpty = context.renderAuctionOnePrice({status: "complete", rows: [], note: "核验完成", available_through: "2026-12-09", coverage: {checked_count: 0, candidate_count: 0, accepted_count: 0}}, "2026-12-10");
+assert.match(completeEmpty, /已核验，暂无竞价一字板/);
+assert.match(completeEmpty, /数据截至 2026-12-09/);
+assert.match(completeEmpty, /已核验候选 0 \/ 0/);
+const partial = context.renderAuctionOnePrice({status: "partial", rows: [row], note: "仍有 1 只未取得撮合", available_through: "2026-12-09", coverage: {checked_count: 18, candidate_count: 19, missing_count: 1, accepted_count: 1}}, "2026-12-10");
+assert.match(partial, /部分覆盖/);
+assert.match(partial, /已核验候选 18 \/ 19/);
+assert.match(partial, /仍有 1 只未取得撮合/);
+const partialEmpty = context.renderAuctionOnePrice({status: "partial", rows: [], note: "未取得撮合", coverage: {checked_count: 0, candidate_count: 3, missing_count: 3}}, "2026-12-10");
+assert.match(partialEmpty, /空列表不代表没有一字板/);
+assert.match(partialEmpty, /已核验候选 0 \/ 3/);
+assert.match(context.renderAuctionOnePrice({status: "pending", rows: [], note: "收盘后确认"}, "2026-12-11"), /尚未收盘|收盘后确认/);
+assert.match(context.renderAuctionOnePrice({status: "missing", rows: [], note: "未覆盖"}, "2026-12-09"), /覆盖缺失/);
+assert.match(context.renderAuctionOnePrice({status: "missing", rows: [], note: "待收盘确认"}, "2026-12-11", "", "2026-12-11"), /当日尚未收盘|竞价一字板待核验/);
+assert.match(context.renderAuctionOnePrice(null, "2026-12-10", "网络错误"), /读取失败/);
+assert.equal(context.dateAuctionOnePriceCount({status: "complete", rows: [row]}), "1");
+assert.equal(context.dateAuctionOnePriceCount({status: "partial", rows: [row, row]}), "2");
+assert.equal(context.dateAuctionOnePriceCount({status: "pending", rows: []}), "—");
+assert.equal(context.dateAuctionOnePriceCount({status: "missing", rows: []}), "—");
+
+const dateRefreshContext = vm.createContext({
+  state: {dateDetail: "auction-one-price", dateAuctionOnePrice: {day: "2026-12-10", data: {status: "complete", rows: [{code: "600001"}]}}},
+  $(id) { return id === "trade-date" ? {value: "2026-12-11"} : {textContent: ""}; },
+  getDateQuery: () => "date=2026-12-11", renderDateDetails() {},
+  preloadDateStockCharts() {}, dateAuctionOnePriceCount: data => data?.rows?.length ?? "—",
+  loadRegionalLeaders() {}, loadDateBroken() {},
+  request: async url => {
+    assert.equal(url, "/api/date/auction-one-price?date=2026-12-11");
+    return {date: "2026-12-11", status: "partial", rows: [{code: "600002"}]};
+  }
+});
+vm.runInContext(source.slice(source.indexOf("function currentDateBroken"), source.indexOf("function localISODate")), dateRefreshContext);
+const selectedDateRefresh = dateRefreshContext.loadDateAuctionOnePrice();
+
+const handlers = new Map();
+const tabNames = ["up", "region", "down", "broken", "auction-one-price"];
+const tabs = tabNames.map(name => ({
+  id: `date-detail-${name}`, dataset: {dateDetail: name}, tabIndex: -1,
+  setAttribute(key, value) { this[key] = value; }, focus() { this.focused = true; },
+  click() { handlers.get("click")({target: {closest: () => this}}); }
+}));
+const root = {addEventListener(type, fn) { handlers.set(type, fn); }, querySelectorAll() { return tabs; }};
+const panel = {setAttribute(key, value) { this[key] = value; }};
+let switchedToAuction = 0;
+const tabContext = vm.createContext({
+  state: {dateDetail: "broken"},
+  $: id => id === "date-detail-tabs" ? root : id === "date-detail-panel" ? panel : tabs.find(tab => tab.id === id),
+  loadDateAuctionOnePrice() { switchedToAuction++; }, renderDateDetails() {}, loadRegionalLeaders() {}, loadDateBroken() {},
+  eventTarget: null
+});
+const tabHandlers = source.slice(source.indexOf('$("date-detail-tabs").addEventListener("click"'), source.indexOf("for (const [param, field, id]"));
+vm.runInContext(tabHandlers, tabContext);
+let prevented = false;
+handlers.get("keydown")({target: {closest: () => tabs[3]}, key: "ArrowRight", preventDefault() { prevented = true; }});
+assert.equal(prevented, true);
+assert.equal(tabContext.state.dateDetail, "auction-one-price", "ArrowRight activates the next date tab");
+assert.equal(switchedToAuction, 1, "activating the auction tab loads its selected date");
+assert.equal(tabs[4].focused, true);
+assert.equal(tabs[4]["aria-selected"], "true");
+assert.equal(tabs[4].tabIndex, 0);
+
+selectedDateRefresh.then(() => {
+  assert.equal(dateRefreshContext.state.dateAuctionOnePrice.day, "2026-12-11");
+  assert.equal(dateRefreshContext.state.dateAuctionOnePrice.data.rows[0].code, "600002", "the new selected date replaces stale auction data");
+  console.log("auction one-price frontend rendering: ok");
+}).catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});
