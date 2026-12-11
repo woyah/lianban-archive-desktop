@@ -43,6 +43,7 @@ const loader = vm.createContext({URLSearchParams, Date: {now: () => clock, parse
   setTimeout(callback, delay) {shareTimer = {callback, delay}; return 1;}, clearTimeout() {},
   state: {tab: 'date', meta: {capabilities: {edit_tags: true}}, requests: {}},
   setView() {}, clearError() {}, loadingHTML() {}, setStats() {}, updateDateNavigation() {}, updateURL() {}, loadShareholderAlerts() {},
+  preloadDateStockCharts() {}, loadSelectedDateDetail() {},
   getDateQuery: () => new URLSearchParams({date: element('trade-date').value}),
   renderDate() {}, renderDateLeaders() {}, updateIndustryNavigation() {}, window: {scrollX: 0, scrollY: 0, scrollTo() {}},
   showError(error) {throw error;}, request: async (url, channel, options) => {

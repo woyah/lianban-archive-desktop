@@ -3,7 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-// Exercise the real mount, viewport loading and click handlers with dated cards.
+// Exercise eager chart loading, dated cards and click handlers.
 const flush = () => new Promise(resolve => setImmediate(resolve));
 const element = () => ({
   dataset: {}, innerHTML: "", isConnected: true, events: {},
@@ -17,15 +17,8 @@ const card = (code, date) => ({
   insertBefore(node) { this.node = node; },
 });
 const area = cards => ({querySelectorAll: () => cards});
-let observed = [];
 const context = vm.createContext({
   document: {createElement: element}, setInterval() {},
-  IntersectionObserver: class {
-    constructor(callback) { this.callback = callback; }
-    disconnect() { observed = []; }
-    observe(target) { observed.push(() => this.callback([{isIntersecting: true, target}])); }
-    unobserve() {}
-  },
 });
 vm.runInContext(fs.readFileSync(path.join(__dirname, "../web/stock-card-charts.js"), "utf8"), context);
 const dates = ["2026-11-27", "2026-11-30", "2026-12-04", "2026-12-07"];
@@ -42,7 +35,6 @@ const load = (day, code, channel, current) => {
     points: [{slot: 1, time: "09:31", price: 10.2, volume: 100}],
   } : null)));
 };
-const enterViewport = () => observed.splice(0).forEach(show => show());
 const clickStep = (node, step) => node.events.click({target: {
   closest: selector => selector === "[data-card-chart-step]" ? {dataset: {cardChartStep: step}} : null,
 }});
@@ -50,10 +42,9 @@ const clickStep = (node, step) => node.events.click({target: {
 (async () => {
   const cards = [card("002578", dates[0]), card("002578", dates[3]), card("002578", dates[3])];
   context.StockCardCharts.mount(area(cards), dates[3], rows, load, dates);
-  assert.equal(requests.length, 0, "offscreen cards wait for visibility");
+  assert.equal(requests.length, 2, "all offscreen records start loading immediately and duplicate charts share requests");
   assert.match(cards[0].node.innerHTML, /历史名称/);
   assert.match(cards[1].node.innerHTML, /当前名称/);
-  enterViewport();
   assert.deepEqual(requests.map(request => request.day), [dates[0], dates[3]],
     "different record dates stay separate, while repeated same-day stocks share a request");
   pending.splice(0).forEach(resolve => resolve());
@@ -71,7 +62,6 @@ const clickStep = (node, step) => node.events.click({target: {
   assert.match(cards[0].node.innerHTML, /放大历史名称在2026-11-30/);
 
   context.StockCardCharts.mount(area(cards), dates[3], rows, load, dates);
-  enterViewport();
   await flush();
   assert.equal(cards[0].node.dataset.cardChartDate, dates[1], "remount preserves per-card navigation");
   assert.equal(requests.length, 3, "remount reuses cached charts");
@@ -83,14 +73,37 @@ const clickStep = (node, step) => node.events.click({target: {
   await flush();
   assert.equal(cards[0].node.innerHTML, oldHTML, "leaving the view ignores late chart results");
 
-  const daily = card("002578"), suspended = card("600000");
+  const daily = card("000001"), suspended = card("600000");
   context.StockCardCharts.mount(area([daily, suspended]), dates[3], [
-    rows[1], {code: "600000", suspended: true},
+    {code: "000001", name: "新增股票", date: dates[3]}, {code: "600000", suspended: true},
   ], load, dates);
   assert.equal(daily.node.dataset.cardChartDate, dates[3], "ordinary limit-up cards use the selected date");
   assert.equal(suspended.node, null, "suspended cards still do not request charts");
-  enterViewport();
+  assert.equal(requests.at(-1).code, "000001", "a newly mounted stock card starts its chart request immediately");
+  pending.splice(0).forEach(resolve => resolve());
   await flush();
   assert.match(daily.node.innerHTML, /<svg/);
-  console.log("Regional charts: dated records, duplicate sharing, independent navigation, remount and stale results passed.");
+
+  const preloadRequests = [];
+  const preloadPending = [];
+  const preloadContext = vm.createContext({document: {createElement: element}, setInterval() {}});
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "../web/stock-card-charts.js"), "utf8"), preloadContext);
+  preloadContext.StockCardCharts.preload(dates[3], [
+    {code: "002578", name: "历史名称", date: dates[0]},
+    {code: "002578", name: "历史名称", date: dates[0]},
+    {code: "000001", name: "当前名称", date: dates[3]},
+    {code: "600000", name: "停牌股票", date: dates[3], suspended: true},
+  ], (day, code) => {
+    preloadRequests.push(`${day}|${code}`);
+    return new Promise(resolve => preloadPending.push(() => resolve({
+      date: day, stock: {code}, previous_close: 10, points: [],
+    })));
+  }, dates);
+  assert.deepEqual(preloadRequests, [`${dates[0]}|002578`, `${dates[3]}|000001`],
+    "date-wide preload covers historical rows, deduplicates repeated stocks, and skips suspended cards");
+  while (preloadPending.length) {
+    preloadPending.splice(0).forEach(resolve => resolve());
+    await flush();
+  }
+  console.log("Regional charts: eager dated records, preload deduplication, navigation, remount and stale results passed.");
 })().catch(error => {console.error(error); process.exitCode = 1;});

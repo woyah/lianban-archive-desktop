@@ -17,6 +17,7 @@ const context = vm.createContext({state, $: element, URLSearchParams,
   setTimeout(callback) {const id = nextTimer++; timers.set(id, callback); return id;},
   clearTimeout(id) {timers.delete(id);},
   loadShareholderAlerts() {}, setView() {}, clearError() {}, renderDate(data) {rendered.push(data.query);}, setStats() {},
+  preloadDateStockCharts() {}, loadSelectedDateDetail() {},
   loadingHTML: () => 'loading', emptyHTML: () => 'empty', updateDateNavigation() {}, updateURL() {},
   renderHistoricalSimilarity() {}, renderDateLeaders() {}, showError(error) {throw error;},
   async request(url) {

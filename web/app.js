@@ -1344,12 +1344,18 @@ function getDateQuery() {
     exclude_gem: state.excludeGEM ? "1" : "0", exclude_star: state.excludeSTAR ? "1" : "0", exclude_bse: state.excludeBSE ? "1" : "0"});
 }
 
+function preloadDateStockCharts(day, rows) {
+  if (typeof StockCardCharts === "undefined") return;
+  StockCardCharts.preload(day, rows || [], requestMinuteData, state.meta?.minute_dates || []);
+}
+
 async function loadDate({quiet = false} = {}) {
   if (state.dateSharesTimer) { clearTimeout(state.dateSharesTimer); state.dateSharesTimer = null; }
   if (state.dateClosingTimer) { clearTimeout(state.dateClosingTimer); state.dateClosingTimer = null; }
   loadShareholderAlerts();
   if (!quiet) setView("date", false);
   if (!$("trade-date").value) {
+    preloadDateStockCharts("", []);
     state.requests.date?.abort(); state.dateData = null; state.dateQuery = null; clearError(); setStats("date-stats");
     state.requests["date-down"]?.abort(); state.dateDown = null;
     state.dateBroken = null;
@@ -1360,6 +1366,7 @@ async function loadDate({quiet = false} = {}) {
     $("date-table-area").innerHTML = emptyHTML(available ? "请选择查询日期" : "还没有可查询的交易日", available ? "选择实验数据区间内的日期，查看对应的来源池记录。" : "等待历史数据收录完成后，即可按日期查看涨停记录。", "calendar");
     $("date-table-area").setAttribute("aria-busy", "false");
     $("date-result-count-up").textContent = "0";
+    $("date-result-count-region").textContent = "—";
     $("date-result-count-down").textContent = "—";
     $("date-result-count-broken").textContent = "—";
     $("prev-date").disabled = true; $("next-date").disabled = true;
@@ -1400,13 +1407,14 @@ async function loadDate({quiet = false} = {}) {
     updateDateNavigation();
     updateURL();
   }
+  preloadDateStockCharts($("trade-date").value, []);
   if (state.meta?.capabilities?.limit_down) void loadDateDown(query, !quiet);
-    if (state.dateDetail === "region") void loadRegionalLeaders();
-    if (state.dateDetail === "broken") void loadDateBroken(String(getDateQuery()));
+  void loadSelectedDateDetail();
   try {
     state.dateLastReadAt = Date.now();
     const data = await requestDateWithNotes(`/api/date?${query}&sector=0`, "date", {reuse: true});
     if (!data || state.tab !== "date" || query !== String(getDateQuery())) return;
+    preloadDateStockCharts(data.date || $("trade-date").value, data.rows || []);
     if (data.sector_pending && !data.sector_similarity && state.dateQuery === query) {
       data.sector_similarity = state.dateData?.sector_similarity;
     }
@@ -1694,11 +1702,15 @@ function currentDateBroken() {
 
 async function loadDateBroken(query = String(getDateQuery()), refresh = false) {
   const previous = state.dateBroken?.query === query ? state.dateBroken : null;
-  if (previous?.pending || previous?.data && !refresh) { renderDateDetails(); return; }
+  if (previous?.pending || previous?.data && !refresh) {
+    if (state.tab === "date" && state.dateDetail === "broken") renderDateDetails();
+    return;
+  }
   const entry = state.dateBroken = previous || {query, data: null};
   entry.pending = true;
   entry.error = "";
-  renderDateDetails();
+  if (!entry.data) $("date-result-count-broken").textContent = "—";
+  if (state.tab === "date" && state.dateDetail === "broken") renderDateDetails();
   try {
     const data = await request("/api/intraday/broken-pool", "date-broken-pool", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({date: $("trade-date").value})});
     if (data && state.dateBroken === entry && query === String(getDateQuery())) entry.data = data;
@@ -1712,8 +1724,21 @@ async function loadDateBroken(query = String(getDateQuery()), refresh = false) {
     }
   } finally {
     entry.pending = false;
-    if (state.dateBroken === entry && query === String(getDateQuery())) renderDateDetails();
+    if (state.dateBroken === entry && query === String(getDateQuery())) {
+      if (entry.data) {
+        preloadDateStockCharts(entry.data.date || $("trade-date").value, entry.data.rows || []);
+        $("date-result-count-broken").textContent = numberValue((entry.data.rows || []).filter(row => row.stock_type === "broken").length);
+      }
+      if (state.tab === "date" && state.dateDetail === "broken") renderDateDetails();
+    }
   }
+}
+
+function loadSelectedDateDetail() {
+  return Promise.all([
+    loadRegionalLeaders(),
+    loadDateBroken(String(getDateQuery())),
+  ]);
 }
 
 function dateDownOverviewCount(data) {
@@ -1746,6 +1771,7 @@ async function loadDateDown(query, refresh = false) {
     if (data && current()) {
       entry.data = entry.data?.stats?.total != null && data.stats?.total == null
         ? {...entry.data, stale: true, coverage_note: data.coverage_note, market_count: data.market_count ?? entry.data.market_count} : data;
+      preloadDateStockCharts(entry.data.date || $("trade-date").value, entry.data.rows || []);
     }
   } catch {
     entry.data = {...entry.data, stale: dateDownOverviewCount(entry.data) != null, coverage_note: "跌停数据暂时无法读取"};
@@ -1830,8 +1856,8 @@ function renderDateDetails(up = state.dateQuery === String(getDateQuery()) ? sta
       data?.coverage_note || (down ? "选择交易日查看跌停明细。" : "这个日期可能不是交易日、尚未收录，或没有满足当前筛选条件的股票。"), "calendar");
   updateIndustryNavigation();
   if (typeof StockCardCharts !== "undefined") {
-    const chartRows = regional ? [...(data?.history || []), ...(data?.current || [])].flatMap(group => group.rows || []) : down ? [] : rows;
-    StockCardCharts.mount(area, regional ? data?.current_date : down ? "" : data?.date, chartRows, requestMinuteData, state.meta?.minute_dates || []);
+    const chartRows = regional ? [...(data?.history || []), ...(data?.current || [])].flatMap(group => group.rows || []) : rows;
+    StockCardCharts.mount(area, regional ? data?.current_date : data?.date, chartRows, requestMinuteData, state.meta?.minute_dates || []);
   }
   if (!down && !broken && !regional && data) void loadDailyLadderIndustries(area);
 }
@@ -1904,20 +1930,26 @@ function renderRegionalLeaders(data) {
 
 async function loadRegionalLeaders() {
   const day = $("trade-date").value;
-  if (state.regionalLeadersDate === day && (state.regionalLeaders || state.regionalLeadersPending)) { renderDateDetails(); return; }
+  if (state.regionalLeadersDate === day && (state.regionalLeaders || state.regionalLeadersPending)) {
+    if (state.tab === "date" && state.dateDetail === "region") renderDateDetails();
+    return;
+  }
   const pending = {};
   state.regionalLeadersRequest = pending;
   state.regionalLeadersDate = day;
   state.regionalLeaders = null;
   state.regionalLeadersPending = Boolean(day);
   state.regionalLeadersError = "";
-  renderDateDetails();
+  $("date-result-count-region").textContent = "—";
+  if (state.tab === "date" && state.dateDetail === "region") renderDateDetails();
   if (!day) { state.requests?.["regional-leaders"]?.abort(); return; }
   const current = () => state.regionalLeadersRequest === pending && $("trade-date").value === day;
   try {
     const data = await request(`/api/regional-leaders?date=${encodeURIComponent(day)}`, "regional-leaders");
     if (!data || !current()) return;
     state.regionalLeaders = data;
+    preloadDateStockCharts(day, [...(data.history || []).flatMap(group => group.rows || []), ...(data.current || []).flatMap(group => group.rows || [])]);
+    $("date-result-count-region").textContent = numberValue(filteredRegionalLeaderGroups(data).length);
   } catch (error) {
     if (current()) state.regionalLeadersError = error.message;
   } finally {

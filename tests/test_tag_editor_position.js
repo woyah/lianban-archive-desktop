@@ -25,6 +25,7 @@ const hierarchy=[{name:'机器人',parent:''},{name:'电机',parent:'机器人'}
 const context=vm.createContext({$,URLSearchParams,window:view,state:{tab:'date',dateQuery:'date=2026-10-28',requests:{},meta:{tag_hierarchy:hierarchy},
   tagDraft:['机器人','驱动<&>'],tagEditorData:{code:'000678',revision:2,tags:['机器人'],source_tags:['驱动<&>']}},
   canEditTags:()=>true,canEditNotes:()=>false,canEditBlacklist:()=>true,clearTimeout,clearError(){},loadShareholderAlerts(){},
+  preloadDateStockCharts(){},loadSelectedDateDetail(){},
   getDateQuery:()=>new URLSearchParams({date:'2026-10-28'}),
   setView(){throw new Error('quiet refresh must not switch/reset the view');},
   loadingHTML(){throw new Error('quiet refresh must not replace the matrix with loading content');},

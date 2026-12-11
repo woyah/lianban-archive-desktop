@@ -48,6 +48,7 @@ const context = vm.createContext({
   window: {addEventListener(type, listener) {listeners.set(type, listener);}, scrollTo() {}},
   hideSuggestions() {}, hideBlacklistSuggestions() {}, clearError() {}, setStats() {}, loadShareholderAlerts() {},
   updateDateNavigation() {}, renderStockProfile() {}, renderDateLeaders() {},
+  preloadDateStockCharts() {}, loadSelectedDateDetail() {},
   async loadIntraday() {context.state.intradayRestored = [...(context.state.minuteCompareCodes || [])];},
   async loadSeven() {},
   async loadStorageSettings() {},

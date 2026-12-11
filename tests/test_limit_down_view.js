@@ -16,11 +16,18 @@ function element(id) {
 }
 const state = {tab: "date", grouping: "industry", excludeST: false};
 const pending = [];
+const chartPreloads = [];
+const mountedCharts = [];
 const context = vm.createContext({
   state, $: element, URLSearchParams,
   window: {scrollY: 321, scrollTo({top}) { this.scrollY = top; }},
   document: {querySelectorAll: () => []},
   request: path => new Promise((resolve, reject) => pending.push({path, resolve, reject})),
+  StockCardCharts: {
+    preload(day, rows) { chartPreloads.push({day, rows}); },
+    mount(area, day, rows) { mountedCharts.push({day, rows}); },
+  },
+  requestMinuteData() {},
   loadingHTML: () => "正在加载",
   emptyHTML: (title, description) => `${title} · ${description}`,
   renderDateStatus() {}, updateIndustryNavigation() {}, canManageTags: () => false,
@@ -55,8 +62,11 @@ element("trade-date").value = first;
   assert.equal(area["aria-busy"], "true");
   pending.shift().resolve(groups);
   await firstLoad;
+  assert.equal(chartPreloads[0].day, first);
+  assert.equal(chartPreloads[0].rows.length, 3, "hidden limit-down records preload their stock charts");
   assert.equal(count.textContent, "3");
   assert.equal(area["aria-busy"], "false");
+  assert.equal(mountedCharts.at(-1).rows.length, 3, "limit-down cards receive their chart data when opened");
   assert.match(area.innerHTML, /2 板[\s\S]*首板[\s\S]*板数待核实/);
   assert.doesNotMatch(area.innerHTML, />0 板</);
   const expectedTimes = {

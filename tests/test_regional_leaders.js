@@ -100,8 +100,12 @@ async function checkNavigationDuringLoad() {
   let resolveRequest;
   const state = {tab: "date", dateDetail: "region"};
   const elements = new Map();
+  const chartPreloads = [];
   const asyncContext = vm.createContext({state,
     request: () => new Promise(resolve => {resolveRequest = resolve;}),
+    preloadDateStockCharts(day, rows) { chartPreloads.push({day, rows}); },
+    numberValue: value => value == null ? "—" : String(value),
+    filteredRegionalLeaderGroups: result => [...(result.history || []), ...(result.current || [])],
     renderDateDetails() {},
     dateLabel: context.dateLabel,
     $: id => {
@@ -116,6 +120,9 @@ async function checkNavigationDuringLoad() {
   await pending;
   assert.equal(state.regionalLeaders, data, "switching views during a fetch must retain its successful result");
   assert.equal(state.regionalLeadersPending, false);
+  assert.equal(chartPreloads[0].day, "2026-12-05");
+  assert.deepEqual(Array.from(chartPreloads[0].rows, row => row.code), ["002578", "000833", "002187", "000536", "002218"],
+    "regional history and current charts preload even if the regional tab is inactive when data arrives");
   state.tab = "date";
   vm.runInContext(source.slice(source.indexOf("function renderDateStatus"), source.indexOf("function currentDateDown")), asyncContext);
   asyncContext.$("date-coverage-note").textContent = "30 个交易日 · 按公司注册省份统计";
@@ -139,6 +146,8 @@ async function checkDateEntry() {
       loadShareholderAlerts() {}, clearError() {}, setStats() {},
       renderHistoricalSimilarity() {}, renderDateLeaders() {},
       updateDateNavigation() {}, updateURL() {}, showError() {},
+      preloadDateStockCharts() {},
+      loadSelectedDateDetail() { void view.loadRegionalLeaders(); },
       getDateQuery: () => "date=2026-12-05",
       loadingHTML: () => "LOADING",
       emptyHTML: title => title,
@@ -164,6 +173,9 @@ async function checkDateChanges() {
     const input = {value: "2026-12-05"};
     const requests = [];
     const view = vm.createContext({state, $: () => input, renderDateDetails() {},
+      preloadDateStockCharts() {},
+      numberValue: value => value == null ? "—" : String(value),
+      filteredRegionalLeaderGroups: result => [...(result.history || []), ...(result.current || [])],
       request: url => new Promise((resolve, reject) => requests.push({url, resolve, reject})),
     });
     vm.runInContext(source.slice(source.indexOf("async function loadRegionalLeaders"), source.indexOf("function updateIndustryNavigation")), view);
