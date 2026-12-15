@@ -33,7 +33,7 @@
     "leader_auctions.py": "4f01855a23203f2ed2f1f972dcf96750cc19fa6d1db023ade04642ceabd67d31",
     "leader_refresh.py": "b52da61a776fea1538a352e97098abee84859bd81e7cae3572352bb7c3b09efa",
     "limit_down.py": "687c1bcbb356fc94321dd76e54091e03c6bfb623ddebf5f5455f81bf01ae54d1",
-    "limit_up_insights.py": "124ed68e8a08cd3216430020136c0f0f9ad2312417af082db5a4db7572b1b0d4",
+    "limit_up_insights.py": "4f3e5aabc8aebdce0cd772db981ae356211677657b0320cc5222a78c8db4ec39",
     "live_pool.py": "81f1bdcbacd6b4392b32b857af40d426d07b6e115d029f561bcb368073de7d0f",
     "live_update.py": "f482c1ae576bfc2b9ba1e90d8a3aa67603a18c2b8960a0c3a6b3bb5afe368b0e",
     "local_preferences.py": "8e53ffc1abd38667ce49aee1b366d692aad01162f965db488ee8a91eda67e1eb",
@@ -68,7 +68,7 @@
     "web/fonts/OFL.txt": "1c05c68c34f9708415aada51f17e1b0092d2cea709bf4a94cd38114f9e73d7d9",
     "web/fonts/SOURCE.md": "59c7342b9060486786ac37f018f9f20d7f6cbf6763aaad1fe439086c02f7503c",
     "web/images/title-companions.jpg": "c69048e24698593955967ee22f2982235ee2b0fec1df9c67940f27a34f79dc67",
-    "web/index.html": "978c436d3f404aac2765d4c61b67befeb1f0ca5312b7b98fcf23b951c59294d7",
+    "web/index.html": "cc430ff0269f3378bdb4cec84e74b057ac01ad6ad915d47724de5e74740fa4ae",
     "web/intraday-compare.css": "2b58e96b2684a799f6d4cd36198db788de3f59c80beb779826682d02b815ddf4",
     "web/intraday-compare.js": "f0c3984d98522940971b37170c729ef0840078cf2583350c0b6813282de31955",
     "web/personal-preferences.js": "98807772dac5a9389838382dc2387acf152b08a71bbb93bce72ff1d3a3c15852",
@@ -178,7 +178,7 @@
     },
     "web/index.html": {
       "reason": "Keep the shared announcement history while serving the new application views. Shared v2026.12.15. Add the regional and auction tabs and load ECharts from the installed package.",
-      "source_sha256": "978c436d3f404aac2765d4c61b67befeb1f0ca5312b7b98fcf23b951c59294d7"
+      "source_sha256": "cc430ff0269f3378bdb4cec84e74b057ac01ad6ad915d47724de5e74740fa4ae"
     },
     "web/styles.css": {
       "reason": "Preserve the shared announcement and installation UI styles. Shared v2026.12.15. Style regional filters, responsive charts, auction match details and coverage notes.",
@@ -193,8 +193,8 @@
       "reason": "Shared v2026.12.15. Create missing auction coverage and match tables without changing existing records."
     },
     "limit_up_insights.py": {
-      "source_sha256": "124ed68e8a08cd3216430020136c0f0f9ad2312417af082db5a4db7572b1b0d4",
-      "reason": "Shared v2026.12.15. Aggregate archived counts, maximum streaks and cached THS hotspots by trading day and region."
+      "source_sha256": "4f3e5aabc8aebdce0cd772db981ae356211677657b0320cc5222a78c8db4ec39",
+      "reason": "Shared v2026.12.15. Aggregate archived counts, maximum streaks and cached THS hotspots by trading day and region. Use the bundled THS directory to resolve cached membership codes when the live directory is absent, marking partial coverage."
     },
     "web/echarts.min.js": {
       "source_sha256": "baa8dfe7e1d9336b98e8986ba7e20ea15e7cdbea1ef42a59d59478632fa45a1d",
@@ -205,6 +205,6 @@
       "reason": "Shared v2026.12.15. Keep the upstream Apache ECharts license with the bundled runtime."
     }
   },
-  "migration_scope": "Shared v2026.12.15. Integrate the two regional trend charts and verified opening auction view with the shared date page. Keep shared announcements, updates, preferences and existing local databases.",
-  "version": "2026.12.15"
+  "migration_scope": "Shared v2026.12.15.1. Integrate the two regional trend charts and verified opening auction view with the shared date page. Keep shared announcements, updates, preferences and existing local databases.",
+  "version": "2026.12.15.1"
 }

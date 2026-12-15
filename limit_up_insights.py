@@ -8,6 +8,7 @@ from pathlib import Path
 
 import database as db
 import intraday
+import intraday_ths
 from provinces import PROVINCES
 
 
@@ -92,27 +93,27 @@ def view(conn, archive_path, day):
         by_date_codes[row["date"]].append((row["code"], region))
 
     directory, memberships = _cached_ths(archive_path, [row["code"] for row in events])
-    indexed = {row.get("code"): row for row in directory.get("rows", []) if row.get("code")}
-    cache_seen = cache_missing = 0
+    # Per-stock F10 memberships can be cached before the full index directory is opened.
+    indexed = {row["code"]: row for row in intraday_ths.catalog()} if memberships else {}
+    indexed.update((row["code"], row) for row in directory.get("rows", []) if row.get("code"))
+    cache_seen = cache_missing = False
     for current_day, members in by_date_codes.items():
         for code, region in members:
-            cache = memberships.get(code)
-            if not cache:
-                cache_missing += 1
-                continue
+            cache = memberships.get(code, {})
             parts = cache.get("parts", {})
-            if all(category in parts for category in ("concept", "industry")):
-                cache_seen += 1
-            else:
-                cache_missing += 1
             for category in ("concept", "industry"):
                 part = parts.get(category)
+                if not part or category in cache.get("failures", {}):
+                    cache_missing = True
                 if not part:
                     continue
+                cache_seen = True
                 for sector_code in set(part.get("codes", [])):
                     sector = indexed.get(sector_code)
-                    if sector and sector.get("category") == category:
-                        hot_counts[(current_day, region)][(sector.get("name", ""), category)] += 1
+                    if not sector or sector.get("category") != category or not sector.get("name"):
+                        cache_missing = True
+                        continue
+                    hot_counts[(current_day, region)][(sector["name"], category)] += 1
 
     regions = []
     region_names = {_region(province) for province in PROVINCES}
