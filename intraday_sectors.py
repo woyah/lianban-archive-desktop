@@ -181,11 +181,12 @@ def stock_industries(archive_path, codes, *, refresh=True):
     codes = list(dict.fromkeys(codes))
     if not 1 <= len(codes) <= 12 or any(not re.fullmatch(r"[0-9]{6}", code) for code in codes):
         raise ValueError("请输入 1 至 12 个六位股票代码")
-    catalogs = _stock_catalogs(archive_path, codes, refresh=refresh, categories=("industry",))
+    catalogs = _stock_catalogs(archive_path, codes, refresh=refresh)
     industries = {}
     for code, catalog in catalogs.items():
-        name = next((row["name"] for row in catalog["rows"]), "")
-        industries[code] = {"name": name, "stale": bool(name) and catalog["status"] == "partial"}
+        names = list(dict.fromkeys(row["name"] for row in catalog["rows"] if row.get("name")))
+        industries[code] = {"name": names[0] if names else "", "names": names,
+                            "stale": bool(names) and catalog["status"] == "partial"}
     return {"industries": industries}
 
 

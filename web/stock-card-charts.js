@@ -297,7 +297,7 @@
   if (typeof module === "object" && module.exports) module.exports = {chartHTML, chartSamples, chartPlot, createLoader, adjacentDay, auctionHoverPoint};
   if (!root.document) return;
 
-  let loader, container, selectedDay = "", revision = 0, calendar = [], dialogState = null;
+  let loader, container, chartObserver, selectedDay = "", revision = 0, calendar = [], dialogState = null;
   const loaded = new WeakMap(), chartRows = new WeakMap();
   const heading = (row, day) => `<div class="card-chart-heading"><span>竞价＋分时</span><time>${escape(day)}</time></div><div class="card-chart-dates"><button type="button" data-card-chart-step="-1"${adjacentDay(calendar, day, -1) ? "" : " disabled"} aria-label="查看${escape(row.name)}前一交易日的竞价分时">‹ 前一日</button><button type="button" data-card-chart-step="1"${adjacentDay(calendar, day, 1) ? "" : " disabled"} aria-label="查看${escape(row.name)}后一交易日的竞价分时">后一日 ›</button></div>`;
   const placeholder = (row, day) => `${heading(row, day)}<button type="button" class="card-chart-open" aria-label="加载${escape(row.name)}的竞价与分时"><span class="card-chart-empty">正在读取竞价与分时…</span></button>`;
@@ -312,8 +312,10 @@
 
   async function show(node, retry = false) {
     const day = node.dataset.cardChartDate, token = revision, code = node.dataset.cardChartCode, row = chartRows.get(node);
-    if (!row || !day || loaded.get(node)?.loading) return;
-    const previous = loaded.get(node)?.data;
+    const existing = loaded.get(node);
+    if (!row || !day || existing?.loading) return;
+    if (!retry && existing?.data && !existing.data.provisional && !existing.data.needs_refresh) return;
+    const previous = existing?.data;
     loaded.set(node, {loading: true, data: previous});
     const current = () => token === revision && day === node.dataset.cardChartDate && node.isConnected;
     node.setAttribute("aria-busy", "true");
@@ -574,25 +576,27 @@
   }
 
   root.StockCardCharts = {
-    preload(day, rows, load, dates = []) {
+    preload(day, _rows, load, dates = []) {
       selectDate(day, load, dates);
-      if (!day) return;
-      const unique = new Map();
-      for (const row of rows || []) {
-        if (row.suspended || !row.code) continue;
-        const rowDay = row.date || day;
-        unique.set(`${rowDay}|${row.code}`, {code: row.code, day: rowDay});
-      }
-      for (const {code, day: rowDay} of unique.values()) {
-        void loader.get(code, false, rowDay).catch(() => {});
-      }
     },
     openDetail,
     mount(area, day, rows, load, dates = []) {
       revision++; container = area;
       selectDate(day, load, dates);
-      const rowsByDate = new Map((rows || []).filter(row => !row.suspended).map(row => [`${row.date || day}|${row.code}`, row]));
+      chartObserver?.disconnect();
+      chartObserver = null;
       if (!day) return;
+      if (typeof root.IntersectionObserver === "function") {
+        const observer = new root.IntersectionObserver(entries => {
+          for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            observer.unobserve(entry.target);
+            void show(entry.target);
+          }
+        }, {rootMargin: "240px 0px"});
+        chartObserver = observer;
+      }
+      const rowsByDate = new Map((rows || []).filter(row => !row.suspended).map(row => [`${row.date || day}|${row.code}`, row]));
       for (const card of area.querySelectorAll("[data-card-code]")) {
         const code = card.dataset.cardCode, cardDay = card.dataset.cardDate || day;
         const row = rowsByDate.get(`${cardDay}|${code}`);
@@ -613,9 +617,8 @@
           });
         }
         chartRows.set(node, row);
-        // Existing nodes also rejoin pending requests after subgroup sorting.
-        loaded.delete(node);
-        void show(node);
+        if (chartObserver) chartObserver.observe(node);
+        else void show(node);
       }
     },
   };

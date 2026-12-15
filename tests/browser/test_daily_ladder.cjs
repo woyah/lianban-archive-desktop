@@ -9,10 +9,10 @@ const output = process.env.LIANBAN_UI_SCREENSHOT_DIR || require('node:os').tmpdi
 const version = JSON.parse(fs.readFileSync(path.join(root, 'VERSION.json'), 'utf8')).version;
 const rows=[
   {code:'000001',name:'华阳国际',boards:5,tags:['电网设备','机器人'],initials:'HYGJ',registered_province:'广西壮族自治区',first_time:'09:31:00',date:'2026-12-04'},
-  {code:'000002',name:'海洋王',boards:2,tags:['光伏'],initials:'HYW',registered_province:'广西壮族自治区',first_time:'09:35:00',date:'2026-12-04'},
+  {code:'000002',name:'海洋王',boards:2,tags:['光伏'],initials:'HYW',registered_province:'广西壮族自治区',first_time:'09:35:00',last_time:'14:52:00',date:'2026-12-04'},
   {code:'000003',name:'合源制造',boards:1,tags:['电力','光伏'],initials:'XXHYZ',registered_province:'广东省',first_time:'09:41:00',date:'2026-12-04'},
   {code:'000004',name:'资料待补',boards:2,tags:[],initials:'',registered_province:null,first_time:null,date:'2026-12-04'},
-  {code:'000005',name:'医药样本',blacklisted:true,boards:2,tags:['医药'],initials:'YY',registered_province:'浙江省',first_time:'09:30:00',date:'2026-12-04'},
+  {code:'000005',name:'医药样本',blacklisted:true,boards:2,tags:['医药'],initials:'YY',registered_province:'浙江省',first_time:'09:30:00',last_time:'14:45:00',date:'2026-12-04'},
 ];
 const suspended={code:'000006',name:'停牌样本',boards:3,tags:['电网设备'],initials:'CCJG',registered_province:'广东省',suspended:true,board_date:'2026-12-03',resume_date:null,date:'2026-12-04'};
 const firstBoardCohort={date:'2026-12-01',stocks:[rows[0],rows[2]].map(({code,name})=>({code,name}))};
@@ -28,6 +28,7 @@ const brokenRows=[{date:'2026-12-04',code:'000007',name:'炸板样本',market:'�
     const page=await browser.newPage({viewport:{width:1440,height:1100},deviceScaleFactor:1});
     const pageErrors=[], unexpectedAPIs=[]; let brokenPoolRequests=0; page.on('pageerror',e=>pageErrors.push(e.message));
     const html=fs.readFileSync(path.join(root,'web/index.html'),'utf8');
+    for(const asset of ['/styles.css','/app.js','/stock-card-charts.js']) assert.ok(html.includes(`${asset}?v=${version}`),`${asset} cache key matches the installed version`);
     await page.route('**/*', async route=>{
       const url=new URL(route.request().url());
       if(url.hostname!=='ladder.test') return route.abort();
@@ -36,7 +37,13 @@ const brokenRows=[{date:'2026-12-04',code:'000007',name:'炸板样本',market:'�
         let payload;
         if(url.pathname==='/api/meta') payload=meta;
         else if(url.pathname==='/api/date') payload=data;
-        else if(url.pathname==='/api/date/stock-industries') payload={industries:Object.fromEntries(rows.map(row=>[row.code,{name:'测试行业'}]))};
+        else if(url.pathname==='/api/date/limit-up-insights') payload={date:data.date,window_start:'2025-12-01',window_end:data.date,
+          days:['2026-12-03','2026-12-04'],stocks:Object.fromEntries([...rows,suspended].map((row,index)=>[row.code,{count:index+1,max_boards:Math.max(1,row.boards||1),complete:true}])),
+          regions:[{name:'广西',counts:[1,3],heights:[1,5],hot:[[],[{name:'机器人概念',category:'concept',count:2}]]},
+            {name:'广东',counts:[2,1],heights:[2,3],hot:[[],[{name:'电力设备',category:'industry',count:1}]]},
+            ...Array.from({length:32},(_,index)=>({name:`地区${index+1}`,counts:[index,index+1],heights:[index%4,index%4+1],hot:[[],[]]}))],
+          archive_complete:true,sector_coverage:'ok',sector_note:'test'};
+        else if(url.pathname==='/api/date/stock-industries') payload={industries:Object.fromEntries([...rows,suspended].map(row=>[row.code,{names:row.code==='000001'?['电力设备','机器人概念','人工智能']:row.code==='000002'?['光伏']:row.code==='000003'?['电力设备','光伏']:row.code==='000005'?['化学制药']:row.code==='000006'?['电力设备','人工智能']:['测试行业'],stale:false}]))};
         else if(url.pathname==='/api/regional-leaders') {
           const day=url.searchParams.get('date');
           const groups=[
@@ -49,6 +56,7 @@ const brokenRows=[{date:'2026-12-04',code:'000007',name:'炸板样本',market:'�
         }
         else if(url.pathname==='/api/date/limit-down') payload={date:data.date,data_status:'ok',stats:{total:0},rows:[]};
         else if(url.pathname==='/api/intraday/broken-pool') {brokenPoolRequests++;payload={date:data.date,broken_pool:{needs_collection:false,source:'炸板池',fetched_at:'2026-12-04T15:10:00+08:00'},rows:brokenRows};}
+        else if(url.pathname==='/api/review') payload={date:url.searchParams.get('date'),market_context:{},editable:false};
         else if(url.pathname==='/api/site-links') payload={links:{}};
         else if(url.pathname==='/api/shareholder-alerts') payload={rows:[]};
         else if(url.pathname==='/api/intraday/stock') payload={date:data.date,stock:rows.find(row=>row.code===url.searchParams.get('code')),previous_close:10,points:[],auction:{status:'unavailable',points:[]},needs_collection:false};
@@ -62,9 +70,98 @@ const brokenRows=[{date:'2026-12-04',code:'000007',name:'炸板样本',market:'�
     });
     await page.goto('http://ladder.test/?date=2026-12-04');
     await page.waitForFunction(()=>document.querySelectorAll('.daily-ladder-stock').length===6);
+    await page.waitForFunction(()=>document.querySelector('.daily-ladder-stock .daily-ladder-history-stat'));
+    assert.match(await page.locator('.daily-ladder-stock .daily-ladder-history-stat').first().textContent(),/涨停/);
+    await page.waitForFunction(()=>document.querySelector('.daily-ladder-ths-more'));
+    assert.equal(await page.locator('.daily-ladder-ths-more[open]').count(),0,'extra THS names start collapsed behind the arrow');
+    assert.equal(await page.locator('.daily-ladder-ths-primary').count(),6,'each card displays one primary THS label');
+    const disclosureStyle=await page.locator('.daily-ladder-ths-more').first().locator('summary').evaluate(node=>({width:node.getBoundingClientRect().width,height:node.getBoundingClientRect().height,display:getComputedStyle(node).display}));
+    assert.ok(disclosureStyle.width<=25&&disclosureStyle.height<=25,`the THS disclosure remains a compact square control: ${JSON.stringify(disclosureStyle)}`);
+    const attributeStyle=await page.locator('.daily-ladder-ths-primary').first().evaluate(node=>({whiteSpace:getComputedStyle(node).whiteSpace,overflow:getComputedStyle(node).overflow,textOverflow:getComputedStyle(node).textOverflow,height:node.getBoundingClientRect().height,scrollHeight:node.scrollHeight}));
+    assert.equal(attributeStyle.whiteSpace,'nowrap','the primary stock-card property remains one line');
+    assert.equal(attributeStyle.overflow,'hidden','long properties are clipped rather than expanding the stock card');
+    assert.ok(attributeStyle.scrollHeight<=attributeStyle.height+1,'attribute text does not wrap inside a stock card');
+    await page.locator('.daily-ladder-ths-more').first().locator('summary').click();
+    assert.equal(await page.locator('.daily-ladder-ths-extra').first().locator('.ladder-attribute').count(),2,'the arrow reveals the remaining THS labels');
+    assert.equal(await page.locator('.daily-ladder-stock .regional-flow').count(),0,'funds trend is not embedded in stock details');
+    await page.locator('#date-detail-flow').click();
+    await page.waitForSelector('.regional-flow');
+    assert.equal(await page.locator('.daily-ladder-stock').count(),0,'funds trend has its own detail tab');
+    const flowState=await page.locator('.regional-flow-chart[data-regional-metric="counts"]').evaluate(node=>{
+      const chart=echarts.getInstanceByDom(node);
+      const pixel=chart.convertToPixel({seriesIndex:0},[1,3]);
+      const option=chart.getOption();
+      return {echarts:echarts.version,renderer:chart.getZr().painter.getType(),width:node.clientWidth,height:node.clientHeight,pixel,
+        series:option.series.length,dataZoom:option.dataZoom.map(item=>item.type)};
+    });
+    assert.match(flowState.echarts,/^6\./,'the pinned local ECharts build is loaded');
+    assert.equal(flowState.renderer,'canvas','the regional trend uses the ECharts canvas renderer');
+    assert.ok(flowState.width>0&&flowState.height>0,'the chart initializes at a measurable size');
+    assert.equal(flowState.series,34,'the chart renders all 34 province-level series, not only the six busiest');
+    assert.deepEqual(flowState.dataZoom,['inside','slider'],'the counts chart supports interactive zoom and a bottom scroll slider');
+    const heightState=await page.locator('.regional-flow-chart[data-regional-metric="heights"]').evaluate(node=>{
+      const chart=echarts.getInstanceByDom(node), option=chart.getOption();
+      return {series:option.series.length,dataZoom:option.dataZoom.map(item=>item.type)};
+    });
+    assert.equal(heightState.series,34,'the regional height chart also renders every province-level series');
+    assert.deepEqual(heightState.dataZoom,['inside','slider'],'the height chart has its own zoom and bottom slider');
+    assert.equal(await page.locator('[data-flow-preset="all"]').getAttribute('aria-pressed'),'false','the chart starts in a compact filtered view');
+    assert.equal(await page.locator('[data-flow-preset="top"]').getAttribute('aria-pressed'),'true','the chart defaults to the five busiest regions');
+    assert.equal((await page.locator('[data-flow-selection-status]').textContent()).trim(),'已筛选 5 / 34 个地域');
+    await page.locator('[data-flow-preset="top"]').click();
+    await page.waitForFunction(()=>echarts.getInstanceByDom(document.querySelector('.regional-flow-chart[data-regional-metric="counts"]')).getOption().legend[0].data.length===5);
+    const topRegionState=await page.evaluate(()=>[...document.querySelectorAll('.regional-flow-chart')].map(node=>{
+      const legend=echarts.getInstanceByDom(node).getOption().legend[0];
+      return {legend:legend.data.map(item=>typeof item==='string'?item:item.name),selected:Object.values(legend.selected).filter(Boolean).length};
+    }));
+    assert.deepEqual(topRegionState.map(item=>item.legend.length),[5,5],'the top-five shortcut filters both charts together');
+    assert.deepEqual(topRegionState.map(item=>item.selected),[5,5],'unselected regional lines are hidden in both charts');
+    assert.match(await page.locator('[data-flow-selection-status]').textContent(),/已筛选 5 \/ 34/);
+    await page.locator('[data-flow-region-picker] > summary').click();
+    await page.locator('[data-flow-region-search]').fill('广西');
+    await page.locator('[data-flow-region-choice][value="广西"]').check();
+    await page.waitForFunction(()=>echarts.getInstanceByDom(document.querySelector('.regional-flow-chart[data-regional-metric="heights"]')).getOption().legend[0].selected['广西']===true);
+    assert.equal(await page.locator('[data-flow-region-count]').textContent(),'6 / 34 个','searchable custom selection adds a province');
+    await page.evaluate(()=>echarts.getInstanceByDom(document.querySelector('.regional-flow-chart[data-regional-metric="counts"]')).dispatchAction({type:'legendToggleSelect',name:'广西'}));
+    await page.waitForFunction(()=>document.querySelector('[data-flow-region-choice][value="广西"]').checked===false);
+    assert.equal(await page.locator('[data-flow-region-count]').textContent(),'5 / 34 个','legend selection is synchronized back to the filter');
+    await page.locator('[data-flow-preset="all"]').click();
+    await page.waitForFunction(()=>echarts.getInstanceByDom(document.querySelector('.regional-flow-chart[data-regional-metric="counts"]')).getOption().legend[0].data.length===34);
+    await page.evaluate(()=>{const chart=echarts.getInstanceByDom(document.querySelector('.regional-flow-chart[data-regional-metric="counts"]'));chart.dispatchAction({type:'dataZoom',dataZoomIndex:1,start:0,end:55});});
+    await page.waitForFunction(()=>echarts.getInstanceByDom(document.querySelector('.regional-flow-chart[data-regional-metric="counts"]')).getOption().dataZoom[1].end<=55);
+    await page.evaluate(()=>{const chart=echarts.getInstanceByDom(document.querySelector('.regional-flow-chart[data-regional-metric="counts"]'));chart.dispatchAction({type:'dataZoom',dataZoomIndex:1,start:0,end:100});});
+    await page.locator('.regional-flow-chart[data-regional-metric="counts"]').hover({position:{x:flowState.pixel[0],y:flowState.pixel[1]}});
+    await page.waitForFunction(()=>document.querySelector('[data-flow-detail="counts"]').textContent.includes('机器人概念'));
+    assert.match(await page.locator('[data-flow-detail="counts"]').textContent(),/3 只涨停/);
+    await page.waitForFunction(()=>document.querySelector('.regional-flow-chart[data-regional-metric="counts"] .regional-flow-tooltip')?.textContent.includes('个活跃地域'));
+    assert.match(await page.locator('[data-flow-detail="counts"]').textContent(),/机器人概念/,'hovering a regional series annotates its most active cached THS concept');
+    await page.locator('.regional-flow').screenshot({path:path.join(output,'lianban-regional-flow-desktop.png')});
+    const heightPixel=await page.locator('.regional-flow-chart[data-regional-metric="heights"]').evaluate(node=>echarts.getInstanceByDom(node).convertToPixel({seriesIndex:0},[1,5]));
+    await page.locator('.regional-flow-chart[data-regional-metric="heights"]').hover({position:{x:heightPixel[0],y:heightPixel[1]}});
+    await page.waitForFunction(()=>document.querySelector('[data-flow-detail="heights"]').textContent.includes('5 板'));
+    assert.match(await page.locator('[data-flow-detail="heights"]').textContent(),/机器人概念/,'the height chart hover also shows its date-specific cached THS hotspot');
+    await page.locator('.regional-flow-chart[data-regional-metric="counts"]').focus();
+    await page.keyboard.press('ArrowLeft');
+    await page.waitForFunction(()=>document.querySelector('[data-flow-detail="counts"]').textContent.includes('2026-12-03'),'the ECharts chart supports keyboard day navigation');
+    await page.locator('.regional-flow').evaluate(node=>{
+      window.__regionalTrendCharts=[...node.querySelectorAll('.regional-flow-chart')].map(plot=>echarts.getInstanceByDom(plot));
+      window.__regionalTrendCharts.forEach(chart=>chart.dispatchAction({type:'hideTip'}));
+    });
+    await page.setViewportSize({width:390,height:844});
+    await page.waitForFunction(()=>{const node=document.querySelector('.regional-flow-chart[data-regional-metric="counts"]');return node&&echarts.getInstanceByDom(node).getWidth()===node.clientWidth;});
+    const mobilePixel=await page.locator('.regional-flow-chart[data-regional-metric="counts"]').evaluate(node=>echarts.getInstanceByDom(node).convertToPixel({seriesIndex:0},[1,3]));
+    await page.locator('.regional-flow-chart[data-regional-metric="counts"]').hover({position:{x:mobilePixel[0],y:mobilePixel[1]}});
+    await page.waitForFunction(()=>document.querySelector('.regional-flow-chart[data-regional-metric="counts"] .regional-flow-tooltip')?.textContent.includes('个活跃地域'));
+    const mobileFlow=await page.locator('.regional-flow').evaluate(node=>({width:node.clientWidth,scroll:node.scrollWidth,chartWidths:[...node.querySelectorAll('.regional-flow-chart')].map(plot=>({client:plot.clientWidth,echarts:echarts.getInstanceByDom(plot).getWidth()})),plotWidth:node.querySelector('.regional-flow-chart').clientWidth,offenders:[...node.querySelectorAll('*')].map(el=>({name:el.tagName+'.'+el.className,rect:Math.round(el.getBoundingClientRect().right-node.getBoundingClientRect().left),width:Math.round(el.getBoundingClientRect().width),position:getComputedStyle(el).position,display:getComputedStyle(el).display})).filter(el=>el.rect>node.clientWidth+1).slice(0,8)}));
+    assert.ok(mobileFlow.chartWidths.length===2&&mobileFlow.chartWidths.every(chart=>chart.client>0&&chart.echarts<=chart.client)&&mobileFlow.scroll<=mobileFlow.width+1,`both mobile ECharts plots fit their containers: ${JSON.stringify(mobileFlow)}`);
+    await page.locator('.regional-flow').screenshot({path:path.join(output,'lianban-regional-flow-mobile.png')});
+    await page.setViewportSize({width:1440,height:1100});
+    await page.locator('#date-detail-up').click();
+    await page.waitForSelector('.daily-ladder-stock');
+    assert.deepEqual(await page.evaluate(()=>window.__regionalTrendCharts.map(chart=>chart.isDisposed())),[true,true],'switching tabs disposes both ECharts instances and their resize observers');
     assert.equal(await page.locator('#error-banner').isVisible(),false,'the complete application initializes successfully');
     const codes=()=>page.locator('.daily-ladder-stock').evaluateAll(nodes=>nodes.map(node=>node.dataset.cardCode));
-    assert.deepEqual(await codes(),['000001','000006','000005','000002','000004','000003']);
+    assert.deepEqual(await codes(),['000001','000006','000005','000002','000004','000003'],'stocks are ordered by final seal time within each board height');
     assert.equal(await page.locator('#date-layout-picker').evaluate(node=>node.open),false,'optional matrix controls start collapsed');
     assert.equal(await page.locator('[data-grouping=ladder]').getAttribute('aria-pressed'),'true','daily ladder stays the default layout');
     assert.equal(await page.locator('.industry-board').count(),0,'initial daily details contain no matrix');
@@ -92,7 +189,7 @@ const brokenRows=[{date:'2026-12-04',code:'000007',name:'炸板样本',market:'�
     assert.deepEqual(await highCodes(),['000001','000003'],'cohort keyboard focus matches the same dated batch');
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('.is-ladder-dimmed,.is-ladder-highlighted').count(),0);
-    await page.locator('[data-ladder-kind="industry"][data-ladder-value="电力"]').first().hover();
+    await page.locator('[data-ladder-kind="ths-industry"][data-ladder-value="电力设备"]').first().hover();
     assert.deepEqual(await highCodes(),['000001','000003','000006']);
     await page.waitForFunction(()=>Number(getComputedStyle(document.querySelector('.daily-ladder-stock[data-card-code="000002"]')).opacity)<0.5);
     await page.mouse.move(2,2);
@@ -101,9 +198,9 @@ const brokenRows=[{date:'2026-12-04',code:'000007',name:'炸板样本',market:'�
     assert.deepEqual(await highCodes(),['000001','000002'],'keyboard focus shares the same highlighting');
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('.is-ladder-dimmed,.is-ladder-highlighted').count(),0);
-    await page.locator('[data-ladder-kind="pinyin"][data-ladder-value="HY"]').first().hover();
+    await page.locator('[data-ladder-kind="pinyin"][data-ladder-value="H"]').first().hover();
     assert.deepEqual(await highCodes(),['000001','000002','000003']);
-    const industryBadge=page.locator('[data-ladder-kind="industry"][data-ladder-value="电力"]').first();
+    const industryBadge=page.locator('[data-ladder-kind="ths-industry"][data-ladder-value="电力设备"]').first();
     const regionBadge=page.locator('[data-ladder-kind="region"][data-ladder-value="广西"]').first();
     await industryBadge.click();
     await page.mouse.move(2,2);
@@ -140,6 +237,7 @@ const brokenRows=[{date:'2026-12-04',code:'000007',name:'炸板样本',market:'�
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('.is-ladder-dimmed,.is-ladder-highlighted').count(),0,'Escape also releases a pin after keyboard focus leaves the card area');
     await cohortBadges.first().click();
+    assert.equal(await page.locator('#daily-ladder-filter-industry option[value="医药"]').count(),0,'archive labels are not offered as limit-up filters');
     await page.locator('#daily-ladder-filter-industry').selectOption('光伏');
     assert.deepEqual(await codes(),['000002','000003']);
     assert.equal(await page.locator('.is-ladder-dimmed,.is-ladder-highlighted').count(),0,'filter rendering clears pinned highlights');
@@ -151,12 +249,22 @@ const brokenRows=[{date:'2026-12-04',code:'000007',name:'炸板样本',market:'�
     await page.locator('#daily-ladder-filter-region').selectOption('广西');
     assert.deepEqual(await codes(),['000002']);
     assert.equal(await page.locator('#date-result-count-up').textContent(),'1');
-    await page.locator('#daily-ladder-filter-industry').selectOption('医药');
+    await page.locator('#daily-ladder-filter-industry').selectOption('化学制药');
     assert.deepEqual(await codes(),[]);
     assert.match(await page.locator('#daily-ladder-results').textContent(),/没有符合筛选条件/);
     await page.locator('[data-ladder-reset]').click();
     assert.equal((await codes()).length,6);
     assert.equal(await page.locator('#daily-ladder-filter-region').inputValue(),'');
+    assert.ok(await page.locator('#daily-ladder-filter-name-group option').count()>1,'name filter offers the same pinyin categories as the pinyin layout');
+    assert.ok(await page.locator('#daily-ladder-filter-code-group option').count()>1,'code filter offers the same categories as the code layout');
+    await page.locator('#daily-ladder-filter-name-group').selectOption('HY');
+    assert.deepEqual(await codes(),['000001','000002','000003'],'pinyin group selection filters matching initials');
+    await page.locator('#daily-ladder-filter-name').fill('海洋');
+    assert.deepEqual(await codes(),['000002'],'pinyin group and typed name intersect');
+    await page.locator('[data-ladder-reset]').click();
+    await page.locator('#daily-ladder-filter-code-group').selectOption('000');
+    assert.equal((await codes()).length,6,'code category selection follows the code layout grouping');
+    await page.locator('[data-ladder-reset]').click();
     await page.locator('#daily-ladder-filter-name').pressSequentially('海洋');
     assert.deepEqual(await codes(),['000002'],'partial Chinese names filter immediately');
     assert.equal(await page.locator('#daily-ladder-filter-name').evaluate(node=>document.activeElement===node),true);
@@ -203,13 +311,13 @@ const brokenRows=[{date:'2026-12-04',code:'000007',name:'炸板样本',market:'�
     assert.equal(await page.locator('.regional-leader-region').count(),2);
     await page.locator('#regional-leader-filter-region').selectOption('广西');
     assert.equal(await page.locator('.regional-leader-region').count(),1);
-    assert.equal(await page.locator('.regional-leader-card').count(),2,'selected region keeps both scopes');
+    assert.equal(await page.locator('.regional-leader-row').count(),2,'regional view retains both history and current scopes after filtering');
     assert.equal(await page.locator('#date-result-count-region').textContent(),'1');
     await page.locator('#date-detail-up').click();
     assert.equal(await page.locator('#daily-ladder-filter-name').inputValue(),'海','regional filters do not change stock filters');
     await page.locator('#date-detail-down').click();
-    await page.waitForSelector('.daily-ladder-stock');
-    assert.ok(await page.locator('.daily-ladder-stock').count()>0,'limit-down stocks use the daily ladder stock card');
+    await page.waitForSelector('#date-table-area .empty-state');
+    assert.match(await page.locator('#date-table-area').textContent(),/没有符合条件的跌停记录/,'an empty limit-down fixture renders its empty state');
     await page.locator('#date-detail-broken').click();
     await page.waitForFunction(()=>document.querySelector('.daily-ladder-stock[data-card-code="000007"]'));
     assert.equal(brokenPoolRequests,1,'opening broken-board details collects the selected date once');
@@ -231,7 +339,7 @@ const brokenRows=[{date:'2026-12-04',code:'000007',name:'炸板样本',market:'�
     await page.setViewportSize({width:1440,height:1100});
     await page.evaluate(()=>document.fonts.ready);
     await page.locator('#date-results-panel').screenshot({path:path.join(output,'lianban-daily-ladder-desktop.png')});
-    const industryColor=await page.locator('[data-ladder-kind="industry"][data-ladder-value="电力"]').first().evaluate(node=>getComputedStyle(node).backgroundColor);
+    const industryColor=await page.locator('[data-ladder-kind="ths-industry"][data-ladder-value="电力设备"]').first().evaluate(node=>getComputedStyle(node).backgroundColor);
     const regionColor=await page.locator('[data-ladder-kind="region"][data-ladder-value="广西"]').first().evaluate(node=>getComputedStyle(node).backgroundColor);
     assert.notEqual(industryColor,regionColor,'industry and region metadata are independently colored');
     await page.setViewportSize({width:390,height:844});
@@ -251,7 +359,7 @@ const brokenRows=[{date:'2026-12-04',code:'000007',name:'炸板样本',market:'�
         line.setAttribute('fill','none');line.setAttribute('stroke','currentColor');plot.append(line);card.append(plot);list.append(card);
       }
       const ladder=area.querySelector('.daily-ladder');ladder.replaceWith(ladder.cloneNode(true));
-      const first=area.querySelector('[data-ladder-kind="industry"][data-ladder-value="电力"]');
+      const first=area.querySelector('[data-ladder-kind="ths-industry"][data-ladder-value="电力设备"]');
       const other=area.querySelector('[data-ladder-kind="region"]');
       const child=document.createElement('span');child.textContent=first.textContent;first.replaceChildren(child);
       const query=area.querySelectorAll;let scans=0;

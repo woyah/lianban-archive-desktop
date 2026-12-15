@@ -136,17 +136,16 @@ class SectorMinuteTests(unittest.TestCase):
             self.assertEqual((wrong_stock["status"], wrong_stock["rows"]), ("error", []))
             self.assertEqual(get.call_count, 7)
 
-    def test_limit_up_industries_reuse_the_f10_cache_without_fetching_concepts(self):
+    def test_limit_up_memberships_match_the_complete_intraday_sector_catalogue(self):
         route = "/api/date/stock-industries?codes=000716,603711,000716"
-        older = {"name": "电池", "stale": True}
+        older = {"name": "电池", "names": ["电池", "锂电池概念"], "stale": True}
         current = {**older, "stale": False}
-        missing = {"name": "", "stale": False}
+        missing = {"name": "", "names": [], "stale": False}
 
         def memberships(code, category):
             if code == "603711":
                 raise PermissionError()
-            self.assertEqual(category, "industry")
-            return [THS_INDUSTRY["code"]]
+            return [THS_INDUSTRY["code"]] if category == "industry" else [THS_CONCEPT["code"]]
 
         with patch("intraday_ths.stock_sector_codes") as upstream, patch.object(db, "now_iso") as clock:
             clock.return_value = "2026-11-27T10:00:00+08:00"
@@ -154,12 +153,16 @@ class SectorMinuteTests(unittest.TestCase):
             self.assertEqual(app.read_api(self.read_only, route)["industries"], {"000716": missing, "603711": missing})
             upstream.assert_not_called()
             self.assertEqual(app.read_api(self.local, route)["industries"], {"000716": current, "603711": missing})
-            self.assertEqual({call.args for call in upstream.call_args_list}, {("000716", "industry"), ("603711", "industry")})
+            self.assertEqual({call.args for call in upstream.call_args_list}, {
+                ("000716", "industry"), ("000716", "concept"),
+                ("603711", "industry"), ("603711", "concept"),
+            })
+            self.assertEqual(current["names"], ["电池", "锂电池概念"])
 
             upstream.reset_mock(side_effect=True)
             upstream.return_value = [THS_CONCEPT["code"]]
             stock = app.read_api(self.local, f"/api/intraday/sectors?date={DAY}&code=000716")
-            upstream.assert_called_once_with("000716", "concept")
+            upstream.assert_not_called()
             self.assertEqual(stock["rows"], [THS_INDUSTRY, THS_CONCEPT])
 
             clock.return_value = "2026-11-28T10:00:00+08:00"

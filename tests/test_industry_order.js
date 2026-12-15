@@ -44,6 +44,16 @@ assert.equal(comparison(context.renderIndustryColumns([...rows].reverse(), count
   "input order cannot change sector positions or card ordering");
 assert.equal(JSON.stringify(rows), before, "sector ordering never changes source or custom tag arrays");
 assert.equal(JSON.stringify(counts), countsBefore, "full-day context is read-only");
+const finalSealCell = [
+  {...stock(2, ["时序测试"]), code: "700003", last_time: "14:52:00"},
+  {...stock(2, ["时序测试"]), code: "700001", last_time: "09:45:00"},
+  {...stock(2, ["时序测试"]), code: "700002", last_time: "09:45:00"},
+  {...stock(2, ["时序测试"]), code: "700004", last_time: null},
+];
+const finalSealHTML = context.renderIndustryColumns(finalSealCell, null, {sortByFinalTime: true});
+assert.deepEqual([...finalSealHTML.matchAll(/data-card-code="(700\d{3})"/g)].map(match => match[1]),
+  ["700001", "700002", "700003", "700004"],
+  "industry-grouped limit-up details also use final seal time, stable code ties and missing times last");
 context.state.meta.tag_order = ["领涨乙", "领涨甲"];
 const tie = [stock(5, ["领涨甲"]), stock(1, ["领涨甲"]), stock(5, ["领涨乙"]), stock(1, ["领涨乙"])];
 assert.deepEqual(headers(context.renderIndustryColumns(tie)).slice(0, 2), ["领涨乙", "领涨甲"],

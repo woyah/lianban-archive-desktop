@@ -262,6 +262,7 @@ function applySharedStockFilter([param, field, id], checked) {
 
 function setView(view, update = true) {
   if (state.tab !== view) {
+    if (state.tab === "date" && view !== "date" && typeof disposeRegionalTrend === "function") disposeRegionalTrend($("date-table-area"));
     if (state.tab === "abnormal") abnormalPage.leave();
     ["date", "stock", "blacklist", "intraday", "tags", "seven"].filter(channel => channel !== view).forEach(channel => state.requests[channel]?.abort());
     if (view !== "date") {
@@ -1374,6 +1375,7 @@ async function loadDate({quiet = false} = {}) {
     $("date-subtitle").textContent = "选择交易日，查看涨跌停股票明细。";
     $("date-coverage-note").textContent = "仅供参考";
     if (state.dateDetail === "region") void loadRegionalLeaders();
+    if (state.dateDetail === "flow") renderDateDetails();
     updateURL(); return;
   }
   const query = String(getDateQuery());
@@ -1410,6 +1412,7 @@ async function loadDate({quiet = false} = {}) {
   preloadDateStockCharts($("trade-date").value, []);
   if (state.meta?.capabilities?.limit_down) void loadDateDown(query, !quiet);
   void loadSelectedDateDetail();
+  if (state.dateDetail === "flow") renderDateDetails();
   try {
     state.dateLastReadAt = Date.now();
     const data = await requestDateWithNotes(`/api/date?${query}&sector=0`, "date", {reuse: true});
@@ -1502,7 +1505,7 @@ async function loadDate({quiet = false} = {}) {
     $("date-subtitle").textContent = "当日数据暂未读取成功";
     renderHistoricalSimilarity(null, "当日数据读取失败，暂无比较结果");
     renderDateLeaders(null, "当日数据读取失败，暂无排名");
-    if (state.dateDetail !== "down" && state.dateDetail !== "region" && state.dateDetail !== "broken") {
+    if (!["down", "region", "broken", "flow"].includes(state.dateDetail)) {
       $("date-table-area").innerHTML = emptyHTML("未能加载这个交易日", "请检查本地服务或点击上方「重新加载」。", "calendar");
       $("date-table-area").setAttribute("aria-busy", "false");
     }
@@ -1685,7 +1688,7 @@ function renderDateStatus(data) {
     : data.live ? "盘中来源待更新 · 每分钟自动重试" : "";
   $("date-provisional").hidden = !data.provisional;
   $("date-subtitle").textContent = `${dateLabel(date)} · ${weekday}${freshness ? ` · ${freshness}` : ""}`;
-  if (state.dateDetail === "down" || state.dateDetail === "region" || state.dateDetail === "broken") return;
+  if (["down", "region", "broken", "flow"].includes(state.dateDetail)) return;
   $("date-coverage-note").textContent = freshness ? `${freshness} · 收盘后确认` : "仅供参考";
   $("date-coverage-note").title = data.provisional ? data.coverage_note : "";
 }
@@ -1793,6 +1796,8 @@ async function loadDateDown(query, refresh = false) {
 }
 
 function renderDateDetails(up = state.dateQuery === String(getDateQuery()) ? state.dateData : null) {
+  if (state.dateDetail !== "flow") disposeRegionalTrend($("date-table-area"));
+  if (state.dateDetail === "flow") { renderDateFlow(); return; }
   const regional = state.dateDetail === "region";
   const down = state.dateDetail === "down";
   const broken = state.dateDetail === "broken";
@@ -1800,13 +1805,18 @@ function renderDateDetails(up = state.dateQuery === String(getDateQuery()) ? sta
   const brokenEntry = broken ? currentDateBroken() : null;
   const regionalData = state.regionalLeadersDate === $("trade-date").value ? state.regionalLeaders : null;
   const data = regional ? regionalData : down ? entry?.data : broken ? brokenEntry?.data : up;
-  const rows = data?.rows || [];
+  const insights = !down && !regional && !broken && state.limitUpInsights?.date === (data?.date || $("trade-date").value)
+    ? state.limitUpInsights : null;
+  const rows = (data?.rows || []).map(row => insights?.stocks?.[row.code]
+    ? {...row, limit_up_history: insights.stocks[row.code]} : row);
   const area = $("date-table-area"), cover = $("date-coverage-note");
   const failedUp = !down && !regional && !data && state.dateFailureQuery === String(getDateQuery());
   const loading = regional ? Boolean(state.regionalLeadersPending) : !data && Boolean(down ? entry?.pending : broken ? brokenEntry?.pending : $("trade-date").value && !failedUp);
   const brokenRows = broken ? rows.filter(row => row.stock_type === "broken") : [];
   const total = down ? data?.stats?.total : broken ? data ? brokenRows.length : null : data ? rows.length : null;
   const label = !down ? "涨停" : data?.source_excludes_st && !state.excludeST ? "非 ST 跌停" : "跌停";
+  if (!down && !regional && !broken && data && !data.provisional && insights?.date !== data.date
+      && state.limitUpInsightsPending !== data.date) void loadLimitUpInsights(data.date);
   $("date-result-count-up").textContent = numberValue(up ? dailyLadderRows(up.rows || []).length : null);
   $("date-result-count-region").textContent = numberValue(regionalData ? filteredRegionalLeaderGroups(regionalData).length : null);
   $("date-result-count-broken").textContent = numberValue(brokenEntry?.data ? (brokenEntry.data.rows || []).filter(row => row.stock_type === "broken").length : null);
@@ -1839,7 +1849,7 @@ function renderDateDetails(up = state.dateQuery === String(getDateQuery()) ? sta
     return;
   }
   state.tierRefreshPending = false;
-  const options = {highlightLatest: !down && !broken && !data?.provisional, limitDown: down, ladderCards: down, suspendedRows, day, tierNotes: data?.tier_notes, firstBoardNotes: data?.first_board_notes};
+  const options = {highlightLatest: !down && !broken && !data?.provisional, limitDown: down, ladderCards: down, sortByFinalTime: !down && !broken && !regional, showLimitUpHistory: !down && !broken && !regional, insights: !down && !broken && !regional ? insights : null, suspendedRows, day, tierNotes: data?.tier_notes, firstBoardNotes: data?.first_board_notes};
   const grouped = down || state.grouping && state.grouping !== "ladder";
   const filteredRows = down ? rows : dailyLadderRows(rows);
   const filteredSuspended = down ? [] : dailyLadderRows(suspendedRows);
@@ -1849,7 +1859,7 @@ function renderDateDetails(up = state.dateQuery === String(getDateQuery()) ? sta
   area.innerHTML = loading ? loadingHTML() : broken && brokenEntry?.error && !data ? emptyHTML("炸板名单暂时无法获取", brokenEntry.error, "calendar") : regional ? renderRegionalLeaders(data)
     : broken ? brokenRows.length ? renderDateEventCards(brokenRows, day, "broken", "当日炸板") : emptyHTML("没有炸板记录", data ? "数据源未返回当日炸板股票。" : "正在获取所选日期的炸板名单。", "calendar")
     : rows.length || suspendedRows.length ? grouped
-      ? `${down ? '<div class="daily-ladder date-down-ladder">' : renderDailyLadderFilters(dailyLadderRows([...rows, ...suspendedRows], {}))}${renderIndustryColumns(filteredRows, data.tag_board_counts, {...options, suspendedRows: filteredSuspended, noteRows: [...rows, ...suspendedRows]})}${down ? "</div>" : ""}`
+      ? `${down ? '<div class="daily-ladder date-down-ladder">' : `${renderDailyLadderFilters(dailyLadderRows([...rows, ...suspendedRows], {}))}`}${renderIndustryColumns(filteredRows, data.tag_board_counts, {...options, suspendedRows: filteredSuspended, noteRows: [...rows, ...suspendedRows]})}${down ? "</div>" : ""}`
       : renderDailyLadder(rows, options)
     : failedUp ? emptyHTML("未能加载这个交易日", "请检查本地服务或点击上方「重新加载」。", "calendar")
     : emptyHTML(!$("trade-date").value ? "请选择查询日期" : down && total == null ? "暂无可用跌停数据" : `没有符合条件的${label}记录`,
@@ -1860,6 +1870,39 @@ function renderDateDetails(up = state.dateQuery === String(getDateQuery()) ? sta
     StockCardCharts.mount(area, regional ? data?.current_date : data?.date, chartRows, requestMinuteData, state.meta?.minute_dates || []);
   }
   if (!down && !broken && !regional && data) void loadDailyLadderIndustries(area);
+}
+
+function renderDateFlow() {
+  const day = $("trade-date").value;
+  const insights = state.limitUpInsights?.date === day ? state.limitUpInsights : null;
+  const area = $("date-table-area"), cover = $("date-coverage-note");
+  const picker = $("date-layout-picker");
+  if (picker) picker.hidden = true;
+  disposeRegionalTrend(area);
+  const loading = Boolean(day && !insights);
+  area.setAttribute("aria-busy", String(loading));
+  area.innerHTML = day ? renderRegionalTrend(insights) : emptyHTML("请选择查询日期", "选择交易日，查看截至当天近 20 个交易日的地域热度。");
+  if (day && insights?.days?.length) mountRegionalTrend(area, insights);
+  cover.textContent = !day ? "请选择查询日期" : insights?.error ? "资金动向读取失败，可重试" : "按地区涨停家数观察热度 · 非资金净流入";
+  cover.title = insights?.archive_note || "同花顺概念／行业沿用本机缓存，不是历史归属快照。";
+  cover.classList.toggle("warning", Boolean(insights?.error || insights && !insights.archive_complete));
+  updateIndustryNavigation();
+  if (typeof StockCardCharts !== "undefined") StockCardCharts.mount(area, day, [], requestMinuteData, state.meta?.minute_dates || []);
+  if (loading) void loadLimitUpInsights(day);
+}
+
+async function loadLimitUpInsights(day, refresh = false) {
+  if (!day || state.limitUpInsightsPending === day || !refresh && state.limitUpInsights?.date === day) return;
+  state.limitUpInsightsPending = day;
+  try {
+    const data = await request(`/api/date/limit-up-insights?date=${encodeURIComponent(day)}`, "date-limit-up-insights");
+    if (data?.date === day && $("trade-date").value === day) state.limitUpInsights = data;
+  } catch {
+    if ($("trade-date").value === day) state.limitUpInsights = {date: day, error: true};
+  } finally {
+    if (state.limitUpInsightsPending === day) state.limitUpInsightsPending = null;
+    if ($("trade-date").value === day && state.tab === "date" && ["up", "flow"].includes(state.dateDetail)) renderDateDetails();
+  }
 }
 
 function renderDateEventCards(rows, day, type, heading) {
@@ -2053,10 +2096,16 @@ function compareStockFirstTime(a, b) {
   return stockSortTime(a).localeCompare(stockSortTime(b)) || String(a.code).localeCompare(String(b.code));
 }
 
-function renderHierarchyStockGroups(rows, roots, highlightLatest, {ladderCards = false} = {}) {
-  const cardOptions = {highlightLatest, ladder: ladderCards};
+function compareStockFinalTime(a, b) {
+  const left = a.suspended ? "99:99:99" : a.last_time || "99:99:99";
+  const right = b.suspended ? "99:99:99" : b.last_time || "99:99:99";
+  return left.localeCompare(right) || String(a.code).localeCompare(String(b.code));
+}
+
+function renderHierarchyStockGroups(rows, roots, highlightLatest, {ladderCards = false, showLimitUpHistory = false, compareStocks = compareStockFirstTime} = {}) {
+  const cardOptions = {highlightLatest, ladder: ladderCards, showLimitUpHistory};
   if (!Array.isArray(roots)) roots = [roots];
-  if (!roots.some(root => tagHierarchy().parentKeys.has(root.toLocaleLowerCase()))) return `<ul class="industry-stock-list">${[...rows].sort(compareStockFirstTime).map(row => renderStockCard(row, cardOptions)).join("")}</ul>`;
+  if (!roots.some(root => tagHierarchy().parentKeys.has(root.toLocaleLowerCase()))) return `<ul class="industry-stock-list">${[...rows].sort(compareStocks).map(row => renderStockCard(row, cardOptions)).join("")}</ul>`;
   const rootKeys = new Set(roots.map(root => root.toLocaleLowerCase()));
   const groups = new Map();
   rows.forEach(row => {
@@ -2076,8 +2125,8 @@ function renderHierarchyStockGroups(rows, roots, highlightLatest, {ladderCards =
       sections.push(section); cohorts.set(key, section);
     }
   }
-  sections.forEach(({stocks}) => stocks.sort(compareStockFirstTime));
-  return sections.sort((a, b) => stockSortTime(a.stocks[0]).localeCompare(stockSortTime(b.stocks[0])) || compareTags(a.labels[0], b.labels[0])).map(({labels, stocks}) => {
+  sections.forEach(({stocks}) => stocks.sort(compareStocks));
+  return sections.sort((a, b) => compareStocks(a.stocks[0], b.stocks[0]) || compareTags(a.labels[0], b.labels[0])).map(({labels, stocks}) => {
     const name = labels.join(" / ");
     const children = labels.filter(tag => !rootKeys.has(tag.toLocaleLowerCase()));
     const heading = `<header>${(children.length ? children : labels).map(tag => {
@@ -2289,7 +2338,7 @@ function renderFirstBoardCohorts(row) {
   return badges ? `<div class="daily-first-board-cohorts" aria-label="近期同批首板">${badges}</div>` : "";
 }
 
-function renderStockCard(row, {highlightLatest = true, detailDate = "", leaderRank = null, closingRate = "", showFirstTime = true, leaderDetail = "", ladder = false, pinyinGroups = []} = {}) {
+function renderStockCard(row, {highlightLatest = true, detailDate = "", leaderRank = null, closingRate = "", showFirstTime = true, showFinalTime = false, leaderDetail = "", ladder = false, showLimitUpHistory = false, pinyinGroups = []} = {}) {
   const location = regionLabel(row);
   const tags = stockTags(row).map(tag => detailDate ? [...tagAncestors(tag).reverse(), tag].join(" / ") : tag);
   const marketCaps = stockCardMarketCapsHTML(row);
@@ -2310,17 +2359,18 @@ function renderStockCard(row, {highlightLatest = true, detailDate = "", leaderRa
   const sealBadge = seal ? `<span class="stock-horizontal-seal" title="${escapeHTML(`${seal.start} 至收盘，封单量波动 ${seal.variation_pct}%`)}">疑似横单</span>` : "";
   const lastLimitDownTime = row.limit_down && !row.first_time ? row.last_time : null;
   const lastBrokenTime = row.stock_type === "broken" ? row.broken_time : null;
-  const time = escapeHTML(lastBrokenTime || row.first_time || lastLimitDownTime || "");
-  const timeLabel = lastBrokenTime ? "最后炸板" : lastLimitDownTime ? "最后跌停" : `首次${direction}`;
-  const timeHTML = closingRate ? `<span class="stock-closing-rate">${escapeHTML(closingRate)}</span>` : showFirstTime && !row.suspended ? `<time class="stock-first-time"${time ? ` datetime="${time}"` : ""} title="${time ? `${timeLabel}时间：${time}` : `${timeLabel}时间暂缺`}">${lastBrokenTime ? "末炸 " : lastLimitDownTime ? "末封 " : ""}${time || "—"}</time>` : "";
-  const tagList = tags.map(tag => ladder ? renderDailyLadderTag(tag) : `<span class="stock-tag">${escapeHTML(tag)}</span>`).join("")
-    || '<span class="stock-tag-empty">暂无标签</span>';
+  const finalTime = showFinalTime && !row.limit_down && row.stock_type !== "broken" ? row.last_time || row.first_time : null;
+  const time = escapeHTML(lastBrokenTime || finalTime || row.first_time || lastLimitDownTime || "");
+  const timeLabel = lastBrokenTime ? "最后炸板" : finalTime ? "最后涨停" : lastLimitDownTime ? "最后跌停" : `首次${direction}`;
+  const timeHTML = closingRate ? `<span class="stock-closing-rate">${escapeHTML(closingRate)}</span>` : showFirstTime && !row.suspended ? `<time class="stock-first-time"${time ? ` datetime="${time}"` : ""} title="${time ? `${timeLabel}时间：${time}` : `${timeLabel}时间暂缺`}">${lastBrokenTime ? "末炸 " : finalTime || lastLimitDownTime ? "末封 " : ""}${time || "—"}</time>` : "";
   const editTags = archiveEntry && !detailDate && canEditTags()
     ? `<button type="button" class="edit-stock-tags" data-edit-stock-tags="${escapeHTML(row.code)}" aria-label="编辑${escapeHTML(row.name)}标签">编辑</button>` : "";
   const tagSection = ladder
-    ? `<div class="daily-ladder-tags"><div class="stock-tags">${tagList}</div>${editTags}<div class="daily-ladder-ths" title="同花顺 F10 当前行业归属">同花顺行业 <span data-ths-industry-code="${escapeHTML(row.code)}"><span class="stock-tag-empty">读取中…</span></span></div></div>`
+    ? `<div class="daily-ladder-ths"><span class="daily-ladder-ths-label">同花顺</span><span class="daily-ladder-ths-memberships" data-ths-industry-code="${escapeHTML(row.code)}"><span class="stock-tag-empty">读取中…</span></span></div>`
     : `<div class="stock-tags">${tagsHTML}${editTags}</div>`;
-  return `<li class="industry-stock ${marker ? "latest-limit-up" : ""}${blacklisted ? " blacklisted-stock" : ""}${leaderRank !== null ? " date-leader-stock" : ""}${ladder ? " daily-ladder-stock" : ""}"${ladder ? ` data-ladder-cohorts="${escapeHTML(JSON.stringify((row.first_board_cohorts || []).map(cohort => cohort.date)))}" data-ladder-tags="${escapeHTML(JSON.stringify(dailyLadderTags(row)))}" data-ladder-region="${escapeHTML(row.registered_province ? location : "")}" data-ladder-initials="${escapeHTML(initials)}"` : ""} data-card-code="${escapeHTML(row.code)}"${canHighlight ? " data-highlight-latest" : ""}${detailDate ? ` data-card-date="${escapeHTML(detailDate)}"` : ""}><div class="industry-stock-top">${leaderRank !== null ? `<span class="date-leader-rank">${leaderRank}</span>` : ""}${stockName}${detailDate || !archiveEntry ? "" : renderShareholderIcon(row)}${row.has_convertible_bond === true ? '<span class="stock-blacklist-badge stock-bond-badge" aria-label="可转债正股" title="可转债正股">债</span>' : ""}${blacklisted ? '<span class="stock-blacklist-badge">黑名单</span>' : ""}${timeHTML}</div>${marker}<div class="industry-stock-meta"><span class="row-stock-code">${escapeHTML(row.code)}</span><span class="stock-initials" title="股票名称首字母：${escapeHTML(initials || "暂未获取")}">${ladder && initials ? [...initials].map(letter => dailyLadderAttribute("pinyin", letter, "ladder-initial")).join("") : escapeHTML(initials || "—")}</span>${marketCaps}${ladder && row.registered_province ? dailyLadderAttribute("region", location, "stock-location") : ""}</div>${ladder ? `<div class="daily-ladder-pinyin-groups">${pinyinGroups.filter(([token]) => initials.includes(token)).map(([token]) => dailyLadderAttribute("pinyin", token, "ladder-pinyin-group")).join("")}</div>` : ""}${ladder ? renderFirstBoardCohorts(row) : ""}${leaderDetail ? `<div class="date-leader-detail">${leaderDetail}</div>` : ""}${sealBadge}${row.suspended ? renderSuspensionNote(row) : ""}${tagSection}${archiveEntry ? `<div class="stock-note-row" data-note-code="${escapeHTML(row.code)}">${note}</div>` : ""}</li>`;
+  const history = (ladder || showLimitUpHistory) && row.limit_up_history;
+  const historyHTML = history ? `<div class="daily-ladder-history-stat" title="${history.complete ? "2025-12-01 至所选交易日" : "档案未覆盖完整统计区间，按已收录记录统计"}"><span class="daily-ladder-history-period">2025.12 起${history.complete ? "" : " · 已收录"}</span><span>涨停 <b>${numberValue(history.count)}</b> 次</span><span>最高 <b>${numberValue(history.max_boards)}</b> 连板</span></div>` : "";
+  return `<li class="industry-stock ${marker ? "latest-limit-up" : ""}${blacklisted ? " blacklisted-stock" : ""}${leaderRank !== null ? " date-leader-stock" : ""}${ladder ? " daily-ladder-stock" : ""}"${ladder ? ` data-ladder-cohorts="${escapeHTML(JSON.stringify((row.first_board_cohorts || []).map(cohort => cohort.date)))}" data-ladder-tags="${escapeHTML(JSON.stringify(dailyLadderTags(row)))}" data-ladder-region="${escapeHTML(row.registered_province ? location : "")}" data-ladder-initials="${escapeHTML(initials)}"` : ""} data-card-code="${escapeHTML(row.code)}"${canHighlight ? " data-highlight-latest" : ""}${detailDate ? ` data-card-date="${escapeHTML(detailDate)}"` : ""}><div class="industry-stock-top">${leaderRank !== null ? `<span class="date-leader-rank">${leaderRank}</span>` : ""}${stockName}${detailDate || !archiveEntry ? "" : renderShareholderIcon(row)}${row.has_convertible_bond === true ? '<span class="stock-blacklist-badge stock-bond-badge" aria-label="可转债正股" title="可转债正股">债</span>' : ""}${blacklisted ? '<span class="stock-blacklist-badge">黑名单</span>' : ""}${timeHTML}</div>${marker}<div class="industry-stock-meta"><span class="row-stock-code">${escapeHTML(row.code)}</span><span class="stock-initials" title="股票名称首字母：${escapeHTML(initials || "暂未获取")}">${ladder && initials ? [...initials].map(letter => dailyLadderAttribute("pinyin", letter, "ladder-initial")).join("") : escapeHTML(initials || "—")}</span>${marketCaps}${ladder && row.registered_province ? dailyLadderAttribute("region", location, "stock-location") : ""}</div>${historyHTML}${ladder ? renderFirstBoardCohorts(row) : ""}${leaderDetail ? `<div class="date-leader-detail">${leaderDetail}</div>` : ""}${sealBadge}${row.suspended ? renderSuspensionNote(row) : ""}${tagSection}${archiveEntry ? `<div class="stock-note-row" data-note-code="${escapeHTML(row.code)}">${note}</div>` : ""}</li>`;
 }
 
 function renderSuspensionNote(row) {
@@ -2653,13 +2703,14 @@ function industryColumnKey(labels) {
   return JSON.stringify([...labels].sort());
 }
 
-function renderIndustryColumns(rows, dailyTagBoards = null, {highlightLatest = true, limitDown = false, ladderCards = false, suspendedRows = [], day, tierNotes = {}, firstBoardNotes = {}, noteRows = null} = {}) {
+function renderIndustryColumns(rows, dailyTagBoards = null, {highlightLatest = true, limitDown = false, ladderCards = false, sortByFinalTime = false, showLimitUpHistory = false, suspendedRows = [], day, tierNotes = {}, firstBoardNotes = {}, noteRows = null} = {}) {
   if (suspendedRows.length) {
     rows = [...rows, ...suspendedRows];
     if (dailyTagBoards) dailyTagBoards = industryTagBoardCounts(suspendedRows, dailyTagBoards);
   }
   const {columns, groupCount, unknown, regional, numeric, matchingMode, groupType} =
     buildIndustryColumns(rows, dailyTagBoards, state.grouping);
+  const compareStocks = sortByFinalTime ? compareStockFinalTime : compareStockFirstTime;
   const deferred = state.deferredIndustryColumns?.get(`${day}/${limitDown ? "down" : "up"}`);
   if (!regional && !matchingMode && deferred?.size) {
     const priority = new Map([...deferred].map((key, index) => [key, index]));
@@ -2673,7 +2724,7 @@ function renderIndustryColumns(rows, dailyTagBoards = null, {highlightLatest = t
     const countHTML = countLabel.replace(/\d+/g, "<strong>$&</strong>");
     const cells = columns.map(({labels, stocks}, index) => {
       const name = labels.join(" / "), merged = labels.length > 1;
-      const matching = stocks.filter(row => Number(row.boards) === height).sort(compareStockFirstTime);
+      const matching = stocks.filter(row => Number(row.boards) === height).sort(compareStocks);
       const addable = !regional && !matchingMode && name !== unknown && (state.meta?.capabilities?.manage_tags ?? canEditTags());
       const key = industryColumnKey(labels), isDeferred = deferred?.has(key);
       const action = isDeferred ? "恢复" : "置后";
@@ -2685,7 +2736,7 @@ function renderIndustryColumns(rows, dailyTagBoards = null, {highlightLatest = t
       const sortable = !regional && !matchingMode && matching.length && labels.some(root => tagHierarchy().parentKeys.has(root.toLocaleLowerCase()));
       const sortLabel = flat ? "默认排序" : "按细分排序";
       const sortButton = sortable ? `<button type="button" class="matrix-sort-toggle" data-industry-sort="${escapeHTML(sortKey)}" aria-label="${sortLabel}" title="${sortLabel}" aria-pressed="${flat}"><svg class="matrix-sort-grouped" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16m0-12h4m-4 8h4M12 5h8M12 9h8M12 15h8M12 19h8"/></svg><svg class="matrix-sort-flat" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v14m-3-3 3 3 3-3M11 5h10M11 12h7M11 19h4"/></svg></button>` : "";
-      const content = matching.length ? (!regional && !matchingMode && !flat ? renderHierarchyStockGroups(matching, labels, highlightLatest, {ladderCards}) : `<ul class="industry-stock-list">${matching.map(row => renderStockCard(row, {highlightLatest, ladder: ladderCards})).join("")}</ul>`) : '<div class="matrix-empty" aria-label="本组没有这个板数的股票">—</div>';
+      const content = matching.length ? (!regional && !matchingMode && !flat ? renderHierarchyStockGroups(matching, labels, highlightLatest, {ladderCards, compareStocks, showLimitUpHistory}) : `<ul class="industry-stock-list">${matching.map(row => renderStockCard(row, {highlightLatest, ladder: ladderCards, showLimitUpHistory})).join("")}</ul>`) : '<div class="matrix-empty" aria-label="本组没有这个板数的股票">—</div>';
       const suspended = matching.filter(row => row.suspended).length;
       const count = boardStockCount(matching, `${matching.length} 只股票`);
       const groupCountHTML = suspended ? count : `${matching.length}<small>只</small>`;
@@ -2734,11 +2785,10 @@ async function loadDailyLadderIndustries(area) {
       const code = node.dataset.thsIndustryCode;
       const entry = values.get(code);
       if (entry) {
-        const display = JSON.stringify([entry.name, entry.stale]);
+        const names = entry.names || (entry.name ? [entry.name] : []);
+        const display = JSON.stringify([names, entry.stale]);
         if (node.dataset.thsIndustryDisplay !== display) {
-          node.innerHTML = entry.name
-            ? dailyLadderAttribute("ths-industry", entry.name, "stock-tag") + (entry.stale ? ' <span class="stock-tag-empty">缓存</span>' : "")
-            : '<span class="stock-tag-empty">暂缺</span>';
+          node.innerHTML = dailyLadderTHSHTML(names, entry.stale);
           node.dataset.thsIndustryDisplay = display;
           changed = true;
         }
@@ -2767,11 +2817,15 @@ async function loadDailyLadderIndustries(area) {
     }
   } finally {
     state.dailyLadderIndustriesPending = false;
+    if (area.isConnected && state.tab === "date" && state.dateDetail !== "down" && state.dateData?.date === $("trade-date")?.value) {
+      renderDateDetails(state.dateData);
+    }
   }
 }
 
 function dailyLadderTags(row) {
-  return [...new Set(allStockTags(row).flatMap(tag => [...tagAncestors(tag).reverse(), tag]))];
+  const entry = state.dailyLadderIndustries?.get(String(row.code));
+  return [...new Set((entry?.names || (entry?.name ? [entry.name] : [])).filter(name => typeof name === "string" && name.trim()))];
 }
 
 function dailyLadderRows(rows, filters = state.dailyLadderFilters || {}) {
@@ -2779,12 +2833,17 @@ function dailyLadderRows(rows, filters = state.dailyLadderFilters || {}) {
   const code = String(filters.code || "").trim();
   const unique = new Map();
   for (const row of rows || []) if (!unique.has(String(row.code))) unique.set(String(row.code), row);
+  const codeGroupCodes = filters.codeGroup
+    ? new Set((buildIndustryColumns([...unique.values()], null, "code").columns.find(column => column.labels.includes(filters.codeGroup))?.stocks || []).map(row => String(row.code)))
+    : null;
   return [...unique.values()].filter(row => {
     const tags = dailyLadderTags(row);
-    return (!filters.industry || (filters.industry === "暂无标签" ? !tags.length : tags.includes(filters.industry)))
+    return (!filters.industry || (filters.industry === "暂无同花顺标签" ? !tags.length : tags.includes(filters.industry)))
       && (!filters.region || regionLabel(row) === filters.region)
       && (!name || String(row.name || "").toLocaleLowerCase().includes(name))
-      && (!code || String(row.code || "").includes(code));
+      && (!code || String(row.code || "").includes(code))
+      && (!filters.nameGroup || (nameInitials(row) || "#").includes(filters.nameGroup))
+      && (!filters.codeGroup || codeGroupCodes.has(String(row.code)));
   });
 }
 
@@ -2804,11 +2863,21 @@ function dailyLadderHue(kind, value) {
   return (hash >>> 0) % 360;
 }
 
-const DAILY_LADDER_ATTRIBUTE_LABELS = {industry: "行业", "ths-industry": "同花顺行业", region: "地区", pinyin: "拼音", "first-board": "同批首板"};
+const DAILY_LADDER_ATTRIBUTE_LABELS = {industry: "行业", "ths-industry": "同花顺板块", region: "地区", pinyin: "拼音", "first-board": "同批首板"};
 
 function dailyLadderAttribute(kind, value, className = "") {
   const label = DAILY_LADDER_ATTRIBUTE_LABELS[kind];
   return `<span class="ladder-attribute ${className}" data-ladder-kind="${kind}" data-ladder-value="${escapeHTML(value)}" style="--ladder-hue:${dailyLadderHue(kind === "ths-industry" ? "industry" : kind, value)}" tabindex="0" aria-label="${label}：${escapeHTML(value)}，悬停或聚焦查看关联股票，点击保持高亮">${escapeHTML(value)}</span>`;
+}
+
+function dailyLadderTHSHTML(names, stale = false) {
+  const unique = [...new Set((names || []).filter(name => typeof name === "string" && name.trim()))];
+  if (!unique.length) return '<span class="stock-tag-empty">暂无行业／概念</span>';
+  const primary = dailyLadderAttribute("ths-industry", unique[0], "stock-tag daily-ladder-ths-primary");
+  const additional = unique.slice(1);
+  const disclosure = additional.length ? `<details class="daily-ladder-ths-more"><summary aria-label="展开其余 ${additional.length} 个同花顺行业／概念" title="展开其余 ${additional.length} 个行业／概念"><span aria-hidden="true"></span></summary><div class="daily-ladder-ths-extra">${additional.map(name => dailyLadderAttribute("ths-industry", name, "stock-tag")).join("")}</div></details>` : "";
+  const cache = stale ? '<span class="stock-tag-empty daily-ladder-ths-cache" title="资料来自上次成功的缓存">缓存</span>' : "";
+  return `${primary}${disclosure}${cache}`;
 }
 
 function renderDailyLadderTag(tag) {
@@ -2820,7 +2889,7 @@ function renderDailyLadderFilters(rows) {
   const industries = new Map(), regions = new Map();
   for (const row of rows) {
     const tags = dailyLadderTags(row);
-    for (const tag of tags.length ? tags : ["暂无标签"]) industries.set(tag, (industries.get(tag) || 0) + 1);
+    for (const tag of tags.length ? tags : ["暂无同花顺标签"]) industries.set(tag, (industries.get(tag) || 0) + 1);
     const region = regionLabel(row);
     regions.set(region, (regions.get(region) || 0) + 1);
   }
@@ -2830,23 +2899,302 @@ function renderDailyLadderFilters(rows) {
     const options = [...counts].sort((a, b) => (kind === "industry" ? compareTags(a[0], b[0]) : 0) || a[0].localeCompare(b[0], "zh-CN"));
     return `<label for="daily-ladder-filter-${kind}"><span>${label}</span><select id="daily-ladder-filter-${kind}" data-ladder-filter="${kind}" aria-controls="daily-ladder-results"><option value="">全部${label}</option>${options.map(([name, count]) => `<option value="${escapeHTML(name)}"${name === value ? " selected" : ""}>${escapeHTML(name)}${count ? `（${count}）` : "（当日无记录）"}</option>`).join("")}</select></label>`;
   };
-  const input = (kind, label, placeholder) => `<label for="daily-ladder-filter-${kind}"><span>${label}</span><input id="daily-ladder-filter-${kind}" type="text" data-ladder-filter="${kind}" aria-controls="daily-ladder-results" placeholder="${placeholder}" value="${escapeHTML(selected[kind] || "")}" autocomplete="off" spellcheck="false"${kind === "code" ? ' inputmode="numeric"' : ""}></label>`;
-  return `<div class="daily-ladder-filters" role="group" aria-label="涨停明细筛选">${select("industry", "行业", industries)}${select("region", "地区", regions)}${input("name", "股票名称", "输入全部或部分名称")}${input("code", "股票代码", "输入全部或部分代码")}<button type="button" class="button secondary small" data-ladder-reset${selected.industry || selected.region || selected.name || selected.code ? "" : " disabled"}>清空筛选</button><span class="daily-ladder-filter-hint">多个条件同时填写时取交集</span></div>`;
+  const groupedSelect = (kind, label, grouping) => {
+    const value = selected[`${kind}Group`] || "";
+    const groups = buildIndustryColumns(rows, null, grouping).columns
+      .map(({labels, stocks}) => [labels[0], stocks.length]);
+    if (value && !groups.some(([name]) => name === value)) groups.push([value, 0]);
+    return `<select id="daily-ladder-filter-${kind}-group" data-ladder-filter="${kind}Group" aria-label="按${label}分组筛选" aria-controls="daily-ladder-results"><option value="">全部${label}分组</option>${groups.map(([name, count]) => `<option value="${escapeHTML(name)}"${name === value ? " selected" : ""}>${escapeHTML(name)}（${count}）</option>`).join("")}</select>`;
+  };
+  const input = (kind, label, placeholder, grouping) => `<label class="daily-ladder-stock-filter" for="daily-ladder-filter-${kind}"><span>${label}</span><span class="daily-ladder-filter-combo">${groupedSelect(kind, grouping === "pinyin" ? "拼音" : "代码", grouping)}<input id="daily-ladder-filter-${kind}" type="text" data-ladder-filter="${kind}" aria-controls="daily-ladder-results" placeholder="${placeholder}" value="${escapeHTML(selected[kind] || "")}" autocomplete="off" spellcheck="false"${kind === "code" ? ' inputmode="numeric"' : ""}></span></label>`;
+  return `<div class="daily-ladder-filters" role="group" aria-label="涨停明细筛选">${select("industry", "同花顺行业／概念", industries)}${select("region", "地区", regions)}${input("name", "股票名称", "输入全部或部分名称", "pinyin")}${input("code", "股票代码", "输入全部或部分代码", "code")}<button type="button" class="button secondary small" data-ladder-reset${selected.industry || selected.region || selected.name || selected.code || selected.nameGroup || selected.codeGroup ? "" : " disabled"}>清空筛选</button><span class="daily-ladder-filter-hint">多个条件同时填写时取交集</span></div>`;
 }
 
-function renderDailyLadder(rows, {highlightLatest = true, suspendedRows = [], day, tierNotes = {}, firstBoardNotes = {}} = {}) {
+const REGIONAL_TREND_COLORS = ["#c7463b", "#4777b8", "#2e8b70", "#be8733", "#8061a8", "#4b8995"];
+const regionalTrendCharts = new WeakMap();
+
+function regionalTrendColor(index) {
+  if (index < REGIONAL_TREND_COLORS.length) return REGIONAL_TREND_COLORS[index];
+  // Golden-angle hues keep dozens of provincial-level series distinguishable.
+  return `hsl(${Math.round((index * 137.508 + 8) % 360)} 55% 43%)`;
+}
+
+function regionalTrendRegionSets(regions = []) {
+  const all = regions.map(row => row.name);
+  const active = regions.filter(row => (row.counts || []).some(value => Number(value) > 0)).map(row => row.name);
+  const top = regions.map((row, index) => ({row, index,
+    total: (row.counts || []).reduce((sum, value) => sum + (Number(value) || 0), 0),
+    peak: Math.max(0, ...(row.heights || []).map(value => Number(value) || 0))}))
+    .sort((left, right) => right.total - left.total || right.peak - left.peak || left.index - right.index)
+    .slice(0, 5).map(entry => entry.row.name);
+  return {all, active, top};
+}
+
+function regionalTrendFilterHTML(insights) {
+  const regions = insights.regions || [];
+  const sets = regionalTrendRegionSets(regions);
+  const topCount = sets.top.length;
+  const options = regions.map(row => `<label class="regional-flow-region-option" data-flow-region-option data-search="${escapeHTML(row.name.toLocaleLowerCase())}"><input type="checkbox" data-flow-region-choice value="${escapeHTML(row.name)}"${sets.top.includes(row.name) ? " checked" : ""}><span>${escapeHTML(row.name)}</span></label>`).join("");
+  return `<div class="regional-flow-filter" aria-label="地域筛选"><div class="regional-flow-filter-main"><span class="regional-flow-filter-label">快速筛选</span><div class="regional-flow-presets" role="group" aria-label="地域快捷筛选"><button type="button" class="regional-flow-preset" data-flow-preset="all" aria-pressed="false">全部 <small>${sets.all.length}</small></button><button type="button" class="regional-flow-preset" data-flow-preset="active" aria-pressed="false">有涨停 <small>${sets.active.length}</small></button><button type="button" class="regional-flow-preset" data-flow-preset="top" aria-pressed="true" title="按 20 日累计涨停家数排序">涨停前 ${topCount}</button></div><span class="regional-flow-selection" data-flow-selection-status aria-live="polite">默认展示涨停前 ${topCount} 个地域</span></div><details class="regional-flow-region-picker" data-flow-region-picker><summary><span>自选地域</span><b data-flow-region-count>${topCount} / ${sets.all.length} 个</b></summary><div class="regional-flow-region-menu"><label class="regional-flow-region-search"><span class="sr-only">搜索地域</span><input type="search" data-flow-region-search placeholder="输入省份或地区" autocomplete="off"></label><div class="regional-flow-region-actions"><button type="button" class="button secondary small" data-flow-select-visible>选中搜索结果</button><button type="button" class="button secondary small" data-flow-clear-regions>清空</button></div><div class="regional-flow-region-list" data-flow-region-list>${options || '<span class="regional-flow-region-empty">暂无地域数据</span>'}</div></div></details></div>`;
+}
+
+function regionalTrendOption(insights, metric = "counts", selectedNames = null) {
+  const days = insights.days || [], regions = [...(insights.regions || [])];
+  const selected = selectedNames == null ? new Set(regions.map(row => row.name)) : new Set(selectedNames);
+  const heightMetric = metric === "heights";
+  const field = heightMetric ? "heights" : "counts";
+  const unit = heightMetric ? "板" : "只";
+  return {
+    animationDuration: 260,
+    color: regions.map((_, index) => regionalTrendColor(index)),
+    aria: {enabled: true},
+    grid: {left: 42, right: 14, top: 18, bottom: 68, containLabel: true},
+    legend: {type: "scroll", data: regions.filter(row => selected.has(row.name)).map(row => row.name),
+      selected: Object.fromEntries(regions.map(row => [row.name, selected.has(row.name)])),
+      left: "center", bottom: 22, width: "94%", itemWidth: 13, itemHeight: 3, itemGap: 12,
+      pageIconSize: 10, pageButtonPosition: "end", textStyle: {fontSize: 10}},
+    dataZoom: [
+      {type: "inside", xAxisIndex: 0, filterMode: "none", zoomOnMouseWheel: true, moveOnMouseMove: true},
+      {type: "slider", xAxisIndex: 0, start: 0, end: 100, bottom: 4, height: 12, brushSelect: false,
+        showDetail: false, showDataShadow: false, borderColor: "transparent", backgroundColor: "rgba(120,132,150,.10)"},
+    ],
+    tooltip: {trigger: "axis", confine: true, appendToBody: false, position: [6, 6], className: "regional-flow-tooltip",
+      axisPointer: {type: "line", lineStyle: {color: "#96a0af", type: "dashed"}},
+      formatter(items) {
+        const points = (Array.isArray(items) ? items : [items]).filter(Boolean);
+        const index = Number(points[0]?.dataIndex);
+        const day = days[index] || "";
+        const active = points.map(item => ({item, regionIndex: Number(item.seriesIndex), row: regions[Number(item.seriesIndex)] || {},
+          value: Number(item.value ?? item.data) || 0})).filter(entry => entry.value > 0)
+          .sort((left, right) => right.value - left.value || left.regionIndex - right.regionIndex);
+        const visible = active.slice(0, 3);
+        const lines = visible.length ? visible.map(({item, regionIndex, row, value}) => {
+          const measure = heightMetric ? `${numberValue(value)} 板` : `${numberValue(value)} 只涨停`;
+          const hot = (row.hot?.[index] || []).slice(0, 1);
+          const labels = hot.length ? hot.map(entry => `<span class="regional-flow-tooltip-hot">${escapeHTML(entry.name)} <small>${entry.category === "concept" ? "概念" : "行业"} · ${numberValue(entry.count)} 只</small></span>`).join("") : '<span class="regional-flow-tooltip-empty">暂无集中同花顺概念／行业</span>';
+          return `<div class="regional-flow-tooltip-region"><span><i style="display:inline-block;width:10px;height:10px;margin-right:4px;border-radius:50%;background:${escapeHTML(item.color || regionalTrendColor(regionIndex))}"></i><b>${escapeHTML(item.seriesName || row.name || "地区")}</b><strong>${measure}</strong></span>${labels}</div>`;
+        }).join("") : '<div class="regional-flow-tooltip-empty">当日各地域无涨停记录</div>';
+        const more = active.length > visible.length ? `<div class="regional-flow-tooltip-more">另有 ${active.length - visible.length} 个活跃地域，右侧详情显示当前悬停地域</div>` : "";
+        return `<div class="regional-flow-tooltip-day">${escapeHTML(day)} · ${heightMetric ? "地域最高连板数" : "地域涨停家数"}${active.length ? ` · ${active.length} 个活跃地域` : ""}</div>${lines}${more}`;
+      }},
+    xAxis: {type: "category", boundaryGap: false, data: days,
+      axisLine: {lineStyle: {color: "#dce2e9"}}, axisTick: {show: false},
+      axisLabel: {color: "#7f8898", fontSize: 10, margin: 12, hideOverlap: true,
+        formatter(value, index) { const stride = Math.max(1, Math.ceil(days.length / 6)); return index === 0 || index === days.length - 1 || index % stride === 0 ? String(value).slice(5) : ""; }},
+      splitLine: {show: false}},
+    yAxis: {type: "value", min: 0, minInterval: 1, splitNumber: 4, name: unit, nameTextStyle: {color: "#9098a5", fontSize: 10, padding: [0, 5, 0, 0]},
+      axisLine: {show: false}, axisTick: {show: false}, axisLabel: {color: "#7f8898", fontSize: 10},
+      splitLine: {lineStyle: {color: "#e8ebf0", type: "dashed"}}},
+    series: regions.map((row, index) => ({name: row.name, type: "line", smooth: false, step: heightMetric ? "end" : false,
+      data: row[field] || [], symbol: "circle", symbolSize: regions.length > 20 ? 4 : 6, showSymbol: true, connectNulls: false,
+      lineStyle: {width: regions.length > 20 ? 1.6 : 2, cap: "round"}, itemStyle: {borderWidth: 1, borderColor: "#fff"},
+      emphasis: {focus: "series", scale: 1.45, lineStyle: {width: 3}}, animationDelay: index * 18})),
+  };
+}
+
+function renderRegionalTrend(insights) {
+  if (!insights?.days?.length) return `<section class="regional-flow" aria-labelledby="regional-flow-title"><div class="regional-flow-heading"><h3 id="regional-flow-title">地域资金动向</h3><p>${insights?.error ? "趋势数据暂时无法读取" : insights ? "暂无已收录交易日数据" : "正在读取近 20 个交易日…"}</p></div>${insights?.error ? '<button type="button" class="button secondary small" data-flow-retry>重新读取</button>' : ""}</section>`;
+  const regions = insights.regions || [];
+  const coverage = insights.sector_coverage === "ok" ? "热点概念取自已缓存的同花顺归属" : "同花顺归属缓存不完整，热点仅供参考";
+  const peakCount = regions.reduce((best, row) => Math.max(best, ...(row.counts || [0])), 0);
+  const peakHeight = regions.reduce((best, row) => Math.max(best, ...(row.heights || [0])), 0);
+  const regionTotalLabel = `${regions.length} 个省级地区${regions.some(row => row.name === "地区待补充") ? "（含待补充）" : ""}`;
+  const chartPanel = (metric, title, valueLabel, peak, unit) => `<article class="regional-flow-panel"><div class="regional-flow-panel-heading"><div><h4>${title}</h4><span>覆盖 ${regionTotalLabel}</span></div><span class="regional-flow-chart-hint">滚轮缩放 · 拖动底部滑块查看日期 · 点击图例筛选地域</span></div><div class="regional-flow-body"><div class="regional-flow-plot"><div class="regional-flow-chart" data-regional-metric="${metric}" role="group" tabindex="0" aria-label="近 ${insights.days.length} 个交易日${title}折线图，共 ${regions.length} 个地域；滚轮缩放日期，底部滑块可平移，点击图例筛选"></div></div><aside class="regional-flow-detail" data-flow-detail="${metric}" aria-live="polite"><span class="regional-flow-detail-kicker">地域观察</span><strong>悬停折线或聚焦图表查看${valueLabel}</strong><span>${escapeHTML(coverage)}</span><span class="regional-flow-peak">区间最高${valueLabel} <b>${peak}</b> ${unit}</span></aside></div></article>`;
+  return `<section class="regional-flow" aria-labelledby="regional-flow-title"><div class="regional-flow-heading"><div><h3 id="regional-flow-title">地域资金动向</h3><p>近 ${insights.days.length} 个已收录交易日 · ${escapeHTML(insights.days[0])} 至 ${escapeHTML(insights.days[insights.days.length - 1])} · 按涨停家数与最高连板数观察热度，非资金净流入</p></div><span class="regional-flow-status" title="${escapeHTML(insights.archive_note || coverage)}"><i></i>${insights.archive_complete ? "统计区间完整" : "档案区间不完整"}</span></div>${regionalTrendFilterHTML(insights)}<div class="regional-flow-panels">${chartPanel("counts", "地域涨停家数", "涨停家数", peakCount, "只")}${chartPanel("heights", "地域最高连板数", "最高连板数", peakHeight, "板")}</div><p class="regional-flow-note">${escapeHTML(insights.region_note || "地域按上市公司注册地统计，地区待补充单独列示。")} ${escapeHTML(insights.sector_note || coverage)}${!insights.archive_complete ? ` ${escapeHTML(insights.archive_note || "档案未覆盖完整区间，统计可能偏低。")}` : ""}</p></section>`;
+}
+
+function renderRegionalFlowDetail(insights, index, regionIndex = 0, metric = "counts", detail = null) {
+  const region = insights?.regions?.[regionIndex];
+  const day = insights?.days?.[index];
+  if (!region || !day) return;
+  const heightMetric = metric === "heights";
+  const field = heightMetric ? "heights" : "counts";
+  const values = region[field] || [];
+  const value = numberValue(values[index]);
+  const peak = Math.max(0, ...values.map(item => Number(item) || 0));
+  const hot = region.hot?.[index] || [];
+  const notes = hot.length
+    ? hot.slice(0, 3).map(item => `<span class="regional-flow-hot-item">${escapeHTML(item.name)} <small>${item.category === "concept" ? "概念" : "行业"} · ${numberValue(item.count)} 只</small></span>`).join("")
+    : `<span>${insights.sector_coverage === "missing" ? "暂无同花顺概念／行业缓存" : "当日无可标注的集中概念／行业"}</span>`;
+  const target = detail || document.querySelector(`[data-flow-detail="${metric}"]`);
+  if (!target) return;
+  target.innerHTML = `<span class="regional-flow-detail-kicker">${escapeHTML(day)} · ${escapeHTML(region.name)}</span><strong><b>${value}</b> ${heightMetric ? "板最高连板" : "只涨停"}</strong><span class="regional-flow-hot-title">当日发酵较多的同花顺板块</span>${notes}<span class="regional-flow-peak">区间最高${heightMetric ? "连板" : "涨停"} <b>${peak}</b> ${heightMetric ? "板" : "只"}</span>`;
+}
+
+function disposeRegionalTrend(area) {
+  const mounted = area && regionalTrendCharts.get(area);
+  if (!mounted) return;
+  mounted.filterController?.abort();
+  for (const item of mounted.charts) {
+    item.observer?.disconnect();
+    item.plot.removeEventListener("keydown", item.onKeydown);
+    if (!item.chart.isDisposed()) item.chart.dispose();
+  }
+  regionalTrendCharts.delete(area);
+}
+
+function regionalTrendSetMatches(left, right) {
+  return left.size === right.length && right.every(name => left.has(name));
+}
+
+function updateRegionalTrendFilterUI(mounted) {
+  const root = mounted.area.querySelector(".regional-flow-filter");
+  if (!root) return;
+  root.querySelectorAll("[data-flow-region-choice]").forEach(input => { input.checked = mounted.selected.has(input.value); });
+  const total = mounted.regions.length, count = mounted.selected.size;
+  const summary = root.querySelector("[data-flow-region-count]");
+  if (summary) summary.textContent = count === total ? `全部 ${total}` : `${count} / ${total} 个`;
+  const status = root.querySelector("[data-flow-selection-status]");
+  if (status) status.textContent = count === total ? `显示全部 ${total} 个地域` : count ? `已筛选 ${count} / ${total} 个地域` : "未选择地域";
+  root.querySelectorAll("[data-flow-preset]").forEach(button => {
+    const preset = mounted.presets[button.dataset.flowPreset] || [];
+    button.setAttribute("aria-pressed", String(regionalTrendSetMatches(mounted.selected, preset)));
+  });
+}
+
+function updateRegionalTrendSelection(mounted, names) {
+  const valid = new Set(mounted.regions.map(row => row.name));
+  mounted.selected = new Set([...names].filter(name => valid.has(name)));
+  const selection = Object.fromEntries(mounted.regions.map(row => [row.name, mounted.selected.has(row.name)]));
+  const legendData = mounted.regions.filter(row => mounted.selected.has(row.name)).map(row => row.name);
+  for (const item of mounted.charts) item.chart.setOption({legend: {data: legendData, selected: selection}});
+  updateRegionalTrendFilterUI(mounted);
+  const regionIndex = mounted.regions.findIndex(row => mounted.selected.has(row.name));
+  for (const item of mounted.charts) {
+    const metric = item.plot.dataset.regionalMetric === "heights" ? "heights" : "counts";
+    const detail = mounted.area.querySelector(`[data-flow-detail="${metric}"]`);
+    if (regionIndex >= 0) renderRegionalFlowDetail(mounted.insights, mounted.insights.days.length - 1, regionIndex, metric, detail);
+    else if (detail) {
+      const heightMetric = metric === "heights";
+      const peak = Math.max(0, ...mounted.regions.flatMap(row => row[heightMetric ? "heights" : "counts"] || []).map(value => Number(value) || 0));
+      detail.innerHTML = `<span class="regional-flow-detail-kicker">地域筛选</span><strong>暂未选择地域</strong><span>请使用上方快捷筛选或自选列表</span><span class="regional-flow-peak">区间最高${heightMetric ? "连板" : "涨停家数"} <b>${peak}</b> ${heightMetric ? "板" : "只"}</span>`;
+    }
+  }
+}
+
+function mountRegionalTrendFilters(area, insights, mounted) {
+  const root = area.querySelector(".regional-flow-filter");
+  if (!root) return;
+  const controller = new AbortController();
+  mounted.filterController = controller;
+  const listen = (target, type, handler) => target?.addEventListener(type, handler, {signal: controller.signal});
+  listen(root, "click", event => {
+    const preset = event.target.closest("[data-flow-preset]");
+    if (preset) updateRegionalTrendSelection(mounted, mounted.presets[preset.dataset.flowPreset] || []);
+    if (event.target.closest("[data-flow-clear-regions]")) updateRegionalTrendSelection(mounted, []);
+    if (event.target.closest("[data-flow-select-visible]")) {
+      const names = [...mounted.selected];
+      root.querySelectorAll("[data-flow-region-option]:not([hidden]) [data-flow-region-choice]").forEach(input => names.push(input.value));
+      updateRegionalTrendSelection(mounted, names);
+    }
+  });
+  const list = root.querySelector("[data-flow-region-list]");
+  listen(list, "change", event => {
+    const input = event.target.closest("[data-flow-region-choice]");
+    if (!input) return;
+    const names = new Set(mounted.selected);
+    if (input.checked) names.add(input.value); else names.delete(input.value);
+    updateRegionalTrendSelection(mounted, names);
+  });
+  const search = root.querySelector("[data-flow-region-search]");
+  listen(search, "input", () => {
+    const query = search.value.trim().toLocaleLowerCase();
+    root.querySelectorAll("[data-flow-region-option]").forEach(option => { option.hidden = query && !option.dataset.search.includes(query); });
+  });
+  updateRegionalTrendFilterUI(mounted);
+}
+
+function mountRegionalTrend(area, insights) {
+  const plots = [...area.querySelectorAll(".regional-flow-chart")];
+  if (!plots.length || typeof echarts === "undefined") {
+    if (plots.length) plots.forEach(plot => { plot.textContent = "图表组件暂不可用，请刷新页面重试。"; });
+    return;
+  }
+  const mountedCharts = [];
+  const regions = [...(insights.regions || [])];
+  const presets = regionalTrendRegionSets(regions);
+  const mounted = {area, insights, regions, presets, selected: new Set(presets.top), charts: mountedCharts};
+  for (const plot of plots) {
+    const metric = plot.dataset.regionalMetric === "heights" ? "heights" : "counts";
+    const chart = echarts.init(plot, null, {renderer: "canvas", useDirtyRect: true});
+    const option = regionalTrendOption(insights, metric, mounted.selected);
+    const style = getComputedStyle(document.documentElement);
+    option.backgroundColor = "transparent";
+    option.textStyle = {fontFamily: style.getPropertyValue("--font").trim() || "sans-serif", color: style.getPropertyValue("--muted").trim() || "#7f8898"};
+    option.xAxis.axisLine.lineStyle.color = style.getPropertyValue("--line").trim() || "#dce2e9";
+    option.xAxis.axisLabel.color = option.textStyle.color;
+    option.yAxis.axisLabel.color = option.textStyle.color;
+    option.yAxis.splitLine.lineStyle.color = style.getPropertyValue("--line").trim() || "#e8ebf0";
+    option.tooltip.backgroundColor = style.getPropertyValue("--surface").trim() || "#fff";
+    option.tooltip.borderColor = style.getPropertyValue("--line").trim() || "#e3e7ee";
+    option.tooltip.textStyle = {color: style.getPropertyValue("--ink").trim() || "#282d38", fontFamily: option.textStyle.fontFamily};
+    chart.setOption(option);
+    const detail = area.querySelector(`[data-flow-detail="${metric}"]`);
+    const firstSelectedRegion = () => regions.findIndex(row => mounted.selected.has(row.name));
+    const show = (index, regionIndex = firstSelectedRegion()) => renderRegionalFlowDetail(insights, index, regionIndex, metric, detail);
+    show(insights.days.length - 1);
+    const indexOfDay = value => {
+      const byName = insights.days.indexOf(String(value));
+      if (byName >= 0) return byName;
+      const numeric = Number(value);
+      return Number.isInteger(numeric) && numeric >= 0 && numeric < insights.days.length ? numeric : -1;
+    };
+    chart.on("updateAxisPointer", params => {
+      const axis = params.axesInfo?.find(item => item.axisDim === "x");
+      const index = axis ? indexOfDay(axis.value) : -1;
+      const point = params.seriesDataIndices?.find(item => Number.isInteger(item.seriesIndex));
+      if (index >= 0) show(index, point?.seriesIndex ?? 0);
+    });
+    chart.on("mouseover", params => {
+      if (Number.isInteger(params.dataIndex)) show(params.dataIndex, params.seriesIndex || 0);
+    });
+    chart.on("legendselectchanged", params => {
+      if (!params?.selected) return;
+      const names = [...mounted.selected].filter(name => params.selected[name] !== false);
+      updateRegionalTrendSelection(mounted, names);
+    });
+    let keyboardIndex = 0;
+    const onKeydown = event => {
+      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key) || !insights.days.length || !mounted.selected.size) return;
+      event.preventDefault();
+      keyboardIndex = event.key === "Home" ? 0 : event.key === "End" ? insights.days.length - 1
+        : Math.min(insights.days.length - 1, Math.max(0, keyboardIndex + (event.key === "ArrowRight" ? 1 : -1)));
+      const regionIndex = firstSelectedRegion();
+      chart.dispatchAction({type: "showTip", seriesIndex: regionIndex, dataIndex: keyboardIndex});
+      show(keyboardIndex, regionIndex);
+    };
+    plot.addEventListener("keydown", onKeydown);
+    let lastWidth = plot.clientWidth, lastHeight = plot.clientHeight;
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => {
+      const width = plot.clientWidth, height = plot.clientHeight;
+      if (width === lastWidth && height === lastHeight) return;
+      lastWidth = width; lastHeight = height;
+      chart.dispatchAction({type: "hideTip"});
+      chart.resize();
+      const tooltip = plot.querySelector(".regional-flow-tooltip");
+      if (tooltip) tooltip.style.display = "none";
+    });
+    observer?.observe(plot);
+    mountedCharts.push({chart, plot, observer, onKeydown});
+  }
+  regionalTrendCharts.set(area, mounted);
+  mountRegionalTrendFilters(area, insights, mounted);
+}
+
+function renderDailyLadder(rows, {highlightLatest = true, sortByFinalTime = false, insights = null, suspendedRows = [], day, tierNotes = {}, firstBoardNotes = {}} = {}) {
   const allRows = dailyLadderRows([...rows, ...suspendedRows], {});
   const visible = dailyLadderRows(allRows);
   // Keep the full day's matching vocabulary when filters hide some peers.
   const pinyinGroups = dailyLadderPinyinGroups(allRows).filter(([token, stocks]) => token.length > 1 && stocks.length > 1);
   const heights = [...new Set(visible.map(row => Math.max(0, Number(row.boards) || 0)))].sort((a, b) => b - a);
   const sections = heights.map(height => {
-    const tier = visible.filter(row => Math.max(0, Number(row.boards) || 0) === height).sort(compareStockFirstTime);
+    const tier = visible.filter(row => Math.max(0, Number(row.boards) || 0) === height)
+      .sort(sortByFinalTime ? compareStockFinalTime : compareStockFirstTime);
     const label = height === 0 ? "板数待核实" : height === 1 ? "首板" : `${height} 板`;
     const fullTier = allRows.filter(row => Math.max(0, Number(row.boards) || 0) === height);
     const countHTML = boardStockCount(tier, `${tier.length} 只股票`).replace(/\d+/g, "<strong>$&</strong>");
     const heading = renderTierHeading(fullTier, label, countHTML, day, "up", firstBoardNotes, tierNotes[height]);
-    return `<section class="daily-ladder-tier" data-board-height="${height}" aria-label="${label}，${boardStockCount(tier, `${tier.length} 只股票`)}"><header class="daily-ladder-tier-heading">${heading}${stockSessionSummary(tier)}</header><ul class="daily-ladder-stocks">${tier.map(row => renderStockCard(row, {highlightLatest, ladder: true, pinyinGroups})).join("")}</ul></section>`;
+    return `<section class="daily-ladder-tier" data-board-height="${height}" aria-label="${label}，${boardStockCount(tier, `${tier.length} 只股票`)}"><header class="daily-ladder-tier-heading">${heading}${stockSessionSummary(tier)}</header><ul class="daily-ladder-stocks">${tier.map(row => renderStockCard(row, {highlightLatest, ladder: true, showFinalTime: sortByFinalTime, pinyinGroups})).join("")}</ul></section>`;
   }).join("");
   const suspended = visible.filter(row => row.suspended).length;
   const total = allRows.filter(row => !row.suspended).length;
@@ -2859,7 +3207,7 @@ function setDailyLadderHighlight(area, kind = "", value = "") {
   const matching = cards.map(card => {
     if (!value) return false;
     if (kind === "industry") return JSON.parse(card.dataset.ladderTags || "[]").includes(value);
-    if (kind === "ths-industry") return card.querySelector('[data-ladder-kind="ths-industry"]')?.dataset.ladderValue === value;
+    if (kind === "ths-industry") return [...card.querySelectorAll('[data-ladder-kind="ths-industry"]')].some(tag => tag.dataset.ladderValue === value);
     if (kind === "region") return card.dataset.ladderRegion === value;
     if (kind === "pinyin") return card.dataset.ladderInitials.includes(value.toUpperCase());
     if (kind === "first-board") return JSON.parse(card.dataset.ladderCohorts || "[]").includes(value);
@@ -6696,6 +7044,10 @@ for (const [param, field, id] of STOCK_FILTERS) {
   });
 }
 $("date-table-area").addEventListener("click", event => {
+  if (event.target.closest("[data-flow-retry]")) {
+    void loadLimitUpInsights($("trade-date").value, true);
+    $("date-table-area").setAttribute("aria-busy", "true");
+  }
   const button = event.target.closest("[data-edit-stock-tags]");
   if (button) openStockEditor(button.dataset.editStockTags);
 });

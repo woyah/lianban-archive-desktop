@@ -26,15 +26,15 @@
 
 ## 简易安装教程
 
-Windows 10/11 x64、Apple 芯片 Mac 和 Intel Mac 均提供完整安装包，内含运行环境、字体和初始档案。按电脑类型选择安装包。 [正式安装包及 SHA-256 校验文件](https://github.com/x107108/lianban-archive-desktop/releases/latest)
+Windows 10/11 x64、Apple 芯片 Mac 和 Intel Mac 均提供完整安装包，内含运行环境、字体和初始档案。Mac 在本机查看、测试或自用时默认使用原生独立窗口 DMG。正式 Release 只有在实际提供对应架构的 DMG 时才可作为正式安装包使用；没有正式 DMG 时，不要把网页启动器包称为原生应用。只有用户明确指定网页/浏览器版时才使用 Mac 网页启动器包。 [正式安装包及 SHA-256 校验文件](https://github.com/x107108/lianban-archive-desktop/releases/latest)
 
 | 系统 | 下载后怎么打开 |
 | --- | --- |
 | Windows 10/11 x64 | 完整解压 Windows `.zip`，依次双击 `install.cmd` 和 `start_demo.cmd`。退出服务时双击 `stop_demo.cmd`。 |
-| Mac（Apple 芯片） | 选择文件名含 `macos-arm64` 的完整包，解压后依次双击「安装连板档案.command」和「启动连板档案.command」。 |
-| Mac（Intel 芯片） | 选择文件名含 `macos-x86_64` 的完整包，按同样的 Mac 步骤安装、启动。 |
+| Mac（Apple 芯片） | 默认安装 Apple 芯片原生独立窗口 DMG，核对 SHA-256 后将「连板档案.app」放入「应用程序」并启动。 |
+| Mac（Intel 芯片） | 默认安装 Intel 原生独立窗口 DMG，核对 SHA-256 后将「连板档案.app」放入「应用程序」并启动。 |
 
-启动后会自动打开本机网页，默认地址为 `http://127.0.0.1:8765`。端口已被占用时，使用启动器实际打开的地址。Mac 也可以让官方脚本自动识别芯片、下载并校验安装包。 [Mac 安装与迁移说明](MACOS.md)
+Windows 共享版启动后会自动打开本机网页。Mac 原生版在自己的独立窗口中运行，不自动打开外部浏览器。端口已被占用时，应用会自动选择可用端口。 [Mac 安装与迁移说明](MACOS.md)
 
 **Windows 一行安装**　在 PowerShell 中执行以下命令，安装器会下载最新正式包、核对 SHA-256、解压并启动。默认目录为 `%LOCALAPPDATA%\LianbanArchive`。
 
@@ -45,8 +45,8 @@ irm 'https://raw.githubusercontent.com/x107108/lianban-archive-desktop/main/inst
 **交给 AI Agent 安装**　把下面这段话发给能操作你电脑的 AI Agent。 [AI 安装说明](AI_INSTALL.md)
 
 ```text
-请在本机安装并启动“连板档案”共享版。GitHub 作者：x107108，项目名：lianban-archive-desktop。
-先按项目的 AI 安装说明安装最新正式版，保留已有个人数据。验证可用后告诉我访问地址与启停方式。
+请在本机安装并启动“连板档案”。GitHub 作者：x107108，项目名：lianban-archive-desktop。
+Mac 默认安装原生独立窗口 DMG，并在应用自己的窗口中打开，不要改用浏览器版本；其他系统按项目的 AI 安装说明安装最新正式版。保留已有个人数据。验证可用后告诉我版本和启动方式。
 ```
 
 ### Mac 独立窗口应用（源码构建）

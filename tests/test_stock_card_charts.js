@@ -171,5 +171,53 @@ assert.equal(pathCommands(preview, 'average'), 'MMLLL');
   context.state.meta.capabilities.edit_tags = false;
   await context.requestMinuteData('2026-12-04', '002682', 'card', () => true, {force: true});
   assert.equal(network[1].url, '/api/intraday/stock?date=2026-12-04&code=002682', 'read-only clients never POST on manual refresh');
+
+  const chartLoads = [];
+  let observer;
+  class TestIntersectionObserver {
+    constructor(callback) { this.callback = callback; observer = this; }
+    observe(node) { this.node = node; }
+    unobserve() {}
+    disconnect() {}
+    enter() { this.callback([{target: this.node, isIntersecting: true}]); }
+  }
+  let chartNode;
+  const chartCard = {
+    dataset: {cardCode: '002682', cardDate: '2026-12-04'},
+    querySelector(selector) { return selector === '[data-card-chart-code]' ? this.chartNode : null; },
+    insertBefore(node) { this.chartNode = node; chartNode = node; },
+  };
+  const chartArea = {
+    querySelectorAll() { return [chartCard]; },
+  };
+  const browser = vm.createContext({
+    document: {createElement: () => ({
+      dataset: {}, innerHTML: '', attrs: {}, isConnected: true,
+      addEventListener() {},
+      setAttribute(key, value) { this.attrs[key] = value; },
+      querySelector(selector) { return selector === 'svg' && this.innerHTML.includes('<svg') ? {} : null; },
+    })},
+    IntersectionObserver: TestIntersectionObserver,
+    setInterval() {},
+  });
+  vm.runInContext(fs.readFileSync(filename, 'utf8'), browser);
+  const loadChart = async (day, code) => {
+    chartLoads.push(`${day}|${code}`);
+    return {...detail, date: day, stock: {...detail.stock, code}};
+  };
+  const row = {code: '002682', name: '龙洲股份'};
+  browser.StockCardCharts.preload('2026-12-04', [row], loadChart, ['2026-12-04']);
+  browser.StockCardCharts.mount(chartArea, '2026-12-04', [row], loadChart, ['2026-12-04']);
+  assert.equal(chartLoads.length, 0, 'offscreen card charts are not queued in advance');
+  observer.enter();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(chartLoads.length, 1, 'a chart loads when it approaches the viewport');
+  assert.match(chartNode.innerHTML, /<svg/, 'the loaded chart remains rendered');
+  browser.StockCardCharts.mount(chartArea, '2026-12-04', [row], loadChart, ['2026-12-04']);
+  assert.match(chartNode.innerHTML, /<svg/, 'remounting preserves the rendered chart');
+  assert.equal(chartNode.attrs['aria-busy'], 'false', 'a cached historical chart does not return to loading');
+  observer.enter();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(chartLoads.length, 1, 'scrolling past a loaded historical chart does not reread it');
   console.log('Card charts: auction, volume, missing minutes, date isolation, request sharing and concurrency passed.');
 })().catch(error => {console.error(error); process.exitCode = 1;});

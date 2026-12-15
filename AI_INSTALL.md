@@ -8,7 +8,7 @@ README 的无网址简版通过 GitHub 作者 `x107108` 和项目名 `lianban-ar
 
 ## 1. 确认实际执行环境
 
-**Mac 分支（2026.11.03 起）：**先读 [MACOS.md](MACOS.md)。在实际 Mac 本机运行官方 `install-online-macos.sh`，按芯片选择已公开正式包、核对 SHA-256 后安装；不要使用下文 Windows 运行环境。也可下载 `lianban-archive-desktop-v<版本>-macos-arm64.tar.gz` 或 `-macos-x86_64.tar.gz`，解压后使用“安装/启动/停止/校验连板档案.command”。默认在线位置为 `~/Library/Application Support/LianbanArchive`，保留版本及快照，不接管未知目录。校验同样包括实际版号、状态、历史查询、字体图片和导入入口；浏览器不可用时如实说明未完成视觉验收。macOS 15 双架构的自动检查记录见 MACOS.md 和 VALIDATION.md，其他系统版本及 Safari 不冒称已验收。若最新正式 Release 尚无 Mac 包，明确说明未发布，不用源码假冒已公开正式包。
+**Mac 分支（2026.11.03 起）：**先读 [MACOS.md](MACOS.md)。用户要求在 Mac 上安装供本人查看、测试或自用时，默认使用原生独立窗口 DMG，安装并启动“连板档案.app”，在应用自己的窗口中展示界面；不要用浏览器标签、本地网页地址或 `.tar.gz` 共享版启动器代替，除非用户明确指定网页/浏览器版。正式安装优先使用官方 `install-online-macos.sh` 对应的已公开正式 DMG，按芯片选择并核对 SHA-256。用户明确要求安装当前工作区预览版时，按授权从当前工作区构建原生 DMG，明确告知这是预览版，不代表官方 Release。构建入口为 `python3 tools/build_macos_app.py <arm64|x86_64>`，产物在 `dist/macos/`。安装时保留既有应用、版本目录、个人数据库和偏好，不接管未知目录。验证原生窗口、实际版号、查询、字体图片、导入入口、应用退出和再次启动。macOS 15 双架构的自动检查记录见 MACOS.md 和 VALIDATION.md，其他系统版本及 Safari 不冒称已验收。若最新正式 Release 尚无 Mac DMG，明确说明未发布，不用源码假冒已公开正式包。
 
 - 确认文件和终端操作发生在用户要使用网站的电脑上。只可访问云端工作区、远程容器或临时沙箱时，说明实际位置，向用户提供本机执行的最少步骤；不能把云端安装算成本机安装完成。
 - 以下原安装流程用于 Windows 10/11、x64 CPU。Windows ARM64、32 位 Windows、macOS 和 Linux 不使用捆绑的 Windows x64 运行环境；Mac 按上面的专用分支，其他系统仍需说明手动方案的验收边界。

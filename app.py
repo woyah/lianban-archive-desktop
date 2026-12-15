@@ -60,7 +60,7 @@ def query_etag(db_path, request_path):
     archive_routes = ("/api/stock", "/api/comparison", "/api/date", "/api/regional-leaders", "/api/blacklist", "/api/tags",
                       "/api/tag-stocks", "/api/stock-tags", "/api/stock-note", "/api/stock-shareholders",
                       "/api/shareholder-alerts", "/api/seven-boards", "/api/site-links",
-                      "/api/stocks", "/api/date/sector")
+                      "/api/stocks", "/api/date/sector", "/api/date/limit-up-insights")
     if route not in archive_routes + minute_routes or str(db_path) == ":memory:":
         return None
     if route == "/api/seven-boards":
@@ -74,7 +74,7 @@ def query_etag(db_path, request_path):
         if not day or day >= today:
             return None  # Today's minute refresh decisions depend on the clock, not just stored rows.
     return data_etag(db_path, request_path, today,
-                     minute=route in minute_routes + ("/api/date", "/api/seven-boards"),
+                     minute=route in minute_routes + ("/api/date", "/api/seven-boards", "/api/date/limit-up-insights"),
                      seal=route == "/api/date")
 
 
@@ -231,6 +231,11 @@ def read_api(server, path):
         return abnormal.measure(day, codes, refresh=refresh)
     if parsed.path == "/api/stock-subsidiaries":
         return subsidiaries.stock_view(server.db_path, arg("code"), refresh=editable)
+    if parsed.path == "/api/date/limit-up-insights":
+        import limit_up_insights
+        day = valid_day(arg("date"))
+        with closing(db.connect(server.db_path)) as conn:
+            return limit_up_insights.view(conn, server.db_path, day)
     if parsed.path == "/api/date/stock-industries":
         import intraday_sectors
         return intraday_sectors.stock_industries(server.db_path, arg("codes").split(","), refresh=editable)
@@ -485,7 +490,7 @@ class Handler(SimpleHTTPRequestHandler):
         if not parsed.path.startswith("/api/"):
             if parsed.path in ("/", "/index.html", "/styles.css", "/boardui-home.css", "/ui-theme.js", "/app.js",
                                "/intraday-compare.css", "/intraday-compare.js", "/abnormal.css", "/abnormal.js",
-                               "/stock-card-charts.js", "/stock-card-charts.css",
+                               "/stock-card-charts.js", "/stock-card-charts.css", "/echarts.min.js",
                                "/trading-calendar.css", "/trading-calendar.js", "/personal-preferences.js", "/review.css", "/review.js", "/favicon.ico") or parsed.path in FONT_ASSETS | IMAGE_ASSETS:
                 return super().do_GET()
             return self.reply({"error": "页面不存在"}, 404)

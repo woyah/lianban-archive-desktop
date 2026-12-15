@@ -22,7 +22,9 @@ const context = vm.createContext({
   state, $: element, URLSearchParams,
   window: {scrollY: 321, scrollTo({top}) { this.scrollY = top; }},
   document: {querySelectorAll: () => []},
-  request: path => new Promise((resolve, reject) => pending.push({path, resolve, reject})),
+  request: path => path.includes("/api/date/limit-up-insights?")
+    ? Promise.resolve({date: new URLSearchParams(path.split("?")[1]).get("date"), days: [], regions: [], stocks: {}, sector_coverage: "missing"})
+    : new Promise((resolve, reject) => pending.push({path, resolve, reject})),
   StockCardCharts: {
     preload(day, rows) { chartPreloads.push({day, rows}); },
     mount(area, day, rows) { mountedCharts.push({day, rows}); },
@@ -85,7 +87,7 @@ element("trade-date").value = first;
   const up = {...groups.rows[1], limit_down: false};
   assert.match(context.renderStockCard(up), /title="首次涨停时间暂缺">—<\/time>/);
   assert.doesNotMatch(context.renderStockCard(up, {showFirstTime: false}), /stock-first-time/);
-  assert.match(context.renderStockCard(up, {ladder: true}), /同花顺行业 <span data-ths-industry-code="600002">/);
+  assert.match(context.renderStockCard(up, {ladder: true}), /class="daily-ladder-ths-memberships" data-ths-industry-code="600002"/);
   assert.match(area.innerHTML, /data-ths-industry-code/, "跌停卡片复用涨停天梯卡片内容");
 
   const refresh = context.loadDateDown(query(), true);
@@ -239,6 +241,6 @@ element("trade-date").value = first;
   industryRequest.resolve({industries: {"000321": {name: "电力<&", stale: true}}});
   await industryLoad;
   const hue = context.dailyLadderHue("industry", "电力<&");
-  assert.match(industry.innerHTML, new RegExp(`class="ladder-attribute stock-tag" data-ladder-kind="ths-industry" data-ladder-value="电力&lt;&amp;" style="--ladder-hue:${hue}" tabindex="0"`));
-  assert.match(industry.innerHTML, /<span class="stock-tag-empty">缓存<\/span>/);
+  assert.match(industry.innerHTML, new RegExp(`class="ladder-attribute stock-tag daily-ladder-ths-primary" data-ladder-kind="ths-industry" data-ladder-value="电力&lt;&amp;" style="--ladder-hue:${hue}" tabindex="0"`));
+  assert.match(industry.innerHTML, /<span class="stock-tag-empty daily-ladder-ths-cache"[^>]*>缓存<\/span>/);
 })().catch(error => { console.error(error); process.exitCode = 1; });
