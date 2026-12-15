@@ -1,7 +1,7 @@
 "use strict";
 
 const $ = (id) => document.getElementById(id);
-const state = { meta: null, tab: "date", grouping: "industry", excludeST: false, excludeGEM: false, excludeSTAR: true, excludeBSE: true, relationExcludeST: false, relationExcludeGEM: false, relationExcludeBSE: true, relationExcludeLatest: false, dateData: null, stockData: null, selectedStock: null, suggestions: [], suggestionIndex: -1, retry: null, requests: {}, relationPeers: [], relationPeerCode: "", relationQuery: "", relationSort: "commonCount", relationSortDirection: "desc" };
+const state = { meta: null, tab: "date", grouping: "industry", regionalTrendSelection: null, dateAuctionOnePrice: null, excludeST: false, excludeGEM: false, excludeSTAR: true, excludeBSE: true, relationExcludeST: false, relationExcludeGEM: false, relationExcludeBSE: true, relationExcludeLatest: false, dateData: null, stockData: null, selectedStock: null, suggestions: [], suggestionIndex: -1, retry: null, requests: {}, relationPeers: [], relationPeerCode: "", relationQuery: "", relationSort: "commonCount", relationSortDirection: "desc" };
 const markets = { sh: "沪市主板", sz: "深市主板", gem: "创业板", star: "科创板", bj: "北交所", SH: "沪市主板", SZ: "深市主板", GEM: "创业板", STAR: "科创板", BJ: "北交所" };
 const icons = { search: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>', calendar: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M8 3v4m8-4v4m-8 7 2 2 4-4"/></svg>', arrow: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg>' };
 
@@ -1346,6 +1346,9 @@ async function loadDate({quiet = false} = {}) {
   if (!$("trade-date").value) {
     state.requests.date?.abort(); state.dateData = null; state.dateQuery = null; clearError(); setStats("date-stats");
     state.requests["date-down"]?.abort(); state.dateDown = null;
+    state.requests["date-auction-one-price"]?.abort(); state.dateAuctionOnePrice = null;
+    $("date-result-count-auction-one-price").textContent = "—";
+    if (state.dateDetail === "flow") disposeRegionalTrend($("date-table-area"));
     if (state.meta?.capabilities?.limit_down) renderDateDownMetric();
     renderHistoricalSimilarity();
     renderDateLeaders();
@@ -1391,6 +1394,9 @@ async function loadDate({quiet = false} = {}) {
     updateURL();
   }
   if (state.meta?.capabilities?.limit_down) void loadDateDown(query, !quiet);
+  if (state.dateDetail === "auction-one-price") void loadDateAuctionOnePrice($("trade-date").value, true);
+  else if (state.dateDetail === "flow") renderDateDetails();
+  if (state.dateAuctionOnePrice?.day !== $("trade-date").value) $("date-result-count-auction-one-price").textContent = "—";
   try {
     state.dateLastReadAt = Date.now();
     const data = await requestDateWithNotes(`/api/date?${query}&sector=0`, "date", {reuse: true});
@@ -1408,7 +1414,7 @@ async function loadDate({quiet = false} = {}) {
       if (position) window.scrollTo(position);
     } else {
       renderDateStatus(data);
-      if (state.dateDetail !== "down") $("date-table-area").setAttribute("aria-busy", "false");
+      if ((state.dateDetail || "up") === "up") $("date-table-area").setAttribute("aria-busy", "false");
     }
     if (data.sector_pending && state.dateSectorData !== data) {
       state.dateSectorData = data;
@@ -1481,7 +1487,7 @@ async function loadDate({quiet = false} = {}) {
     $("date-subtitle").textContent = "当日数据暂未读取成功";
     renderHistoricalSimilarity(null, "当日数据读取失败，暂无比较结果");
     renderDateLeaders(null, "当日数据读取失败，暂无排名");
-    if (state.dateDetail !== "down") {
+    if ((state.dateDetail || "up") === "up") {
       $("date-table-area").innerHTML = emptyHTML("未能加载这个交易日", "请检查本地服务或点击上方「重新加载」。", "calendar");
       $("date-table-area").setAttribute("aria-busy", "false");
     }
@@ -1645,7 +1651,8 @@ function renderDate(data) {
   $("date-height-note").textContent = suspended.length ? `含停牌保留高度 · 当日最高 ${numberValue(data.trading_max_boards)} 板`
     : data.suspension_status === "error" ? "当日池最高 · 停牌资料待核实"
     : ["unknown", "updating"].includes(data.suspension_status) ? "当日池最高 · 停牌资料核查中" : "当前筛选最高高度";
-  if (state.dateDetail === "down") renderDateStatus(data);
+  if (state.dateDetail && state.dateDetail !== "up") renderDateStatus(data);
+  if (state.dateDetail !== "auction-one-price") void loadDateAuctionOnePrice($("trade-date").value);
   renderDateDetails(data);
   if (["unknown", "updating"].includes(data.suspension_status)) {
     clearTimeout(state.metaPoll); state.metaPoll = setTimeout(refreshMeta, 3000);
@@ -1664,7 +1671,7 @@ function renderDateStatus(data) {
     : data.live ? "盘中来源待更新 · 每分钟自动重试" : "";
   $("date-provisional").hidden = !data.provisional;
   $("date-subtitle").textContent = `${dateLabel(date)} · ${weekday}${freshness ? ` · ${freshness}` : ""}`;
-  if (state.dateDetail === "down") return;
+  if (state.dateDetail && state.dateDetail !== "up") return;
   $("date-coverage-note").textContent = freshness ? `${freshness} · 收盘后确认` : "仅供参考";
   $("date-coverage-note").title = data.provisional ? data.coverage_note : "";
 }
@@ -1672,6 +1679,85 @@ function renderDateStatus(data) {
 function currentDateDown() {
   const entry = state.dateDown;
   return entry && entry.query === String(getDateQuery()) ? entry : null;
+}
+
+async function loadDateAuctionOnePrice(day = $("trade-date").value, refresh = false) {
+  if (!day) {
+    if (state.tab === "date" && state.dateDetail === "auction-one-price") renderDateDetails();
+    return;
+  }
+  const previous = state.dateAuctionOnePrice?.day === day ? state.dateAuctionOnePrice : null;
+  if (previous?.pending || previous?.data && !refresh && !previous.error) {
+    if (state.tab === "date" && state.dateDetail === "auction-one-price") renderDateDetails();
+    return;
+  }
+  const entry = state.dateAuctionOnePrice = previous || {day, data: null};
+  entry.pending = true;
+  entry.error = "";
+  if (!entry.data) $("date-result-count-auction-one-price").textContent = "—";
+  if (state.tab === "date" && state.dateDetail === "auction-one-price") renderDateDetails();
+  try {
+    const data = await request(`/api/date/auction-one-price?date=${encodeURIComponent(day)}`, "date-auction-one-price");
+    if (data && data.date !== day) throw new Error("核验日期与所选交易日不一致。");
+    if (data && state.dateAuctionOnePrice === entry && day === $("trade-date").value) entry.data = data;
+  } catch (error) {
+    if (state.dateAuctionOnePrice === entry && day === $("trade-date").value) entry.error = error.message || "竞价一字板数据暂时无法读取。";
+  } finally {
+    entry.pending = false;
+    if (state.dateAuctionOnePrice === entry && day === $("trade-date").value) {
+      $("date-result-count-auction-one-price").textContent = dateAuctionOnePriceCount(entry.data);
+      if (state.tab === "date" && state.dateDetail === "auction-one-price") renderDateDetails();
+    }
+  }
+}
+
+function localISODate(date = new Date()) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+function isAuctionOnePriceToday(day, today = state.meta?.live?.today || localISODate()) {
+  return day === today;
+}
+
+function renderAuctionOnePrice(data, day, error = "", today = state.meta?.live?.today || localISODate()) {
+  if (error && !data) return emptyHTML("竞价一字板数据读取失败", error, "calendar");
+  const rows = data?.rows || [];
+  let content;
+  if (data?.status === "missing" && isAuctionOnePriceToday(day, today)) {
+    content = emptyHTML("竞价一字板待核验", data.note || "请在收盘核验后重新查看。", "calendar");
+  } else if (!data || data.status === "missing") {
+    content = emptyHTML("竞价一字板覆盖缺失", data?.note || "该日期尚未核验，不能据此认定没有竞价一字板。", "calendar");
+  } else if (data.status === "pending") {
+    content = emptyHTML("竞价一字板待核验", data.note || "竞价一字板需在收盘后核验，稍后重新查看。", "calendar");
+  } else if (!rows.length && data.status === "complete") {
+    content = emptyHTML("已核验，暂无竞价一字板", data.note || "当日候选的 09:25 正式撮合均已核验。", "calendar");
+  } else if (!rows.length) {
+    content = emptyHTML("竞价一字板尚未补齐", `${data.note || "当前日期覆盖不完整"}，空列表不代表没有一字板。`, "calendar");
+  } else {
+    const cards = rows.map(row => {
+      const brokenFeedback = row.broken_time ? `盘中炸板 · ${escapeHTML(row.broken_time)}` : "炸板反馈未记录";
+      const details = `<div class="auction-one-price-details"><span>09:25 撮合 ${escapeHTML(numberValue(row.match_price, 2))}</span><span>撮合量 ${escapeHTML(numberValue(row.match_volume))}</span><span>${!(row.boards > 0) ? "板数待确认" : `${escapeHTML(numberValue(row.boards))} 板`}</span><span>${brokenFeedback}</span></div>`;
+      return renderStockCard({...row, archived: true}, {detailDate: day, highlightLatest: false, showFirstTime: false, leaderDetail: details});
+    }).join("");
+    content = `<div class="auction-results"><div class="auction-summary"><span>${escapeHTML(day)} · 竞价一字板 · <strong>${numberValue(rows.length)}</strong> 只</span></div><section class="auction-tier" aria-label="竞价一字板"><header class="auction-heading"><h3>09:25 正式撮合价等于当日涨停价</h3></header><ul class="auction-stocks">${cards}</ul></section></div>`;
+  }
+  const coverage = data?.coverage || {};
+  const details = [
+    error ? `更新失败，保留上次核验结果 · ${error}` : "",
+    data?.status === "partial" ? "部分覆盖：当前列表可能不完整" : data?.status === "complete" ? "覆盖完整" : data?.status === "pending" ? "尚待收盘核验" : data?.status === "missing" ? "覆盖缺失" : "覆盖状态未知",
+    data?.available_through ? `数据截至 ${data.available_through}` : "全局截至日期未知",
+    Number.isFinite(coverage.checked_count) && Number.isFinite(coverage.candidate_count)
+      ? `已核验候选 ${numberValue(coverage.checked_count)} / ${numberValue(coverage.candidate_count)}` : "候选核验计数未知",
+    Number.isFinite(coverage.accepted_count) ? `确认一字板 ${numberValue(coverage.accepted_count)}` : "",
+    data?.note || "",
+    data?.source ? `来源：${data.source}` : "",
+  ].filter(Boolean).join(" · ");
+  return `<div class="auction-one-price-view">${content}<p class="auction-one-price-footer" role="status">${escapeHTML(details)}</p></div>`;
+}
+
+function dateAuctionOnePriceCount(data) {
+  const count = data?.rows?.length || 0;
+  return data?.status === "complete" || data?.status === "partial" && count ? numberValue(count) : "—";
 }
 
 function dateDownOverviewCount(data) {
@@ -1725,6 +1811,11 @@ async function loadDateDown(query, refresh = false) {
 }
 
 function renderDateDetails(up = state.dateQuery === String(getDateQuery()) ? state.dateData : null) {
+  $("date-result-count-up").textContent = numberValue(up ? (up.rows || []).length : null);
+  if (state.dateDetail === "flow") { renderDateFlow(); return; }
+  disposeRegionalTrend($("date-table-area"));
+  if (state.dateDetail === "auction-one-price") { renderDateAuctionPanel(); return; }
+  $("date-layout-picker").hidden = false;
   const down = state.dateDetail === "down";
   const entry = down ? currentDateDown() : null;
   const data = down ? entry?.data : up;
@@ -1734,7 +1825,6 @@ function renderDateDetails(up = state.dateQuery === String(getDateQuery()) ? sta
   const loading = !data && Boolean(down ? entry?.pending : $("trade-date").value && !failedUp);
   const total = down ? data?.stats?.total : data ? rows.length : null;
   const label = !down ? "涨停" : data?.source_excludes_st && !state.excludeST ? "非 ST 跌停" : "跌停";
-  $("date-result-count-up").textContent = numberValue(up ? (up.rows || []).length : null);
   area.setAttribute("aria-busy", String(loading));
   if (down && loading && state.renderedDownDate === $("trade-date").value) return;
   state.renderedDownDate = down && data ? $("trade-date").value : null;
@@ -1762,6 +1852,60 @@ function renderDateDetails(up = state.dateQuery === String(getDateQuery()) ? sta
       data?.coverage_note || (down ? "选择交易日查看跌停明细。" : "这个日期可能不是交易日、尚未收录，或没有满足当前筛选条件的股票。"), "calendar");
   document.querySelectorAll("[data-grouping]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.grouping === state.grouping)));
   updateIndustryNavigation();
+}
+
+function renderDateAuctionPanel() {
+  const day = $("trade-date").value;
+  const entry = state.dateAuctionOnePrice?.day === day ? state.dateAuctionOnePrice : null;
+  const data = entry?.data;
+  const area = $("date-table-area"), cover = $("date-coverage-note");
+  $("date-layout-picker").hidden = true;
+  area.setAttribute("aria-busy", String(Boolean(entry?.pending)));
+  area.innerHTML = !day ? emptyHTML("请选择查询日期", "选择交易日查看竞价一字板。", "calendar")
+    : entry?.pending && !data ? loadingHTML() : renderAuctionOnePrice(data, day, entry?.error);
+  cover.textContent = entry?.error ? "竞价一字板读取失败" : entry?.pending ? "正在读取竞价核验结果…"
+    : data?.status === "complete" ? "竞价一字板 · 覆盖完整" : data?.status === "partial" ? "竞价一字板 · 部分覆盖"
+    : data?.status === "pending" || isAuctionOnePriceToday(day) ? "竞价一字板待核验" : day ? "竞价一字板覆盖缺失" : "请选择查询日期";
+  cover.title = "09:25 正式集合竞价撮合价等于当日涨停价，虚拟竞价快照不计入。";
+  cover.classList.toggle("warning", Boolean(entry?.error || data && data.status !== "complete"));
+  updateIndustryNavigation();
+}
+
+function renderDateFlow() {
+  const day = $("trade-date").value;
+  const insights = state.limitUpInsights?.date === day ? state.limitUpInsights : null;
+  const area = $("date-table-area"), cover = $("date-coverage-note");
+  const picker = $("date-layout-picker");
+  if (picker) picker.hidden = true;
+  const mounted = regionalTrendCharts.get(area);
+  if (mounted && mounted.insights === insights && mounted.charts.every(item => area.contains(item.plot))) {
+    area.setAttribute("aria-busy", "false");
+    return;
+  }
+  disposeRegionalTrend(area);
+  const loading = Boolean(day && !insights);
+  area.setAttribute("aria-busy", String(loading));
+  area.innerHTML = day ? renderRegionalTrend(insights) : emptyHTML("请选择查询日期", "选择交易日，查看截至当天近 20 个交易日的地域热度。");
+  if (day && insights?.days?.length) mountRegionalTrend(area, insights);
+  cover.textContent = !day ? "请选择查询日期" : insights?.error ? "资金动向读取失败，可重试" : "按地区涨停家数观察热度 · 非资金净流入";
+  cover.title = insights?.archive_note || "同花顺概念／行业沿用本机缓存，不是历史归属快照。";
+  cover.classList.toggle("warning", Boolean(insights?.error || insights && !insights.archive_complete));
+  updateIndustryNavigation();
+  if (loading) void loadLimitUpInsights(day);
+}
+
+async function loadLimitUpInsights(day, refresh = false) {
+  if (!day || state.limitUpInsightsPending === day || !refresh && state.limitUpInsights?.date === day) return;
+  state.limitUpInsightsPending = day;
+  try {
+    const data = await request(`/api/date/limit-up-insights?date=${encodeURIComponent(day)}`, "date-limit-up-insights");
+    if (data?.date === day && $("trade-date").value === day) state.limitUpInsights = data;
+  } catch {
+    if ($("trade-date").value === day) state.limitUpInsights = {date: day, error: true};
+  } finally {
+    if (state.limitUpInsightsPending === day) state.limitUpInsightsPending = null;
+    if ($("trade-date").value === day && state.tab === "date" && state.dateDetail === "flow") renderDateDetails();
+  }
 }
 
 function updateIndustryNavigation() {
@@ -2082,7 +2226,7 @@ function renderShareholderIcon(stock, day = "") {
   return `<button type="button" class="shareholder-icon${active ? " has-shareholder-alert" : ""}" data-shareholder-code="${escapeHTML(stock.code)}"${date} aria-label="查看${escapeHTML(stock.name || stock.code)}的共同股东"${active ? ' aria-description="所选交易日有未屏蔽的共同股东同涨停"' : ""} aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6M21 20v-2a6 6 0 0 0-4-5"/></svg></button>`;
 }
 
-function renderStockCard(row, {highlightLatest = true, detailDate = "", leaderRank = null, closingRate = "", showFirstTime = true} = {}) {
+function renderStockCard(row, {highlightLatest = true, detailDate = "", leaderRank = null, closingRate = "", showFirstTime = true, leaderDetail = ""} = {}) {
   const marketCaps = stockCardMarketCapsHTML(row);
   const tagsHTML = stockCardTagsHTML(row, Boolean(detailDate));
   const pool = stockCardLimitPool();
@@ -2106,7 +2250,7 @@ function renderStockCard(row, {highlightLatest = true, detailDate = "", leaderRa
     : showFirstTime && !row.suspended ? `<time class="stock-first-time"${time ? ` datetime="${time}"` : ""} title="${time ? `${timeLabel}时间：${time}` : `${timeLabel}时间暂缺`}">${lastLimitDownTime ? "末封 " : ""}${time || "—"}</time>` : "";
   const identity = `${leaderRank !== null ? `<span class="date-leader-rank">${leaderRank}</span>` : ""}${stockName}${detailDate || !archiveEntry ? "" : renderShareholderIcon(row)}${row.has_convertible_bond === true ? '<span class="stock-blacklist-badge stock-bond-badge" aria-label="可转债正股" title="可转债正股">债</span>' : ""}${blacklisted ? '<span class="stock-blacklist-badge">黑名单</span>' : ""}`;
   const header = closingRate ? `<div class="date-leader-identity">${identity}</div>${topMetric}` : `${identity}${topMetric}`;
-  return `<li class="industry-stock ${marker ? "latest-limit-up" : ""}${blacklisted ? " blacklisted-stock" : ""}${leaderRank !== null ? " date-leader-stock" : ""}" data-card-code="${escapeHTML(row.code)}"${canHighlight ? " data-highlight-latest" : ""}><div class="industry-stock-top">${header}</div>${marker}<div class="industry-stock-meta"><span class="row-stock-code">${escapeHTML(row.code)}</span><span class="stock-initials" title="股票名称首字母：${escapeHTML(initials || "暂未获取")}">${escapeHTML(initials || "—")}</span>${marketCaps}</div>${sealBadge}${row.suspended ? renderSuspensionNote(row) : ""}<div class="stock-tags">${tagsHTML}${archiveEntry && !detailDate && canEditTags() ? `<button type="button" class="edit-stock-tags" data-edit-stock-tags="${escapeHTML(row.code)}" aria-label="编辑${escapeHTML(row.name)}标签">编辑</button>` : ""}</div>${archiveEntry ? `<div class="stock-note-row" data-note-code="${escapeHTML(row.code)}">${note}</div>` : ""}</li>`;
+  return `<li class="industry-stock ${marker ? "latest-limit-up" : ""}${blacklisted ? " blacklisted-stock" : ""}${leaderRank !== null ? " date-leader-stock" : ""}" data-card-code="${escapeHTML(row.code)}"${canHighlight ? " data-highlight-latest" : ""}><div class="industry-stock-top">${header}</div>${marker}<div class="industry-stock-meta"><span class="row-stock-code">${escapeHTML(row.code)}</span><span class="stock-initials" title="股票名称首字母：${escapeHTML(initials || "暂未获取")}">${escapeHTML(initials || "—")}</span>${marketCaps}</div>${leaderDetail}${sealBadge}${row.suspended ? renderSuspensionNote(row) : ""}<div class="stock-tags">${tagsHTML}${archiveEntry && !detailDate && canEditTags() ? `<button type="button" class="edit-stock-tags" data-edit-stock-tags="${escapeHTML(row.code)}" aria-label="编辑${escapeHTML(row.name)}标签">编辑</button>` : ""}</div>${archiveEntry ? `<div class="stock-note-row" data-note-code="${escapeHTML(row.code)}">${note}</div>` : ""}</li>`;
 }
 
 function renderSuspensionNote(row) {
@@ -2523,6 +2667,318 @@ function toggleIndustryCellSort(button) {
   button.setAttribute("aria-label", button.title);
   button.setAttribute("aria-pressed", String(flat));
   updateIndustryNavigation();
+}
+
+const REGIONAL_TREND_COLORS = ["#c7463b", "#4777b8", "#2e8b70", "#be8733", "#8061a8", "#4b8995"];
+const regionalTrendCharts = new WeakMap();
+
+function regionalTrendColor(index) {
+  if (index < REGIONAL_TREND_COLORS.length) return REGIONAL_TREND_COLORS[index];
+  // Golden-angle hues keep dozens of provincial-level series distinguishable.
+  return `hsl(${Math.round((index * 137.508 + 8) % 360)} 55% 43%)`;
+}
+
+function regionalTrendRegionSets(regions = []) {
+  const all = regions.map(row => row.name);
+  const active = regions.filter(row => (row.counts || []).some(value => Number(value) > 0)).map(row => row.name);
+  const top = regions.map((row, index) => ({row, index,
+    total: (row.counts || []).reduce((sum, value) => sum + (Number(value) || 0), 0),
+    peak: Math.max(0, ...(row.heights || []).map(value => Number(value) || 0))}))
+    .sort((left, right) => right.total - left.total || right.peak - left.peak || left.index - right.index)
+    .slice(0, 5).map(entry => entry.row.name);
+  return {all, active, top};
+}
+
+function regionalTrendFilterHTML(insights) {
+  const regions = insights.regions || [];
+  const sets = regionalTrendRegionSets(regions);
+  const topCount = sets.top.length;
+  const options = regions.map(row => `<label class="regional-flow-region-option" data-flow-region-option data-search="${escapeHTML(row.name.toLocaleLowerCase())}"><input type="checkbox" data-flow-region-choice value="${escapeHTML(row.name)}"${sets.top.includes(row.name) ? " checked" : ""}><span>${escapeHTML(row.name)}</span></label>`).join("");
+  return `<div class="regional-flow-filter" aria-label="地域筛选"><div class="regional-flow-filter-main"><span class="regional-flow-filter-label">快速筛选</span><div class="regional-flow-presets" role="group" aria-label="地域快捷筛选"><button type="button" class="regional-flow-preset" data-flow-preset="all" aria-pressed="false">全部 <small>${sets.all.length}</small></button><button type="button" class="regional-flow-preset" data-flow-preset="active" aria-pressed="false">有涨停 <small>${sets.active.length}</small></button><button type="button" class="regional-flow-preset" data-flow-preset="top" aria-pressed="true" title="按 20 日累计涨停家数排序">涨停前 ${topCount}</button></div><span class="regional-flow-selection" data-flow-selection-status aria-live="polite">默认展示涨停前 ${topCount} 个地域</span></div><details class="regional-flow-region-picker" data-flow-region-picker><summary><span>自选地域</span><b data-flow-region-count>${topCount} / ${sets.all.length} 个</b></summary><div class="regional-flow-region-menu"><label class="regional-flow-region-search"><span class="sr-only">搜索地域</span><input type="search" data-flow-region-search placeholder="输入省份或地区" autocomplete="off"></label><div class="regional-flow-region-actions"><button type="button" class="button secondary small" data-flow-select-visible>选中搜索结果</button><button type="button" class="button secondary small" data-flow-clear-regions>清空</button></div><div class="regional-flow-region-list" data-flow-region-list>${options || '<span class="regional-flow-region-empty">暂无地域数据</span>'}</div></div></details></div>`;
+}
+
+function regionalTrendOption(insights, metric = "counts", selectedNames = null) {
+  const days = insights.days || [], regions = [...(insights.regions || [])];
+  const selected = selectedNames == null ? new Set(regions.map(row => row.name)) : new Set(selectedNames);
+  const heightMetric = metric === "heights";
+  const field = heightMetric ? "heights" : "counts";
+  const unit = heightMetric ? "板" : "只";
+  return {
+    animationDuration: 260,
+    color: regions.map((_, index) => regionalTrendColor(index)),
+    aria: {enabled: true},
+    grid: {left: 42, right: 14, top: 18, bottom: 68, containLabel: true},
+    legend: {type: "scroll", data: regions.filter(row => selected.has(row.name)).map(row => row.name),
+      selected: Object.fromEntries(regions.map(row => [row.name, selected.has(row.name)])),
+      left: "center", bottom: 22, width: "94%", itemWidth: 13, itemHeight: 3, itemGap: 12,
+      pageIconSize: 10, pageButtonPosition: "end", textStyle: {fontSize: 10}},
+    dataZoom: [
+      {type: "inside", xAxisIndex: 0, filterMode: "none", zoomOnMouseWheel: true, moveOnMouseMove: true},
+      {type: "slider", xAxisIndex: 0, start: 0, end: 100, bottom: 4, height: 12, brushSelect: false,
+        showDetail: false, showDataShadow: false, borderColor: "transparent", backgroundColor: "rgba(120,132,150,.10)"},
+    ],
+    tooltip: {trigger: "axis", confine: true, appendToBody: false, position: [6, 6], className: "regional-flow-tooltip",
+      axisPointer: {type: "line", lineStyle: {color: "#96a0af", type: "dashed"}},
+      formatter(items) {
+        const points = (Array.isArray(items) ? items : [items]).filter(Boolean);
+        const index = Number(points[0]?.dataIndex);
+        const day = days[index] || "";
+        const active = points.map(item => ({item, regionIndex: Number(item.seriesIndex), row: regions[Number(item.seriesIndex)] || {},
+          value: Number(item.value ?? item.data) || 0})).filter(entry => entry.value > 0)
+          .sort((left, right) => right.value - left.value || left.regionIndex - right.regionIndex);
+        const visible = active.slice(0, 3);
+        const lines = visible.length ? visible.map(({item, regionIndex, row, value}) => {
+          const measure = heightMetric ? `${numberValue(value)} 板` : `${numberValue(value)} 只涨停`;
+          const hot = (row.hot?.[index] || []).slice(0, 1);
+          const labels = hot.length ? hot.map(entry => `<span class="regional-flow-tooltip-hot">${escapeHTML(entry.name)} <small>${entry.category === "concept" ? "概念" : "行业"} · ${numberValue(entry.count)} 只</small></span>`).join("") : '<span class="regional-flow-tooltip-empty">暂无集中同花顺概念／行业</span>';
+          return `<div class="regional-flow-tooltip-region"><span><i style="display:inline-block;width:10px;height:10px;margin-right:4px;border-radius:50%;background:${escapeHTML(item.color || regionalTrendColor(regionIndex))}"></i><b>${escapeHTML(item.seriesName || row.name || "地区")}</b><strong>${measure}</strong></span>${labels}</div>`;
+        }).join("") : '<div class="regional-flow-tooltip-empty">当日各地域无涨停记录</div>';
+        const more = active.length > visible.length ? `<div class="regional-flow-tooltip-more">另有 ${active.length - visible.length} 个活跃地域，右侧详情显示当前悬停地域</div>` : "";
+        return `<div class="regional-flow-tooltip-day">${escapeHTML(day)} · ${heightMetric ? "地域最高连板数" : "地域涨停家数"}${active.length ? ` · ${active.length} 个活跃地域` : ""}</div>${lines}${more}`;
+      }},
+    xAxis: {type: "category", boundaryGap: false, data: days,
+      axisLine: {lineStyle: {color: "#dce2e9"}}, axisTick: {show: false},
+      axisLabel: {color: "#7f8898", fontSize: 10, margin: 12, hideOverlap: true,
+        formatter(value, index) { const stride = Math.max(1, Math.ceil(days.length / 6)); return index === 0 || index === days.length - 1 || index % stride === 0 ? String(value).slice(5) : ""; }},
+      splitLine: {show: false}},
+    yAxis: {type: "value", min: 0, minInterval: 1, splitNumber: 4, name: unit, nameTextStyle: {color: "#9098a5", fontSize: 10, padding: [0, 5, 0, 0]},
+      axisLine: {show: false}, axisTick: {show: false}, axisLabel: {color: "#7f8898", fontSize: 10},
+      splitLine: {lineStyle: {color: "#e8ebf0", type: "dashed"}}},
+    series: regions.map((row, index) => ({name: row.name, type: "line", smooth: false, triggerLineEvent: true, step: heightMetric ? "end" : false,
+      data: row[field] || [], symbol: "circle", symbolSize: regions.length > 20 ? 4 : 6, showSymbol: true, connectNulls: false,
+      lineStyle: {width: regions.length > 20 ? 1.6 : 2, cap: "round"}, itemStyle: {borderWidth: 1, borderColor: "#fff"},
+      emphasis: {focus: "series", scale: 1.45, lineStyle: {width: 3}}, animationDelay: index * 18})),
+  };
+}
+
+function renderRegionalTrend(insights) {
+  if (!insights?.days?.length) return `<section class="regional-flow" aria-labelledby="regional-flow-title"><div class="regional-flow-heading"><h3 id="regional-flow-title">地域资金动向</h3><p>${insights?.error ? "趋势数据暂时无法读取" : insights ? "暂无已收录交易日数据" : "正在读取近 20 个交易日…"}</p></div>${insights?.error ? '<button type="button" class="button secondary small" data-flow-retry>重新读取</button>' : ""}</section>`;
+  const regions = insights.regions || [];
+  const coverage = insights.sector_coverage === "ok" ? "热点概念取自已缓存的同花顺归属" : "同花顺归属缓存不完整，热点仅供参考";
+  const peakCount = regions.reduce((best, row) => Math.max(best, ...(row.counts || [0])), 0);
+  const peakHeight = regions.reduce((best, row) => Math.max(best, ...(row.heights || [0])), 0);
+  const regionTotalLabel = `${regions.length} 个省级地区${regions.some(row => row.name === "地区待补充") ? "（含待补充）" : ""}`;
+  const chartPanel = (metric, title, valueLabel, peak, unit) => `<article class="regional-flow-panel"><div class="regional-flow-panel-heading"><div><h4>${title}</h4><span>覆盖 ${regionTotalLabel}</span></div><span class="regional-flow-chart-hint">滚轮缩放 · 拖动底部滑块查看日期 · 点击图例筛选地域</span></div><div class="regional-flow-body"><div class="regional-flow-plot"><div class="regional-flow-chart" data-regional-metric="${metric}" role="group" tabindex="0" aria-label="近 ${insights.days.length} 个交易日${title}折线图，共 ${regions.length} 个地域；滚轮缩放日期，底部滑块可平移，点击图例筛选"></div></div><aside class="regional-flow-detail" data-flow-detail="${metric}" aria-live="polite"><span class="regional-flow-detail-kicker">地域观察</span><strong>悬停折线或聚焦图表查看${valueLabel}</strong><span>${escapeHTML(coverage)}</span><span class="regional-flow-peak">区间最高${valueLabel} <b>${peak}</b> ${unit}</span></aside></div></article>`;
+  return `<section class="regional-flow" aria-labelledby="regional-flow-title"><div class="regional-flow-heading"><div><h3 id="regional-flow-title">地域资金动向</h3><p>近 ${insights.days.length} 个已收录交易日 · ${escapeHTML(insights.days[0])} 至 ${escapeHTML(insights.days[insights.days.length - 1])} · 按涨停家数与最高连板数观察热度，非资金净流入</p></div><span class="regional-flow-status" title="${escapeHTML(insights.archive_note || coverage)}"><i></i>${insights.archive_complete ? "统计区间完整" : "档案区间不完整"}</span></div>${regionalTrendFilterHTML(insights)}<div class="regional-flow-panels">${chartPanel("counts", "地域涨停家数", "涨停家数", peakCount, "只")}${chartPanel("heights", "地域最高连板数", "最高连板数", peakHeight, "板")}</div><p class="regional-flow-note">${escapeHTML(insights.region_note || "地域按上市公司注册地统计，地区待补充单独列示。")} ${escapeHTML(insights.sector_note || coverage)}${!insights.archive_complete ? ` ${escapeHTML(insights.archive_note || "档案未覆盖完整区间，统计可能偏低。")}` : ""}</p></section>`;
+}
+
+function renderRegionalFlowDetail(insights, index, regionIndex = 0, metric = "counts", detail = null) {
+  const region = insights?.regions?.[regionIndex];
+  const day = insights?.days?.[index];
+  if (!region || !day) {
+    if (detail) detail.innerHTML = '<span class="regional-flow-detail-kicker">地域筛选</span><strong>暂未选择地域</strong><span>请使用上方快捷筛选或自选列表</span>';
+    return;
+  }
+  const heightMetric = metric === "heights";
+  const field = heightMetric ? "heights" : "counts";
+  const values = region[field] || [];
+  const value = numberValue(values[index]);
+  const peak = Math.max(0, ...values.map(item => Number(item) || 0));
+  const hot = region.hot?.[index] || [];
+  const notes = hot.length
+    ? hot.slice(0, 3).map(item => `<span class="regional-flow-hot-item">${escapeHTML(item.name)} <small>${item.category === "concept" ? "概念" : "行业"} · ${numberValue(item.count)} 只</small></span>`).join("")
+    : `<span>${insights.sector_coverage === "missing" ? "暂无同花顺概念／行业缓存" : "当日无可标注的集中概念／行业"}</span>`;
+  const target = detail || document.querySelector(`[data-flow-detail="${metric}"]`);
+  if (!target) return;
+  target.innerHTML = `<span class="regional-flow-detail-kicker">${escapeHTML(day)} · ${escapeHTML(region.name)}</span><strong><b>${value}</b> ${heightMetric ? "板最高连板" : "只涨停"}</strong><span class="regional-flow-hot-title">当日发酵较多的同花顺板块</span>${notes}<span class="regional-flow-peak">区间最高${heightMetric ? "连板" : "涨停"} <b>${peak}</b> ${heightMetric ? "板" : "只"}</span>`;
+}
+
+function disposeRegionalTrend(area) {
+  const mounted = area && regionalTrendCharts.get(area);
+  if (!mounted) return;
+  mounted.filterController?.abort();
+  for (const item of mounted.charts) {
+    item.observer?.disconnect();
+    item.plot.removeEventListener("keydown", item.onKeydown);
+    if (!item.chart.isDisposed()) {
+      item.chart.getZr().off("mousemove", item.onPointerMove);
+      item.chart.dispose();
+    }
+  }
+  regionalTrendCharts.delete(area);
+}
+
+const REGIONAL_TREND_KEY = "lianban.regional-flow.selection";
+
+function savedRegionalTrendSelection() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(REGIONAL_TREND_KEY));
+    if (["top", "active", "all"].includes(saved) || Array.isArray(saved)) return saved;
+  } catch { /* Session storage can be disabled in embedded browsers. */ }
+  return "top";
+}
+
+function updateRegionalTrendFilterUI(mounted) {
+  const root = mounted.area.querySelector(".regional-flow-filter");
+  if (!root) return;
+  root.querySelectorAll("[data-flow-region-choice]").forEach(input => { input.checked = mounted.selected.has(input.value); });
+  const total = mounted.regions.length, count = mounted.selected.size;
+  const summary = root.querySelector("[data-flow-region-count]");
+  if (summary) summary.textContent = count === total ? `全部 ${total}` : `${count} / ${total} 个`;
+  const status = root.querySelector("[data-flow-selection-status]");
+  if (status) status.textContent = count === total ? `显示全部 ${total} 个地域` : count ? `已筛选 ${count} / ${total} 个地域` : "未选择地域";
+  root.querySelectorAll("[data-flow-preset]").forEach(button => {
+    button.setAttribute("aria-pressed", String(mounted.preset === button.dataset.flowPreset));
+  });
+}
+
+function updateRegionalTrendSelection(mounted, names, preset = null) {
+  mounted.selected = new Set(names);
+  mounted.preset = preset;
+  // Recompute shortcuts for each new date, but retain custom selections (including an empty set).
+  state.regionalTrendSelection = preset || [...mounted.selected];
+  try { sessionStorage.setItem(REGIONAL_TREND_KEY, JSON.stringify(state.regionalTrendSelection)); }
+  catch { /* Retain the in-memory selection when browser storage is unavailable. */ }
+  const selection = Object.fromEntries(mounted.regions.map(row => [row.name, mounted.selected.has(row.name)]));
+  const legendData = mounted.regions.filter(row => mounted.selected.has(row.name)).map(row => row.name);
+  for (const item of mounted.charts) {
+    item.chart.setOption({legend: {data: legendData, selected: selection}});
+    item.show();
+  }
+  updateRegionalTrendFilterUI(mounted);
+}
+
+function mountRegionalTrendFilters(area, insights, mounted) {
+  const root = area.querySelector(".regional-flow-filter");
+  if (!root) return;
+  const controller = new AbortController();
+  mounted.filterController = controller;
+  const listen = (target, type, handler) => target?.addEventListener(type, handler, {signal: controller.signal});
+  listen(root, "click", event => {
+    const preset = event.target.closest("[data-flow-preset]");
+    if (preset) updateRegionalTrendSelection(mounted, mounted.presets[preset.dataset.flowPreset], preset.dataset.flowPreset);
+    if (event.target.closest("[data-flow-clear-regions]")) updateRegionalTrendSelection(mounted, []);
+    if (event.target.closest("[data-flow-select-visible]")) {
+      const names = [...mounted.selected];
+      root.querySelectorAll("[data-flow-region-option]:not([hidden]) [data-flow-region-choice]").forEach(input => names.push(input.value));
+      updateRegionalTrendSelection(mounted, names);
+    }
+  });
+  const list = root.querySelector("[data-flow-region-list]");
+  listen(list, "change", event => {
+    const input = event.target.closest("[data-flow-region-choice]");
+    if (!input) return;
+    const names = new Set(mounted.selected);
+    if (input.checked) names.add(input.value); else names.delete(input.value);
+    updateRegionalTrendSelection(mounted, names);
+  });
+  const search = root.querySelector("[data-flow-region-search]");
+  listen(search, "input", () => {
+    const query = search.value.trim().toLocaleLowerCase();
+    root.querySelectorAll("[data-flow-region-option]").forEach(option => { option.hidden = query && !option.dataset.search.includes(query); });
+  });
+  updateRegionalTrendFilterUI(mounted);
+}
+
+function mountRegionalTrend(area, insights) {
+  const plots = [...area.querySelectorAll(".regional-flow-chart")];
+  if (!plots.length || typeof echarts === "undefined") {
+    if (plots.length) plots.forEach(plot => { plot.textContent = "图表组件暂不可用，请刷新页面重试。"; });
+    return;
+  }
+  const mountedCharts = [];
+  const regions = [...(insights.regions || [])];
+  const presets = regionalTrendRegionSets(regions);
+  const saved = state.regionalTrendSelection ?? savedRegionalTrendSelection();
+  const preset = Array.isArray(saved) ? null : saved || "top";
+  const selected = new Set(preset ? presets[preset] : presets.all.filter(name => saved.includes(name)));
+  const mounted = {area, insights, regions, presets, preset, selected, charts: mountedCharts};
+  for (const plot of plots) {
+    const metric = plot.dataset.regionalMetric === "heights" ? "heights" : "counts";
+    const chart = echarts.init(plot, null, {renderer: "canvas", useDirtyRect: true});
+    const option = regionalTrendOption(insights, metric, mounted.selected);
+    const style = getComputedStyle(document.documentElement);
+    option.backgroundColor = "transparent";
+    option.textStyle = {fontFamily: style.getPropertyValue("--font").trim() || "sans-serif", color: style.getPropertyValue("--muted").trim() || "#7f8898"};
+    option.xAxis.axisLine.lineStyle.color = style.getPropertyValue("--line").trim() || "#dce2e9";
+    option.xAxis.axisLabel.color = option.textStyle.color;
+    option.yAxis.axisLabel.color = option.textStyle.color;
+    option.yAxis.splitLine.lineStyle.color = style.getPropertyValue("--line").trim() || "#e8ebf0";
+    option.tooltip.backgroundColor = style.getPropertyValue("--surface").trim() || "#fff";
+    option.tooltip.borderColor = style.getPropertyValue("--line").trim() || "#e3e7ee";
+    option.tooltip.textStyle = {color: style.getPropertyValue("--ink").trim() || "#282d38", fontFamily: option.textStyle.fontFamily};
+    chart.setOption(option);
+    const detail = area.querySelector(`[data-flow-detail="${metric}"]`);
+    const firstSelectedRegion = () => regions.findIndex(row => mounted.selected.has(row.name));
+    let currentDay, currentRegion;
+    const show = (index = insights.days.length - 1, regionIndex = firstSelectedRegion()) => {
+      if (index === currentDay && regionIndex === currentRegion) return;
+      currentDay = index;
+      currentRegion = regionIndex;
+      renderRegionalFlowDetail(insights, index, regionIndex, metric, detail);
+    };
+    show();
+    // Axis tooltips contain every region for the day. Prefer a direct hit on a line or symbol,
+    // then use the closest visible line when the cursor is between symbols.
+    let hitEvent;
+    chart.on("mousemove", params => {
+      if (params.componentType !== "series" || !mounted.selected.has(params.seriesName)) return;
+      hitEvent = params.event;
+      const index = params.dataIndex ?? chart.convertFromPixel({xAxisIndex: 0}, hitEvent.offsetX);
+      if (insights.days[index]) show(index, params.seriesIndex);
+    });
+    const onPointerMove = event => {
+      if (event === hitEvent || !mounted.selected.size) return;
+      const pixel = [event.offsetX, event.offsetY];
+      if (!chart.containPixel({gridIndex: 0}, pixel)) return;
+      const [index, value] = chart.convertFromPixel({gridIndex: 0}, pixel);
+      if (!insights.days[index]) return;
+      const x = chart.convertToPixel({xAxisIndex: 0}, index);
+      const next = index + (pixel[0] < x ? -1 : 1);
+      const fraction = insights.days[next] ? (pixel[0] - x) / (chart.convertToPixel({xAxisIndex: 0}, next) - x) : 0;
+      let closest = -1, distance = Infinity;
+      regions.forEach((row, i) => {
+        if (!mounted.selected.has(row.name)) return;
+        const values = row[metric];
+        if (values?.[index] == null) return;
+        let y = values[index];
+        if (values[next] != null && Math.abs(pixel[0] - x) > 2) {
+          y = metric === "heights" ? values[Math.min(index, next)] : y + (values[next] - y) * fraction;
+        }
+        const delta = Math.abs(value - y);
+        if (delta < distance || (delta === distance && i === currentRegion)) {
+          distance = delta;
+          closest = i;
+        }
+      });
+      if (closest >= 0) show(index, closest);
+    };
+    chart.getZr().on("mousemove", onPointerMove);
+    chart.on("highlight", params => {
+      // Legend hover identifies a single region even if several lines overlap.
+      if (!mounted.selected.has(params.seriesName)) return;
+      show(currentDay, regions.findIndex(row => row.name === params.seriesName));
+    });
+    chart.on("legendselectchanged", params => {
+      if (!params?.selected) return;
+      const names = [...mounted.selected].filter(name => params.selected[name] !== false);
+      updateRegionalTrendSelection(mounted, names);
+    });
+    const onKeydown = event => {
+      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key) || !insights.days.length || !mounted.selected.size) return;
+      event.preventDefault();
+      const keyboardIndex = event.key === "Home" ? 0 : event.key === "End" ? insights.days.length - 1
+        : Math.min(insights.days.length - 1, Math.max(0, currentDay + (event.key === "ArrowRight" ? 1 : -1)));
+      const regionIndex = currentRegion;
+      chart.dispatchAction({type: "showTip", seriesIndex: regionIndex, dataIndex: keyboardIndex});
+      show(keyboardIndex, regionIndex);
+    };
+    plot.addEventListener("keydown", onKeydown);
+    let lastWidth = plot.clientWidth, lastHeight = plot.clientHeight;
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => {
+      const width = plot.clientWidth, height = plot.clientHeight;
+      if (width === lastWidth && height === lastHeight) return;
+      lastWidth = width; lastHeight = height;
+      chart.dispatchAction({type: "hideTip"});
+      chart.resize();
+      const tooltip = plot.querySelector(".regional-flow-tooltip");
+      if (tooltip) tooltip.style.display = "none";
+    });
+    observer?.observe(plot);
+    mountedCharts.push({chart, plot, observer, onKeydown, onPointerMove, show});
+  }
+  regionalTrendCharts.set(area, mounted);
+  mountRegionalTrendFilters(area, insights, mounted);
 }
 
 function renderTagEditor() {
@@ -6250,13 +6706,16 @@ $("date-detail-tabs").addEventListener("click", event => {
     tab.tabIndex = active ? 0 : -1;
   }
   $("date-detail-panel").setAttribute("aria-labelledby", button.id);
-  renderDateDetails();
+  if (state.dateDetail === "auction-one-price") loadDateAuctionOnePrice();
+  else renderDateDetails();
 });
 $("date-detail-tabs").addEventListener("keydown", event => {
   const tab = event.target.closest("[data-date-detail]");
   if (!tab || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
   event.preventDefault();
-  const key = event.key === "Home" ? "up" : event.key === "End" ? "down" : tab.dataset.dateDetail === "up" ? "down" : "up";
+  const tabs = [...$("date-detail-tabs").querySelectorAll("[data-date-detail]")];
+  const index = tabs.indexOf(tab);
+  const key = event.key === "Home" ? tabs[0].dataset.dateDetail : event.key === "End" ? tabs.at(-1).dataset.dateDetail : tabs[(index + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length].dataset.dateDetail;
   const next = $(`date-detail-${key}`);
   next.focus();
   next.click();
@@ -6272,6 +6731,10 @@ for (const [param, field, id] of STOCK_FILTERS) {
   });
 }
 $("date-table-area").addEventListener("click", event => {
+  if (event.target.closest("[data-flow-retry]")) {
+    void loadLimitUpInsights($("trade-date").value, true);
+    $("date-table-area").setAttribute("aria-busy", "true");
+  }
   const button = event.target.closest("[data-edit-stock-tags]");
   if (button) openStockEditor(button.dataset.editStockTags);
 });

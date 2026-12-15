@@ -219,6 +219,16 @@ def read_api(server, path):
         if not day or not 1 <= len(codes) <= 12 or any(not re.fullmatch(r"[0-9]{6}", code) for code in codes):
             raise ValueError("请选择交易日并输入 1 至 12 个六位证券代码")
         return abnormal.measure(day, codes, refresh=refresh)
+    if parsed.path == "/api/date/limit-up-insights":
+        import limit_up_insights
+        day = valid_day(arg("date"))
+        uri = Path(server.db_path).resolve().as_uri() + "?mode=ro"
+        with closing(sqlite3.connect(uri, uri=True, timeout=5)) as conn:
+            conn.row_factory = sqlite3.Row
+            return limit_up_insights.view(conn, server.db_path, day)
+    if parsed.path == "/api/date/auction-one-price":
+        import auction_one_price
+        return auction_one_price.view_day(server.db_path, valid_day(arg("date")))
     if parsed.path == "/api/stock-subsidiaries":
         return subsidiaries.stock_view(server.db_path, arg("code"), refresh=editable)
     if parsed.path == "/api/intraday":
@@ -464,7 +474,7 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         parsed = urlparse(self.path)
         if not parsed.path.startswith("/api/"):
-            if parsed.path in ("/", "/index.html", "/styles.css", "/boardui-home.css", "/ui-theme.js", "/app.js",
+            if parsed.path in ("/", "/index.html", "/styles.css", "/boardui-home.css", "/ui-theme.js", "/app.js", "/echarts.min.js",
                                "/intraday-compare.css", "/intraday-compare.js", "/abnormal.css", "/abnormal.js",
                                "/trading-calendar.css", "/trading-calendar.js", "/personal-preferences.js", "/favicon.ico") or parsed.path in FONT_ASSETS | IMAGE_ASSETS:
                 return super().do_GET()

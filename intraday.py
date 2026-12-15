@@ -82,6 +82,23 @@ def connect(path):
             previous_close REAL NOT NULL, close REAL NOT NULL, source TEXT NOT NULL,
             fetched_at TEXT NOT NULL, PRIMARY KEY(date,code)
         );
+        CREATE TABLE IF NOT EXISTS auction_one_price_checks (
+            date TEXT NOT NULL, code TEXT NOT NULL, status TEXT NOT NULL,
+            match_price REAL, match_volume INTEGER, note TEXT NOT NULL,
+            source TEXT NOT NULL, checked_at TEXT NOT NULL, PRIMARY KEY(date,code)
+        );
+        CREATE TABLE IF NOT EXISTS auction_one_price_days (
+            date TEXT NOT NULL, code TEXT NOT NULL, name TEXT NOT NULL,
+            boards INTEGER NOT NULL, match_price REAL NOT NULL,
+            match_volume INTEGER NOT NULL, broken_time TEXT,
+            source TEXT NOT NULL, fetched_at TEXT NOT NULL, PRIMARY KEY(date,code)
+        );
+        CREATE TABLE IF NOT EXISTS auction_one_price_coverage (
+            date TEXT PRIMARY KEY, status TEXT NOT NULL,
+            candidate_count INTEGER NOT NULL, checked_count INTEGER NOT NULL,
+            accepted_count INTEGER NOT NULL, missing_count INTEGER NOT NULL,
+            source TEXT NOT NULL, note TEXT NOT NULL, fetched_at TEXT NOT NULL
+        );
     """)
     seven_revisions.install(conn, minute=True)
     return conn

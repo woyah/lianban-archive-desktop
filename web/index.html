@@ -7,7 +7,7 @@
   <meta name="description" content="按交易日期查看 A 股涨跌停和板数，按股票检索连板档案。">
   <title>连板档案 · A 股复盘</title>
   <link rel="preload" href="/fonts/NotoSansSC-VF.woff2?v=20261017-1" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/styles.css?v=20261208-release">
+  <link rel="stylesheet" href="/styles.css?v=2026.12.15">
   <link rel="stylesheet" href="/boardui-home.css?v=20261208-release">
   <link rel="stylesheet" href="/intraday-compare.css?v=20261201-25">
   <link rel="stylesheet" href="/abnormal.css?v=20261208-release">
@@ -16,7 +16,8 @@
   <script src="/trading-calendar.js?v=20261201-33" defer></script>
   <script src="/personal-preferences.js?v=20261208-release" defer></script>
   <script src="/abnormal.js?v=20261208-release" defer></script>
-  <script src="/app.js?v=20261208-fund-qfii" defer></script>
+  <script src="/echarts.min.js?v=6.0.0" defer></script>
+  <script src="/app.js?v=2026.12.15" defer></script>
   <script src="/intraday-compare.js?v=20261208-release" defer></script>
 </head>
 <body class="boardui-preview">
@@ -115,9 +116,11 @@
         <div class="results-heading">
           <div class="date-detail-tabs" id="date-detail-tabs" role="tablist" aria-label="涨跌停明细">
             <button type="button" id="date-detail-up" data-date-detail="up" role="tab" aria-selected="true" aria-label="涨停明细" aria-describedby="date-result-count-up" aria-controls="date-detail-panel" tabindex="0">涨停明细<span class="result-count" id="date-result-count-up">—</span></button>
+            <button type="button" id="date-detail-flow" data-date-detail="flow" role="tab" aria-selected="false" aria-label="资金动向" aria-controls="date-detail-panel" tabindex="-1">资金动向</button>
             <button type="button" id="date-detail-down" data-date-detail="down" role="tab" aria-selected="false" aria-label="跌停明细" aria-describedby="date-result-count-down" aria-controls="date-detail-panel" tabindex="-1">跌停明细<span class="result-count" id="date-result-count-down">—</span></button>
+            <button type="button" id="date-detail-auction-one-price" data-date-detail="auction-one-price" role="tab" aria-selected="false" aria-label="竞价一字板（已返回并核验记录数）" aria-describedby="date-result-count-auction-one-price" aria-controls="date-detail-panel" tabindex="-1">竞价一字板<span class="result-count" id="date-result-count-auction-one-price" title="已返回并核验记录数；部分覆盖时不代表全部候选已核验">—</span></button>
           </div>
-          <div class="grouping-switch" role="group" aria-label="切换布局"><button type="button" data-grouping="industry" aria-pressed="true">按行业</button><button type="button" data-grouping="region" aria-pressed="false">按地区</button><button type="button" data-grouping="pinyin" aria-pressed="false" title="按 4、3、2、1 个连续首字母匹配，股票可在多个匹配组内展示">按拼音</button><button type="button" data-grouping="code" aria-pressed="false" title="比较代码后四位。同位置只差一位时，以 X 标出不同的位置并单独成组。共同的 4 位或 3 位数字也可成组，重复数字按出现次数计。">按代码</button></div>
+          <div id="date-layout-picker" class="grouping-switch" role="group" aria-label="切换布局"><button type="button" data-grouping="industry" aria-pressed="true">按行业</button><button type="button" data-grouping="region" aria-pressed="false">按地区</button><button type="button" data-grouping="pinyin" aria-pressed="false" title="按 4、3、2、1 个连续首字母匹配，股票可在多个匹配组内展示">按拼音</button><button type="button" data-grouping="code" aria-pressed="false" title="比较代码后四位。同位置只差一位时，以 X 标出不同的位置并单独成组。共同的 4 位或 3 位数字也可成组，重复数字按出现次数计。">按代码</button></div>
         </div>
         <div id="date-detail-panel" role="tabpanel" aria-labelledby="date-detail-up" tabindex="0">
           <div id="date-table-area" class="table-area" aria-live="polite" aria-busy="true"></div>

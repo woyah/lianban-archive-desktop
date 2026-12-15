@@ -4,6 +4,7 @@ import hashlib
 import json
 import sqlite3
 import unittest
+from unittest.mock import patch
 import setup_shared
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -35,10 +36,13 @@ class DistributionTests(unittest.TestCase):
 
     def test_wheel_paths_cannot_escape_runtime(self):
         destination=ROOT/'.runtime/test-python/Lib/site-packages'
-        for name in ('../file','/absolute','pkg/../../file','C:/file','pkg\\file'):
+        for name in ('../file','/absolute','pkg/../../file','C:/file','pkg\\file','xlrd.data/scripts/../../file'):
             with self.assertRaises(ValueError): setup_shared.wheel_target(name,destination)
         self.assertEqual(setup_shared.wheel_target('package/module.py',destination),destination/'package/module.py')
-        self.assertEqual(setup_shared.wheel_target('xlrd.data/scripts/runxlrd.py',destination),destination.parents[1]/'Scripts/runxlrd.py')
+        runtime=ROOT/'.runtime/test-python'
+        for platform,script_directory in (('win32',runtime/'Scripts'),('darwin',runtime/'bin'),('linux',runtime/'bin')):
+            with self.subTest(platform=platform), patch.object(setup_shared.sys,'platform',platform), patch.object(setup_shared.sys,'prefix',str(runtime)):
+                self.assertEqual(setup_shared.wheel_target('xlrd.data/scripts/runxlrd.py',destination),script_directory/'runxlrd.py')
 
     def test_bundle_integrity(self):
         setup_shared.verify()
