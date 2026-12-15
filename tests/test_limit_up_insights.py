@@ -1,12 +1,15 @@
+from contextlib import closing
 import json
 import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import app
 import database as db
 import intraday
+import intraday_ths
 import limit_up_insights
 
 
@@ -14,7 +17,7 @@ class LimitUpInsightsTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.path = Path(self.temp.name) / "archive.sqlite3"
-        with db.connect(self.path) as conn:
+        with closing(db.connect(self.path)) as conn, conn:
             for day in ("2025-12-01", "2025-12-02", "2025-12-03"):
                 conn.execute("INSERT INTO days(date,status,source,note,count,fetched_at) VALUES (?, 'ok','test','',0,'2025-12-14T00:00:00')", (day,))
             conn.execute("INSERT INTO company_registrations VALUES (?,?,?,?,?,?,?)",
@@ -34,7 +37,7 @@ class LimitUpInsightsTests(unittest.TestCase):
                              (code, province, province, province, "", "test", "2025-12-01T00:00:00"))
                 conn.execute("INSERT INTO events(date,code,name,market,industry,boards,source) VALUES ('2025-12-03',?,?, '沪市主板','测试',?,'test')",
                              (code, "样本" + code, index - 8))
-        with intraday.connect(intraday.store_path(self.path)) as conn:
+        with closing(intraday.connect(intraday.store_path(self.path))) as conn, conn:
             conn.execute("INSERT INTO sector_cache VALUES (?,?)", ("catalog:THS", json.dumps({"rows": [
                 {"code": "THS000001", "name": "机器人概念", "category": "concept"},
                 {"code": "THS000002", "name": "机械设备", "category": "industry"}], "status": "ok"})))
@@ -47,7 +50,7 @@ class LimitUpInsightsTests(unittest.TestCase):
         self.temp.cleanup()
 
     def test_insights_include_per_stock_history_and_regional_daily_series(self):
-        with db.connect(self.path) as conn:
+        with closing(db.connect(self.path)) as conn, conn:
             result = limit_up_insights.view(conn, self.path, "2025-12-03")
         self.assertEqual(result["window_start"], "2025-12-01")
         self.assertEqual(result["window_end"], "2025-12-03")
@@ -67,7 +70,7 @@ class LimitUpInsightsTests(unittest.TestCase):
         self.assertEqual(result["sector_coverage"], "ok")
 
     def test_unregistered_region_is_kept_alongside_all_province_series(self):
-        with db.connect(self.path) as conn:
+        with closing(db.connect(self.path)) as conn, conn:
             conn.execute("INSERT INTO events(date,code,name,market,industry,boards,source) VALUES ('2025-12-03','699999','待补注册地','沪市主板','测试',2,'test')")
             result = limit_up_insights.view(conn, self.path, "2025-12-03")
         missing = next(row for row in result["regions"] if row["name"] == "地区待补充")
@@ -80,12 +83,24 @@ class LimitUpInsightsTests(unittest.TestCase):
         self.assertEqual(result["date"], "2025-12-03")
         self.assertEqual(result["stocks"]["600001"]["max_boards"], 4)
 
-    def test_partial_archive_and_missing_sector_cache_are_explicit(self):
-        with db.connect(self.path) as conn:
-            conn.execute("DELETE FROM days WHERE date='2025-12-01'")
-        with intraday.connect(intraday.store_path(self.path)) as conn:
+    def test_industry_only_cache_uses_bundled_catalog_without_requests(self):
+        industry = next(row for row in intraday_ths.catalog() if row["category"] == "industry")
+        with closing(intraday.connect(intraday.store_path(self.path))) as conn, conn:
             conn.execute("DELETE FROM sector_cache")
-        with db.connect(self.path) as conn:
+            conn.execute("INSERT INTO sector_cache VALUES (?,?)", ("stock-sectors:THS:600001", json.dumps({
+                "parts": {"industry": {"codes": [industry["code"]]}}, "failures": {}})))
+        with patch("requests.get", side_effect=AssertionError("offline trends must not fetch")):
+            result = app.read_api(SimpleNamespace(db_path=self.path), "/api/date/limit-up-insights?date=2025-12-03")
+        shanghai = next(row for row in result["regions"] if row["name"] == "上海")
+        self.assertEqual(shanghai["hot"][1], [{"name": industry["name"], "category": "industry", "count": 1}])
+        self.assertEqual(result["sector_coverage"], "partial")
+
+    def test_partial_archive_and_missing_sector_cache_are_explicit(self):
+        with closing(db.connect(self.path)) as conn, conn:
+            conn.execute("DELETE FROM days WHERE date='2025-12-01'")
+        with closing(intraday.connect(intraday.store_path(self.path))) as conn, conn:
+            conn.execute("DELETE FROM sector_cache")
+        with closing(db.connect(self.path)) as conn, conn:
             result = limit_up_insights.view(conn, self.path, "2025-12-03")
         self.assertFalse(result["archive_complete"])
         self.assertEqual(result["sector_coverage"], "missing")

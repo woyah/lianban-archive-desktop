@@ -38,7 +38,7 @@
     "leader_auctions.py": "0cbee4fd7e1518268aa0c51c4bc6ca5d0929617591421df7a5202798b9c6f551",
     "leader_refresh.py": "b52da61a776fea1538a352e97098abee84859bd81e7cae3572352bb7c3b09efa",
     "limit_down.py": "687c1bcbb356fc94321dd76e54091e03c6bfb623ddebf5f5455f81bf01ae54d1",
-    "limit_up_insights.py": "124ed68e8a08cd3216430020136c0f0f9ad2312417af082db5a4db7572b1b0d4",
+    "limit_up_insights.py": "4f3e5aabc8aebdce0cd772db981ae356211677657b0320cc5222a78c8db4ec39",
     "live_pool.py": "81f1bdcbacd6b4392b32b857af40d426d07b6e115d029f561bcb368073de7d0f",
     "live_update.py": "f482c1ae576bfc2b9ba1e90d8a3aa67603a18c2b8960a0c3a6b3bb5afe368b0e",
     "local_preferences.py": "8e53ffc1abd38667ce49aee1b366d692aad01162f965db488ee8a91eda67e1eb",
@@ -79,7 +79,7 @@
     "web/fonts/SOURCE.md": "59c7342b9060486786ac37f018f9f20d7f6cbf6763aaad1fe439086c02f7503c",
     "web/images/app-icon.png": "7041fb76e76b2b0fb20aa4f5c722d2dda320a5e2352cbae7c9c4cce21aa1fbdc",
     "web/images/title-companions.jpg": "c69048e24698593955967ee22f2982235ee2b0fec1df9c67940f27a34f79dc67",
-    "web/index.html": "27d94f23210637e65f0d485bf810908fb558c9c77ec77b871e615c76ab98eef1",
+    "web/index.html": "9a0f6c18cbd1e99725008eadaf3299f1080f60ec34e09b3f5129db54c2de8ffb",
     "web/intraday-compare.css": "2b58e96b2684a799f6d4cd36198db788de3f59c80beb779826682d02b815ddf4",
     "web/intraday-compare.js": "f0c3984d98522940971b37170c729ef0840078cf2583350c0b6813282de31955",
     "web/personal-preferences.js": "98807772dac5a9389838382dc2387acf152b08a71bbb93bce72ff1d3a3c15852",
@@ -204,7 +204,7 @@
     },
     "web/index.html": {
       "reason": "Private-edition adaptation: remove announcement and inbox controls. Shared v2026.12.15.1: add the independent funds-trend tab, load the bundled ECharts runtime before the main application, and refresh versioned asset keys to the installed build. Local v2026.12.15.2. Restore the auction tab alongside broken-board details and update the asset keys.",
-      "source_sha256": "27d94f23210637e65f0d485bf810908fb558c9c77ec77b871e615c76ab98eef1"
+      "source_sha256": "9a0f6c18cbd1e99725008eadaf3299f1080f60ec34e09b3f5129db54c2de8ffb"
     },
     "web/stock-card-charts.css": {
       "reason": "Add the user-requested stock-card auction/minute chart preview and independent trading-day navigation (2026-12-05); retain explicit missing-auction evidence. Preserve the auction-history chart volume styling already committed in b00e5f7. Shared v2026.12.07.6. Style compact card charts, separate chart tabs, cursor readouts and responsive chart panels. Shared v2026.12.07.7. Include matched auction volume in the chart legend. Shared v2026.12.07.8. Remove the lunch-gap styling.",
@@ -256,8 +256,8 @@
       "source_sha256": "db1351c4abe7b71a84e7c9b3c7f8c44c2fb557ae0fba39c3735a8d39784377d4"
     },
     "limit_up_insights.py": {
-      "reason": "Shared v2026.12.15: return all 34 province-level regions (including zero-activity regions), daily limit-up counts and each region’s maximum event.boards; continue to mark archive coverage and cached THS annotation limits.",
-      "source_sha256": "124ed68e8a08cd3216430020136c0f0f9ad2312417af082db5a4db7572b1b0d4"
+      "reason": "Shared v2026.12.15: return all 34 province-level regions (including zero-activity regions), daily limit-up counts and each region’s maximum event.boards; continue to mark archive coverage and cached THS annotation limits. Use the bundled THS directory to resolve cached membership codes when the live directory is absent, marking partial coverage.",
+      "source_sha256": "4f3e5aabc8aebdce0cd772db981ae356211677657b0320cc5222a78c8db4ec39"
     },
     "web/echarts.min.js": {
       "reason": "Vendor the ECharts 6.0.0 browser runtime for offline regional-chart rendering; preserve upstream Apache-2.0 license notice.",
@@ -276,13 +276,13 @@
       "reason": "Local v2026.12.15.2. Read the selected date’s validated 09:25 matches and coverage from the local cache."
     }
   },
-  "migration_scope": "Local v2026.12.15.2 retains regional flow selection, resolves area and date on both charts, and restores the cached 09:25 auction view.",
+  "migration_scope": "Local v2026.12.15.3 retains regional flow selection, resolves area and date on both charts, and restores the cached 09:25 auction view.",
   "integration": {
     "development_parent": "daf77d6b537bc471732970a0afab849493bb6385",
     "main_parent": "4265bfac0f52a8bdfb6a0aa8cb61895bf87327f0",
-    "version": "2026.12.15.2",
+    "version": "2026.12.15.3",
     "unpublished": true,
     "shareholder_defaults": "Preserve developer defaults and explicit personal selections."
   },
-  "version": "2026.12.15.2"
+  "version": "2026.12.15.3"
 }
