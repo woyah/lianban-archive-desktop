@@ -204,8 +204,10 @@ ORDER BY p.scope, s.holder_key;
 | 表 | 内容 |
 | --- | --- |
 | `sessions` | 个股历史分钟数据，`points_json` 保存分钟点，`previous_close` 是该日参考昨收 |
-| `auction_history` | 历史竞价记录及原始路径 |
-| `auctions` | 竞价过程点位、状态、来源和备注 |
+| `auction_history` | 历史竞价过程、采集状态及原始路径，存在该表时优先读取 |
+| `auctions` | 正式撮合价量、状态、来源和备注 |
+| `auction_one_price_days`, `auction_one_price_coverage` | 按日核验的一字板及候选覆盖状态，地域由主库 `company_registrations.province` 提供 |
+| `auction_one_price_snapshots` | 手动补取成功后保存的开盘竞价快照、来源和抓取时间，按交易日和股票代码关联 |
 | `seven_openings` | 七板扩展的开盘、昨收和收盘 |
 | `seal_times` | 某日封板时间集合 |
 | `broken_pools` | 盘中炸板/回封池 |
@@ -217,6 +219,8 @@ ORDER BY p.scope, s.holder_key;
 | `session_context` | 分时复盘所用的个股上下文 |
 | `attempts` | 未成功获取的尝试和错误；用于解释缺项，不是行情数据 |
 | `seven_minute_revisions` | 分钟数据修订令牌 |
+
+竞价一字卡片采用 09:24:00 至 09:25:00 的最后一笔开盘竞价快照，显示该笔实际时刻。`price`（元）乘同一笔 `unmatched_volume`（股）得到未匹配金额，`unmatched_side` 表示买方、卖方或平衡。09:25 正式撮合价量单独核验，缺少快照时金额留空。网页的补取操作会联网并写入缓存，查询已有档案时只读。
 
 分时点位通常是 JSON：
 

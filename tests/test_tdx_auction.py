@@ -111,7 +111,10 @@ class AuctionProcessTests(unittest.TestCase):
             again = auction_history.collect(self.archive, '2025-12-12', '002298')
         self.assertFalse(again['needs_collection'])
         self.assertEqual(again['points'], result['points'])
-        self.assertEqual(intraday.stock_view(self.archive, '2025-12-12', '002298')['stock']['note'], '保留个人备注')
+        detail = intraday.stock_view(self.archive, '2025-12-12', '002298')
+        self.assertEqual(detail['stock']['note'], '保留个人备注')
+        self.assertEqual(detail['auction']['unmatched'], {
+            'time': '09:25:00', 'price': 10.17, 'side': 'none', 'volume': 0, 'amount': 0})
 
     def test_failed_process_fetch_preserves_evidence_and_cools_down(self):
         import tdx_auction

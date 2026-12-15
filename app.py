@@ -570,7 +570,7 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_ebk_export()
         note_route = path in ("/api/stock-note", "/api/tier-note")
         review_route = path in ("/api/review/plan", "/api/review/outcome", "/api/review/market-context/collect")
-        if not note_route and not review_route and path not in ("/api/stock-tags", "/api/blacklist", "/api/tag-rename", "/api/tag-stocks", "/api/tag-delete", "/api/tag-node", "/api/intraday/collect", "/api/intraday/comparison/collect", "/api/intraday/timeline/times", "/api/intraday/broken-pool", "/api/intraday/closing-speed"):
+        if not note_route and not review_route and path not in ("/api/stock-tags", "/api/blacklist", "/api/tag-rename", "/api/tag-stocks", "/api/tag-delete", "/api/tag-node", "/api/intraday/auction-unmatched", "/api/intraday/collect", "/api/intraday/comparison/collect", "/api/intraday/timeline/times", "/api/intraday/broken-pool", "/api/intraday/closing-speed"):
             return self.reply({"error": "接口不存在"}, 404)
         if getattr(self.server, "read_only", False):
             return self.reply({"error": "公开版本仅供查询"}, 403)
@@ -601,6 +601,10 @@ class Handler(SimpleHTTPRequestHandler):
                                                          force=data.get("force") is True))
             if path == "/api/intraday/closing-speed":
                 return self.reply(self.server.closing_speed_collector.start(valid_day(data.get("date", "")), retry=data.get("retry") is True))
+            if path == "/api/intraday/auction-unmatched":
+                import auction_one_price
+                return self.reply(auction_one_price.collect_unmatched(
+                    self.server.db_path, valid_day(data.get("date", "")), data.get("code", "")))
             if path == "/api/intraday/collect":
                 import intraday_sources
                 return self.reply(intraday_sources.collect_requested(self.server.db_path, valid_day(data.get("date", "")), data.get("code", ""), force=data.get("force") is True))

@@ -1766,7 +1766,15 @@ async function loadDateAuctionOnePrice(day = $("trade-date").value, refresh = fa
   try {
     const data = await request(`/api/date/auction-one-price?date=${encodeURIComponent(day)}`, "date-auction-one-price");
     if (data && data.date !== day) throw new Error("核验日期与所选交易日不一致。");
-    if (data && state.dateAuctionOnePrice === entry && day === $("trade-date").value) entry.data = data;
+    if (data && state.dateAuctionOnePrice === entry && day === $("trade-date").value) {
+      // An earlier read can finish after a manual supplement has already succeeded.
+      const previousQuotes = new Map((entry.data?.rows || []).map(row => [row.code, row.unmatched]));
+      for (const row of data.rows || []) {
+        const previousQuote = previousQuotes.get(row.code);
+        if (previousQuote && !row.unmatched) row.unmatched = previousQuote;
+      }
+      entry.data = data;
+    }
   } catch (error) {
     if (state.dateAuctionOnePrice === entry && day === $("trade-date").value) entry.error = error.message || "竞价一字板数据暂时无法读取。";
   } finally {
@@ -1787,6 +1795,84 @@ function isAuctionOnePriceToday(day, today = state.meta?.live?.today || localISO
   return day === today;
 }
 
+function auctionUnmatchedHTML(quote) {
+  if (!Number.isFinite(quote?.amount) || quote.amount < 0) {
+    const collect = state.meta?.capabilities?.edit_tags === true
+      ? '<button type="button" data-auction-collect title="补取该股所选日的竞价快照">补取</button>' : "";
+    return `<div class="auction-amount-empty"><span>未匹配金额</span><span role="status">暂无数据</span>${collect}</div>`;
+  }
+  const {amount, side, price, volume, time} = quote;
+  const direction = side === "buy" ? "买方" : side === "sell" ? "卖方" : "平衡";
+  const exact = `${numberValue(amount, Number.isInteger(amount) ? 0 : 2)} 元`;
+  const compact = amount >= 1e8 ? `${numberValue(amount / 1e8, 2)} 亿元`
+    : amount >= 1e4 ? `${numberValue(amount / 1e4, 2)} 万元` : exact;
+  const priceDigits = Math.max(2, String(price).split(".")[1]?.length || 0);
+  const formula = `${numberValue(price, priceDigits)} 元 × ${numberValue(volume)} 股 = ${exact}`;
+  return `<details class="auction-amount" data-side="${escapeHTML(side)}"><summary title="${escapeHTML(formula)}"><span class="auction-amount-label">未匹配金额<small>${escapeHTML(time)} 快照</small></span><span class="auction-amount-value"><span>${direction}</span><strong>${escapeHTML(compact)}</strong></span></summary><div class="auction-amount-calculation">${escapeHTML(formula)}</div></details>`;
+}
+
+function auctionCoverageHTML(rows) {
+  const count = rows.filter(row => Number.isFinite(row.unmatched?.amount)).length;
+  const batch = state.dateAuctionOnePrice?.batch;
+  const collect = count < rows.length && state.meta?.capabilities?.edit_tags === true
+    ? `<button type="button" data-auction-batch${batch ? " disabled" : ""}>${batch ? "正在补取…" : "补取当日缺失"}</button>` : "";
+  return `<span role="status">金额已取 ${count} / ${rows.length}</span>${collect}`;
+}
+
+function refreshAuctionCoverage(entry) {
+  if (entry !== state.dateAuctionOnePrice) return;
+  const area = $("date-table-area").querySelector("[data-auction-coverage]");
+  if (area) area.innerHTML = auctionCoverageHTML(entry.data.rows);
+}
+
+async function collectMissingAuctionAmounts() {
+  const entry = state.dateAuctionOnePrice;
+  if (!entry?.data?.rows?.length || entry.batch || !state.meta?.capabilities?.edit_tags) return;
+  entry.batch = true;
+  refreshAuctionCoverage(entry);
+  try {
+    // One stock at a time. A chart load or a single-card request can fill a queued row.
+    for (const {code} of entry.data.rows) {
+      if (state.dateAuctionOnePrice !== entry || entry.day !== $("trade-date").value || state.dateDetail !== "auction-one-price" || state.tab !== "date") break;
+      const button = $("date-table-area").querySelector(`[data-auction-unmatched="${CSS.escape(code)}"] [data-auction-collect]`);
+      if (button && !button.disabled) await collectAuctionUnmatched(button);
+    }
+  } finally {
+    entry.batch = false;
+    refreshAuctionCoverage(entry);
+  }
+}
+
+function updateAuctionUnmatched(day, code, quote) {
+  const entry = state.dateAuctionOnePrice;
+  if (!Number.isFinite(quote?.amount) || entry?.day !== day || $("trade-date").value !== day) return;
+  const row = entry.data?.rows?.find(item => item.code === code);
+  if (!row || row.unmatched && row.unmatched.time >= quote.time) return;
+  row.unmatched = quote;
+  const target = $("date-table-area").querySelector(`[data-auction-unmatched="${CSS.escape(code)}"]`);
+  if (target) target.innerHTML = auctionUnmatchedHTML(quote);
+  refreshAuctionCoverage(entry);
+}
+
+async function collectAuctionUnmatched(button) {
+  const day = $("trade-date").value, card = button.closest("[data-auction-unmatched]");
+  const code = card.dataset.auctionUnmatched, status = card.querySelector('[role="status"]');
+  button.disabled = true;
+  status.textContent = "补取中…";
+  try {
+    const data = await request("/api/intraday/auction-unmatched", `auction-unmatched-${day}-${code}`, {
+      method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({date: day, code})
+    });
+    if (data?.date !== day || data.code !== code || !data.unmatched) throw new Error("未取得该股当日的有效快照");
+    updateAuctionUnmatched(day, code, data.unmatched);
+  } catch (error) {
+    status.textContent = "暂无数据";
+    button.textContent = "重试";
+    button.title = error.message || "快照补取失败";
+    button.disabled = false;
+  }
+}
+
 function renderAuctionOnePrice(data, day, error = "", today = state.meta?.live?.today || localISODate()) {
   if (error && !data) return emptyHTML("竞价一字板数据读取失败", error, "calendar");
   const rows = data?.rows || [];
@@ -1804,10 +1890,10 @@ function renderAuctionOnePrice(data, day, error = "", today = state.meta?.live?.
   } else {
     const cards = rows.map(row => {
       const brokenFeedback = row.broken_time ? `盘中炸板 · ${escapeHTML(row.broken_time)}` : "炸板反馈未记录";
-      const details = `<div class="auction-one-price-details"><span>09:25 撮合 ${escapeHTML(numberValue(row.match_price, 2))}</span><span>撮合量 ${escapeHTML(numberValue(row.match_volume))}</span><span>${!(row.boards > 0) ? "板数待确认" : `${escapeHTML(numberValue(row.boards))} 板`}</span><span>${brokenFeedback}</span></div>`;
+      const details = `<div data-auction-unmatched="${escapeHTML(row.code)}">${auctionUnmatchedHTML(row.unmatched)}</div><div class="auction-one-price-details"><span>09:25 撮合 ${escapeHTML(numberValue(row.match_price, 2))}</span><span>撮合量 ${escapeHTML(numberValue(row.match_volume))} 股</span><span>${!(row.boards > 0) ? "板数待确认" : `${escapeHTML(numberValue(row.boards))} 板`}</span><span>${brokenFeedback}</span></div>`;
       return renderStockCard({...row, archived: true}, {detailDate: day, highlightLatest: false, showFirstTime: false, ladder: true, leaderDetail: details});
     }).join("");
-    content = `<div class="daily-ladder"><div class="daily-ladder-summary"><span>${escapeHTML(day)} · 竞价一字板 · <strong>${numberValue(rows.length)}</strong> 只</span></div><section class="daily-ladder-tier" aria-label="竞价一字板"><header class="daily-ladder-tier-heading"><h3>09:25 正式撮合价等于当日涨停价</h3></header><ul class="daily-ladder-stocks">${cards}</ul></section></div>`;
+    content = `<div class="daily-ladder"><div class="daily-ladder-summary"><span>${escapeHTML(day)} · 竞价一字板 · <strong>${numberValue(rows.length)}</strong> 只</span></div><section aria-label="竞价一字板"><header class="auction-heading"><h3>09:25 正式撮合价等于当日涨停价</h3><span class="auction-price-basis">未匹配金额取 09:24 至 09:25 的最后一笔快照，点击金额可查看计算明细</span><div data-auction-coverage>${auctionCoverageHTML(rows)}</div></header><ul class="daily-ladder-stocks">${cards}</ul></section></div>`;
   }
   const coverage = data?.coverage || {};
   const details = [
@@ -1972,7 +2058,9 @@ function renderDateAuctionPanel() {
   cover.title = "09:25 正式集合竞价撮合价等于当日涨停价，虚拟竞价快照不计入。";
   cover.classList.toggle("warning", Boolean(entry?.error || data && data.status !== "complete"));
   updateIndustryNavigation();
-  if (typeof StockCardCharts !== "undefined") StockCardCharts.mount(area, day, data?.rows || [], requestMinuteData, state.meta?.minute_dates || []);
+  if (typeof StockCardCharts !== "undefined") StockCardCharts.mount(area, day, data?.rows || [], requestMinuteData, state.meta?.minute_dates || [], detail => {
+    updateAuctionUnmatched(detail.date, detail.stock.code, detail.auction?.unmatched);
+  });
   if (data?.rows?.length) void loadDailyLadderIndustries(area);
 }
 
@@ -7200,6 +7288,9 @@ for (const [param, field, id] of STOCK_FILTERS) {
   });
 }
 $("date-table-area").addEventListener("click", event => {
+  if (event.target.closest("[data-auction-batch]")) { void collectMissingAuctionAmounts(); return; }
+  const collect = event.target.closest("[data-auction-collect]");
+  if (collect) { void collectAuctionUnmatched(collect); return; }
   if (event.target.closest("[data-flow-retry]")) {
     void loadLimitUpInsights($("trade-date").value, true);
     $("date-table-area").setAttribute("aria-busy", "true");

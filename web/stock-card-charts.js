@@ -297,7 +297,7 @@
   if (typeof module === "object" && module.exports) module.exports = {chartHTML, chartSamples, chartPlot, createLoader, adjacentDay, auctionHoverPoint};
   if (!root.document) return;
 
-  let loader, container, chartObserver, selectedDay = "", revision = 0, calendar = [], dialogState = null;
+  let loader, container, chartObserver, onLoaded, selectedDay = "", revision = 0, calendar = [], dialogState = null;
   const loaded = new WeakMap(), chartRows = new WeakMap();
   const heading = (row, day) => `<div class="card-chart-heading"><span>竞价＋分时</span><time>${escape(day)}</time></div><div class="card-chart-dates"><button type="button" data-card-chart-step="-1"${adjacentDay(calendar, day, -1) ? "" : " disabled"} aria-label="查看${escape(row.name)}前一交易日的竞价分时">‹ 前一日</button><button type="button" data-card-chart-step="1"${adjacentDay(calendar, day, 1) ? "" : " disabled"} aria-label="查看${escape(row.name)}后一交易日的竞价分时">后一日 ›</button></div>`;
   const placeholder = (row, day) => `${heading(row, day)}<button type="button" class="card-chart-open" aria-label="加载${escape(row.name)}的竞价与分时"><span class="card-chart-empty">正在读取竞价与分时…</span></button>`;
@@ -325,6 +325,7 @@
       if (!current()) return;
       if (!data) throw new Error("读取已中断，请重试");
       loaded.set(node, {data});
+      if (day === selectedDay) onLoaded?.(data);
       node.innerHTML = `${heading(row, day)}<button type="button" class="card-chart-open" aria-label="放大${escape(row.name)}在${escape(day)}的竞价与分时" title="点击放大">${chartHTML(data)}</button><div class="card-chart-actions"><span>点开查看竞价与全天分时</span><button type="button" data-card-chart-retry aria-label="重新获取${escape(row.name)}的分时">刷新</button></div>`;
     } catch (error) {
       if (!current()) return;
@@ -585,8 +586,9 @@
       }
     },
     openDetail,
-    mount(area, day, rows, load, dates = []) {
+    mount(area, day, rows, load, dates = [], onData = null) {
       revision++; container = area;
+      onLoaded = onData;
       selectDate(day, load, dates);
       chartObserver?.disconnect();
       chartObserver = null;

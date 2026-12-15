@@ -5,8 +5,11 @@ from contextlib import closing
 from datetime import date
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 import json
+from pathlib import Path
+import re
 import sqlite3
 
+import database as db
 import intraday
 
 START_DATE = "2025-12-01"
@@ -165,6 +168,97 @@ def save_day(conn, day, rows, coverage):
          str(coverage.get("note") or "")[:500], stamp))
 
 
+def unmatched_snapshot(history, day, code):
+    """Use the last opening snapshot in the final minute, priced in yuan per share."""
+    if (not isinstance(history, dict) or history.get('date') != day or history.get('code') != code
+            or history.get('opening_complete') is False or history.get('unmatched_available') is False
+            or not isinstance(history.get('points'), list)):
+        return None
+    latest = None
+    for point in history['points']:
+        if not isinstance(point, dict):
+            continue
+        clock = point.get('time')
+        if not isinstance(clock, str) or not re.fullmatch(r'09:(?:24:[0-5][0-9]|25:00)', clock):
+            continue
+        # A separately retained formal trade does not replace the last quote.
+        if (clock == '09:25:00' and point.get('kind') != 'indicative'
+                and 'unmatched_volume' not in point and 'unmatched_side' not in point):
+            continue
+        if latest is None or clock >= latest['time']:
+            latest = point
+    if latest is None or latest.get('date', day) != day or latest.get('code', code) != code:
+        return None
+    price = _decimal(latest.get('price'))
+    volume, side = latest.get('unmatched_volume'), latest.get('unmatched_side')
+    if (price is None or price > 1_000_000 or type(volume) not in (int, float)
+            or not 0 <= volume <= 10**13 or int(volume) != volume
+            or side not in ('buy', 'sell', 'none') or (side == 'none') != (volume == 0)):
+        return None
+    amount = (price * int(volume)).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+    return {'time': latest['time'], 'price': float(price), 'volume': int(volume), 'side': side, 'amount': float(amount)}
+
+
+def _provinces(archive_path, rows):
+    path = Path(archive_path).resolve()
+    if not rows or not path.is_file():
+        return {}
+    with closing(sqlite3.connect(path.as_uri() + '?mode=ro', uri=True)) as conn:
+        if not conn.execute("SELECT 1 FROM sqlite_master WHERE name='company_registrations'").fetchone():
+            return {}
+        codes = [row['code'] for row in rows]
+        placeholders = ','.join('?' for _ in codes)
+        return dict(conn.execute(f'SELECT code,province FROM company_registrations WHERE code IN ({placeholders})', codes))
+
+
+def _snapshots(conn, tables, day):
+    snapshots = {}
+    for table in ('auction_history', 'auction_one_price_snapshots'):
+        if table not in tables:
+            continue
+        for code, payload in conn.execute(
+                f'SELECT code,payload_json FROM {table} JOIN auction_one_price_days USING(date,code) WHERE date=?', (day,)):
+            if code in snapshots:
+                continue
+            try:
+                snapshot = unmatched_snapshot(json.loads(payload), day, code)
+            except (ValueError, TypeError, RecursionError):
+                continue
+            if snapshot:
+                snapshots[code] = snapshot
+    return snapshots
+
+
+def collect_unmatched(archive_path, day, code):
+    """Supplement a confirmed card without replacing imported history or formal trades."""
+    import tdx_auction
+
+    _validate_supported_day(day)
+    if not isinstance(code, str) or not re.fullmatch('[0-9]{6}', code):
+        raise ValueError('竞价股票代码无效')
+    row = next((row for row in view_day(archive_path, day)['rows'] if row['code'] == code), None)
+    if row is None:
+        raise ValueError('该股票没有所选日的竞价一字记录')
+    result = {'date': day, 'code': code, 'unmatched': row['unmatched']}
+    if result['unmatched']:
+        return result
+    exchange = 'sh' if code.startswith('6') else 'bj' if code.startswith(('4', '8', '92')) else 'sz'
+    evidence = tdx_auction.history(exchange + code, day)
+    snapshot = unmatched_snapshot(evidence, day, code)
+    if not snapshot:
+        raise ValueError('未取得该股当天竞价最后一分钟的有效未匹配快照')
+    # Store only the dated public quote. Full stock-chart history takes precedence.
+    payload = {'date': day, 'code': code, 'points': [{'time': snapshot['time'], 'price': snapshot['price'],
+               'unmatched_volume': snapshot['volume'], 'unmatched_side': snapshot['side'], 'kind': 'indicative'}]}
+    with closing(sqlite3.connect(intraday.store_path(archive_path), timeout=10)) as conn, conn:
+        conn.execute('''CREATE TABLE IF NOT EXISTS auction_one_price_snapshots (
+            date TEXT NOT NULL, code TEXT NOT NULL, payload_json TEXT NOT NULL,
+            source TEXT NOT NULL, fetched_at TEXT NOT NULL, PRIMARY KEY(date,code))''')
+        conn.execute('INSERT OR REPLACE INTO auction_one_price_snapshots VALUES (?,?,?,?,?)',
+                     (day, code, json.dumps(payload), tdx_auction.SOURCE, db.now_iso()))
+    return {**result, 'unmatched': snapshot}
+
+
 def view_day(archive_path, day):
     intraday.validate_day(day)
     path = intraday.store_path(archive_path)
@@ -186,6 +280,11 @@ def view_day(archive_path, day):
         rows = [dict(row) for row in conn.execute(
             "SELECT date,code,name,boards,match_price,match_volume,broken_time,source "
             "FROM auction_one_price_days WHERE date=? ORDER BY boards DESC,code", (day,))]
+        snapshots = _snapshots(conn, tables, day) if rows else {}
+    provinces = _provinces(archive_path, rows)
+    for row in rows:
+        row.update(registered_province=provinces.get(row['code']), initials=db.stock_initials(row['name']),
+                   unmatched=snapshots.get(row['code']))
     return {"date": day, "rows": rows, "status": coverage["status"],
             "available_through": available_through,
             "coverage": {key: coverage[key] for key in coverage.keys()},

@@ -10,7 +10,7 @@ const context = vm.createContext({
   escapeHTML: value => String(value ?? "").replace(/[&<>"']/g, char => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[char])),
   emptyHTML: (title, note) => `<div class="empty-state"><h4>${title}</h4><p>${note}</p></div>`,
   renderStockCard: (row, options) => `<article data-code="${row.code}"><a data-stock-detail-link href="${options.detailDate}?${row.code}">${row.name}</a>${options.leaderDetail}</article>`,
-  numberValue: value => value == null ? "—" : String(value)
+  numberValue: (value, digits = 0) => value == null ? "—" : Number(value).toFixed(digits)
 });
 vm.runInContext(source.slice(source.indexOf("function localISODate"), source.indexOf("function dateDownOverviewCount")), context);
 
@@ -24,6 +24,18 @@ const row = {code: "600000", name: "浦发银行", match_price: 10, match_volume
 const complete = context.renderAuctionOnePrice({status: "complete", rows: [row], source: "通达信历史成交", note: "核验完成", available_through: "2026-12-09", coverage: {checked_count: 18, candidate_count: 18, accepted_count: 1}}, "2026-12-10");
 for (const value of ["600000", "浦发银行", "10", "12000", "2", "盘中炸板", "通达信历史成交", "核验完成", "数据截至 2026-12-09", "已核验候选 18 / 18", "确认一字板 1"]) assert.ok(complete.includes(value), `complete card/footer includes ${value}`);
 assert.match(complete, /data-stock-detail-link/);
+assert.match(complete, /未匹配金额.*暂无数据/);
+assert.doesNotMatch(complete, /data-auction-collect/);
+assert.match(complete, /金额已取 0 \/ 1/);
+const quote = {time: '09:24:57', side: 'buy', price: 12.34, volume: 10000000, amount: 123400000};
+const withQuote = context.auctionUnmatchedHTML(quote);
+for (const value of ['未匹配金额', '买方', '09:24:57', '快照', '1.23 亿', '123400000', '10000000 股', '12.34 元']) assert.ok(withQuote.includes(value), value);
+assert.match(context.auctionUnmatchedHTML({...quote, side: 'sell', volume: 10000, amount: 123400}), /卖方.*12\.34 万/);
+assert.match(context.auctionUnmatchedHTML({...quote, side: 'none', volume: 0, amount: 0}), /0 元/);
+assert.match(context.auctionUnmatchedHTML({...quote, amount: null}), /暂无数据/);
+context.state.meta.capabilities = {edit_tags: true};
+assert.match(context.auctionUnmatchedHTML(null), /data-auction-collect/);
+assert.match(context.auctionCoverageHTML([row, {...row, unmatched:quote}]), /金额已取 1 \/ 2.*data-auction-batch/);
 const withoutBrokenFeedback = context.renderAuctionOnePrice({status: "complete", rows: [{...row, broken_time: null}], source: "通达信历史成交", note: "核验完成"}, "2026-12-10");
 assert.match(withoutBrokenFeedback, /炸板反馈待核验|炸板反馈未记录/);
 assert.doesNotMatch(withoutBrokenFeedback, /盘中未炸板/);
