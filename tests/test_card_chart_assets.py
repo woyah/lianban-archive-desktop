@@ -7,7 +7,7 @@ import app
 
 class CardChartAssetsTests(unittest.TestCase):
     def test_chart_resources_are_served_by_the_application(self):
-        for filename in ("stock-card-charts.js", "stock-card-charts.css"):
+        for filename in ("stock-card-charts.js", "stock-card-charts.css", "echarts.min.js"):
             with self.subTest(filename=filename):
                 handler = object.__new__(app.LocalHandler)
                 handler.path = "/" + filename + "?v=20261205"

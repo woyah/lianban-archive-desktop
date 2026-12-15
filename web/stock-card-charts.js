@@ -576,8 +576,13 @@
   }
 
   root.StockCardCharts = {
-    preload(day, _rows, load, dates = []) {
+    preload(day, rows, load, dates = []) {
       selectDate(day, load, dates);
+      if (!day || typeof root.IntersectionObserver === "function") return;
+      // Match mount's eager fallback on older WebViews. The loader deduplicates by date and code.
+      for (const row of rows || []) {
+        if (row.code && !row.suspended) void loader.get(row.code, false, row.date || day).catch(() => {});
+      }
     },
     openDetail,
     mount(area, day, rows, load, dates = []) {

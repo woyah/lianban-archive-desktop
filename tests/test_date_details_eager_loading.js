@@ -25,6 +25,8 @@ const context = vm.createContext({
   loadDateDown(query) { requests.push("down"); },
   loadRegionalLeaders() { requests.push("region"); },
   loadDateBroken(query) { requests.push(`broken:${query}`); },
+  loadDateAuctionOnePrice(day) { requests.push(`auction:${day}`); },
+  renderDateDetails() {},
   requestDateWithNotes() { requests.push("up"); return Promise.resolve(null); },
   getDateQuery: () => "date=2026-12-11",
   loadingHTML: () => "正在加载",
@@ -32,22 +34,22 @@ const context = vm.createContext({
 });
 
 const detailStart = source.indexOf("function loadSelectedDateDetail()");
-const detailEnd = source.indexOf("function dateDownOverviewCount", detailStart);
+const detailEnd = source.indexOf("async function loadDateAuctionOnePrice", detailStart);
 vm.runInContext(source.slice(detailStart, detailEnd), context);
 const dateStart = source.indexOf("async function loadDate(");
 const dateEnd = source.indexOf("function applySavedTierNote", dateStart);
 vm.runInContext(source.slice(dateStart, dateEnd), context);
 
 (async () => {
-  for (const detail of ["up", "down", "region", "broken"]) {
+  for (const detail of ["up", "down", "region", "flow", "broken", "auction-one-price"]) {
     requests.length = 0;
     context.state.dateDetail = detail;
     await context.loadDate();
     assert.deepEqual(requests, [
-      "charts:2026-12-11:0", "down", "region", "broken:date=2026-12-11", "up",
+      "charts:2026-12-11:0", "down", "region", "broken:date=2026-12-11", "auction:2026-12-11", "up",
     ], `selecting a date loads every data group when ${detail} is active`);
   }
-  console.log("Selecting a date starts all four detail data requests regardless of the active detail tab.");
+  console.log("Selecting a date starts all five daily data requests regardless of the active detail tab.");
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;

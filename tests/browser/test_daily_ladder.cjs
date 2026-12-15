@@ -39,9 +39,9 @@ const brokenRows=[{date:'2026-12-04',code:'000007',name:'炸板样本',market:'�
         else if(url.pathname==='/api/date') payload=data;
         else if(url.pathname==='/api/date/limit-up-insights') payload={date:data.date,window_start:'2025-12-01',window_end:data.date,
           days:['2026-12-03','2026-12-04'],stocks:Object.fromEntries([...rows,suspended].map((row,index)=>[row.code,{count:index+1,max_boards:Math.max(1,row.boards||1),complete:true}])),
-          regions:[{name:'广西',counts:[1,3],heights:[1,5],hot:[[],[{name:'机器人概念',category:'concept',count:2}]]},
-            {name:'广东',counts:[2,1],heights:[2,3],hot:[[],[{name:'电力设备',category:'industry',count:1}]]},
-            ...Array.from({length:32},(_,index)=>({name:`地区${index+1}`,counts:[index,index+1],heights:[index%4,index%4+1],hot:[[],[]]}))],
+          regions:[{name:'广东',counts:[2,1],heights:[2,3],hot:[[],[{name:'电力设备',category:'industry',count:1}]]},
+            {name:'广西',counts:[1,3],heights:[1,5],hot:[[],[{name:'机器人概念',category:'concept',count:2}]]},
+            ...Array.from({length:32},(_,index)=>({name:`地区${index+1}`,counts:[index+5,index+6],heights:[index%2+6,index%3+6],hot:[[],[]]}))],
           archive_complete:true,sector_coverage:'ok',sector_note:'test'};
         else if(url.pathname==='/api/date/stock-industries') payload={industries:Object.fromEntries([...rows,suspended].map(row=>[row.code,{names:row.code==='000001'?['电力设备','机器人概念','人工智能']:row.code==='000002'?['光伏']:row.code==='000003'?['电力设备','光伏']:row.code==='000005'?['化学制药']:row.code==='000006'?['电力设备','人工智能']:['测试行业'],stale:false}]))};
         else if(url.pathname==='/api/regional-leaders') {
@@ -54,6 +54,7 @@ const brokenRows=[{date:'2026-12-04',code:'000007',name:'炸板样本',market:'�
             history:groups.map(group=>({...group,rows:group.rows.map(row=>({...row,date:'2026-11-20'}))})),
             current:groups.map(group=>({...group,rows:group.rows.map(row=>({...row,date:day}))}))};
         }
+        else if(url.pathname==='/api/date/auction-one-price') payload={date:data.date,status:'complete',rows:[{date:data.date,code:'000001',name:'华阳国际',boards:5,match_price:10,match_volume:12000,broken_time:null,source:'通达信历史成交'}],source:'通达信历史成交',note:'核验完成',available_through:data.date,coverage:{checked_count:5,candidate_count:5,accepted_count:1,missing_count:0}};
         else if(url.pathname==='/api/date/limit-down') payload={date:data.date,data_status:'ok',stats:{total:0},rows:[]};
         else if(url.pathname==='/api/intraday/broken-pool') {brokenPoolRequests++;payload={date:data.date,broken_pool:{needs_collection:false,source:'炸板池',fetched_at:'2026-12-04T15:10:00+08:00'},rows:brokenRows};}
         else if(url.pathname==='/api/review') payload={date:url.searchParams.get('date'),market_context:{},editable:false};
@@ -89,9 +90,8 @@ const brokenRows=[{date:'2026-12-04',code:'000007',name:'炸板样本',market:'�
     assert.equal(await page.locator('.daily-ladder-stock').count(),0,'funds trend has its own detail tab');
     const flowState=await page.locator('.regional-flow-chart[data-regional-metric="counts"]').evaluate(node=>{
       const chart=echarts.getInstanceByDom(node);
-      const pixel=chart.convertToPixel({seriesIndex:0},[1,3]);
       const option=chart.getOption();
-      return {echarts:echarts.version,renderer:chart.getZr().painter.getType(),width:node.clientWidth,height:node.clientHeight,pixel,
+      return {echarts:echarts.version,renderer:chart.getZr().painter.getType(),width:node.clientWidth,height:node.clientHeight,
         series:option.series.length,dataZoom:option.dataZoom.map(item=>item.type)};
     });
     assert.match(flowState.echarts,/^6\./,'the pinned local ECharts build is loaded');
@@ -122,24 +122,44 @@ const brokenRows=[{date:'2026-12-04',code:'000007',name:'炸板样本',market:'�
     await page.locator('[data-flow-region-choice][value="广西"]').check();
     await page.waitForFunction(()=>echarts.getInstanceByDom(document.querySelector('.regional-flow-chart[data-regional-metric="heights"]')).getOption().legend[0].selected['广西']===true);
     assert.equal(await page.locator('[data-flow-region-count]').textContent(),'6 / 34 个','searchable custom selection adds a province');
+    await page.locator('#date-detail-up').click();
+    await page.locator('#date-detail-flow').click();
+    await page.waitForFunction(()=>document.querySelectorAll('.regional-flow-chart').length===2);
+    assert.equal(await page.locator('[data-flow-region-count]').textContent(),'6 / 34 个','a normal detail-tab rerender preserves the user’s region selection instead of resetting to top five');
+    await page.locator('[data-flow-region-picker] > summary').click();
     await page.evaluate(()=>echarts.getInstanceByDom(document.querySelector('.regional-flow-chart[data-regional-metric="counts"]')).dispatchAction({type:'legendToggleSelect',name:'广西'}));
     await page.waitForFunction(()=>document.querySelector('[data-flow-region-choice][value="广西"]').checked===false);
     assert.equal(await page.locator('[data-flow-region-count]').textContent(),'5 / 34 个','legend selection is synchronized back to the filter');
     await page.locator('[data-flow-preset="all"]').click();
     await page.waitForFunction(()=>echarts.getInstanceByDom(document.querySelector('.regional-flow-chart[data-regional-metric="counts"]')).getOption().legend[0].data.length===34);
+    await page.locator('[data-flow-region-picker] > summary').click();
     await page.evaluate(()=>{const chart=echarts.getInstanceByDom(document.querySelector('.regional-flow-chart[data-regional-metric="counts"]'));chart.dispatchAction({type:'dataZoom',dataZoomIndex:1,start:0,end:55});});
     await page.waitForFunction(()=>echarts.getInstanceByDom(document.querySelector('.regional-flow-chart[data-regional-metric="counts"]')).getOption().dataZoom[1].end<=55);
     await page.evaluate(()=>{const chart=echarts.getInstanceByDom(document.querySelector('.regional-flow-chart[data-regional-metric="counts"]'));chart.dispatchAction({type:'dataZoom',dataZoomIndex:1,start:0,end:100});});
-    await page.locator('.regional-flow-chart[data-regional-metric="counts"]').hover({position:{x:flowState.pixel[0],y:flowState.pixel[1]}});
-    await page.waitForFunction(()=>document.querySelector('[data-flow-detail="counts"]').textContent.includes('机器人概念'));
-    assert.match(await page.locator('[data-flow-detail="counts"]').textContent(),/3 只涨停/);
+    const hoverTrend=async(metric,region,dayIndex,offsetX=0,offsetY=0)=>{
+      const plot=page.locator(`.regional-flow-chart[data-regional-metric="${metric}"]`);
+      const [x,y]=await plot.evaluate((node,{region,dayIndex})=>{
+        const chart=echarts.getInstanceByDom(node),series=chart.getOption().series.find(item=>item.name===region);
+        return chart.convertToPixel({gridIndex:0},[dayIndex,series.data[dayIndex]]);
+      },{region,dayIndex});
+      await plot.hover({position:{x:x+offsetX,y:y+offsetY}});
+      const text=await page.locator(`[data-flow-detail="${metric}"]`).textContent();
+      assert.ok(text.includes(`· ${region}`),`${metric} detail should follow ${region}, got ${text}`);
+      return text;
+    };
+    const countDetail=await hoverTrend('counts','广西',1,-12);
+    assert.match(countDetail,/3 只涨停/);
+    assert.match(countDetail,/机器人概念/,'hovering a regional series annotates its most active cached THS concept');
     await page.waitForFunction(()=>document.querySelector('.regional-flow-chart[data-regional-metric="counts"] .regional-flow-tooltip')?.textContent.includes('个活跃地域'));
-    assert.match(await page.locator('[data-flow-detail="counts"]').textContent(),/机器人概念/,'hovering a regional series annotates its most active cached THS concept');
     await page.locator('.regional-flow').screenshot({path:path.join(output,'lianban-regional-flow-desktop.png')});
-    const heightPixel=await page.locator('.regional-flow-chart[data-regional-metric="heights"]').evaluate(node=>echarts.getInstanceByDom(node).convertToPixel({seriesIndex:0},[1,5]));
-    await page.locator('.regional-flow-chart[data-regional-metric="heights"]').hover({position:{x:heightPixel[0],y:heightPixel[1]}});
-    await page.waitForFunction(()=>document.querySelector('[data-flow-detail="heights"]').textContent.includes('5 板'));
-    assert.match(await page.locator('[data-flow-detail="heights"]').textContent(),/机器人概念/,'the height chart hover also shows its date-specific cached THS hotspot');
+    assert.match(await hoverTrend('counts','广东',1,-12),/1 只涨停.*电力设备/);
+    assert.match(await hoverTrend('counts','广西',1),/机器人概念/);
+    assert.match(await hoverTrend('heights','广西',1),/5 板.*机器人概念/);
+    assert.match(await hoverTrend('heights','广东',1),/3 板.*电力设备/);
+    assert.match(await hoverTrend('heights','广西',0,45),/2026-12-03.*1 板/);
+    await page.evaluate(()=>loadDate({quiet:true}));
+    assert.equal(await page.locator('[data-flow-preset="all"]').getAttribute('aria-pressed'),'true','quiet refresh keeps all regions selected');
+    assert.match(await page.locator('[data-flow-detail="heights"]').textContent(),/2026-12-03 · 广西/,'quiet refresh preserves the inspected day and region');
     await page.locator('.regional-flow-chart[data-regional-metric="counts"]').focus();
     await page.keyboard.press('ArrowLeft');
     await page.waitForFunction(()=>document.querySelector('[data-flow-detail="counts"]').textContent.includes('2026-12-03'),'the ECharts chart supports keyboard day navigation');
@@ -149,13 +169,16 @@ const brokenRows=[{date:'2026-12-04',code:'000007',name:'炸板样本',market:'�
     });
     await page.setViewportSize({width:390,height:844});
     await page.waitForFunction(()=>{const node=document.querySelector('.regional-flow-chart[data-regional-metric="counts"]');return node&&echarts.getInstanceByDom(node).getWidth()===node.clientWidth;});
-    const mobilePixel=await page.locator('.regional-flow-chart[data-regional-metric="counts"]').evaluate(node=>echarts.getInstanceByDom(node).convertToPixel({seriesIndex:0},[1,3]));
-    await page.locator('.regional-flow-chart[data-regional-metric="counts"]').hover({position:{x:mobilePixel[0],y:mobilePixel[1]}});
+    await hoverTrend('counts','广西',1,-2);
     await page.waitForFunction(()=>document.querySelector('.regional-flow-chart[data-regional-metric="counts"] .regional-flow-tooltip')?.textContent.includes('个活跃地域'));
     const mobileFlow=await page.locator('.regional-flow').evaluate(node=>({width:node.clientWidth,scroll:node.scrollWidth,chartWidths:[...node.querySelectorAll('.regional-flow-chart')].map(plot=>({client:plot.clientWidth,echarts:echarts.getInstanceByDom(plot).getWidth()})),plotWidth:node.querySelector('.regional-flow-chart').clientWidth,offenders:[...node.querySelectorAll('*')].map(el=>({name:el.tagName+'.'+el.className,rect:Math.round(el.getBoundingClientRect().right-node.getBoundingClientRect().left),width:Math.round(el.getBoundingClientRect().width),position:getComputedStyle(el).position,display:getComputedStyle(el).display})).filter(el=>el.rect>node.clientWidth+1).slice(0,8)}));
     assert.ok(mobileFlow.chartWidths.length===2&&mobileFlow.chartWidths.every(chart=>chart.client>0&&chart.echarts<=chart.client)&&mobileFlow.scroll<=mobileFlow.width+1,`both mobile ECharts plots fit their containers: ${JSON.stringify(mobileFlow)}`);
     await page.locator('.regional-flow').screenshot({path:path.join(output,'lianban-regional-flow-mobile.png')});
     await page.setViewportSize({width:1440,height:1100});
+    await page.locator('#date-detail-auction-one-price').click();
+    await page.waitForSelector('.auction-one-price-view');
+    assert.equal(await page.locator('#date-result-count-auction-one-price').textContent(),'1','the restored auction one-price tab displays the verified record count');
+    assert.match(await page.locator('.auction-one-price-view').textContent(),/华阳国际.*09:25 撮合 10\.00.*撮合量 12,000/);
     await page.locator('#date-detail-up').click();
     await page.waitForSelector('.daily-ladder-stock');
     assert.deepEqual(await page.evaluate(()=>window.__regionalTrendCharts.map(chart=>chart.isDisposed())),[true,true],'switching tabs disposes both ECharts instances and their resize observers');

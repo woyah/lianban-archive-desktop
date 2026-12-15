@@ -234,7 +234,9 @@ def read_api(server, path):
     if parsed.path == "/api/date/limit-up-insights":
         import limit_up_insights
         day = valid_day(arg("date"))
-        with closing(db.connect(server.db_path)) as conn:
+        uri = Path(server.db_path).resolve().as_uri() + "?mode=ro"
+        with closing(sqlite3.connect(uri, uri=True, timeout=5)) as conn:
+            conn.row_factory = sqlite3.Row
             return limit_up_insights.view(conn, server.db_path, day)
     if parsed.path == "/api/date/stock-industries":
         import intraday_sectors

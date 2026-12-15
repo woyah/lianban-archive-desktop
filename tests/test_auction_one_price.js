@@ -46,6 +46,8 @@ assert.equal(context.dateAuctionOnePriceCount({status: "complete", rows: [row]})
 assert.equal(context.dateAuctionOnePriceCount({status: "partial", rows: [row, row]}), "2");
 assert.equal(context.dateAuctionOnePriceCount({status: "pending", rows: []}), "—");
 assert.equal(context.dateAuctionOnePriceCount({status: "missing", rows: []}), "—");
+assert.equal(context.dateAuctionOnePriceCount({status: "partial", rows: []}), "—");
+assert.equal(context.dateAuctionOnePriceCount({status: "complete", rows: []}), "0");
 
 const dateRefreshContext = vm.createContext({
   state: {dateDetail: "auction-one-price", dateAuctionOnePrice: {day: "2026-12-10", data: {status: "complete", rows: [{code: "600001"}]}}},
@@ -62,7 +64,7 @@ vm.runInContext(source.slice(source.indexOf("function currentDateBroken"), sourc
 const selectedDateRefresh = dateRefreshContext.loadDateAuctionOnePrice();
 
 const handlers = new Map();
-const tabNames = ["up", "region", "down", "broken", "auction-one-price"];
+const tabNames = [...markup.matchAll(/data-date-detail="([^"]+)"/g)].map(match => match[1]);
 const tabs = tabNames.map(name => ({
   id: `date-detail-${name}`, dataset: {dateDetail: name}, tabIndex: -1,
   setAttribute(key, value) { this[key] = value; }, focus() { this.focused = true; },
@@ -80,15 +82,37 @@ const tabContext = vm.createContext({
 const tabHandlers = source.slice(source.indexOf('$("date-detail-tabs").addEventListener("click"'), source.indexOf("for (const [param, field, id]"));
 vm.runInContext(tabHandlers, tabContext);
 let prevented = false;
-handlers.get("keydown")({target: {closest: () => tabs[3]}, key: "ArrowRight", preventDefault() { prevented = true; }});
+handlers.get("keydown")({target: {closest: () => tabs.at(-2)}, key: "ArrowRight", preventDefault() { prevented = true; }});
 assert.equal(prevented, true);
 assert.equal(tabContext.state.dateDetail, "auction-one-price", "ArrowRight activates the next date tab");
 assert.equal(switchedToAuction, 1, "activating the auction tab loads its selected date");
-assert.equal(tabs[4].focused, true);
-assert.equal(tabs[4]["aria-selected"], "true");
-assert.equal(tabs[4].tabIndex, 0);
+assert.equal(tabs.at(-1).focused, true);
+assert.equal(tabs.at(-1)["aria-selected"], "true");
+assert.equal(tabs.at(-1).tabIndex, 0);
 
-selectedDateRefresh.then(() => {
+async function switchingDaysDiscardsLateAuctionResponses() {
+  const day = {value: "2026-12-10"}, count = {}, pending = [];
+  const state = {tab: "date", dateDetail: "up"};
+  const view = vm.createContext({state, $: id => id === "trade-date" ? day : count,
+    request: () => new Promise(resolve => pending.push(resolve)),
+    dateAuctionOnePriceCount: context.dateAuctionOnePriceCount, preloadDateStockCharts() {},
+    renderDateDetails() { assert.fail("hidden auction results must not replace the active panel"); }});
+  vm.runInContext(source.slice(source.indexOf("async function loadDateAuctionOnePrice"), source.indexOf("function localISODate")), view);
+  const old = view.loadDateAuctionOnePrice();
+  await view.loadDateAuctionOnePrice();
+  assert.equal(pending.length, 1);
+  day.value = "2026-12-11";
+  const current = view.loadDateAuctionOnePrice();
+  assert.equal(count.textContent, "—");
+  pending[1]({date: day.value, status: "complete", rows: []});
+  await current;
+  pending[0]({date: "2026-12-10", status: "complete", rows: [row]});
+  await old;
+  assert.equal(state.dateAuctionOnePrice.data.date, day.value);
+  assert.equal(count.textContent, "0", "late results must not change the new day's count");
+}
+
+Promise.all([selectedDateRefresh, switchingDaysDiscardsLateAuctionResponses()]).then(() => {
   assert.equal(dateRefreshContext.state.dateAuctionOnePrice.day, "2026-12-11");
   assert.equal(dateRefreshContext.state.dateAuctionOnePrice.data.rows[0].code, "600002", "the new selected date replaces stale auction data");
   console.log("auction one-price frontend rendering: ok");
