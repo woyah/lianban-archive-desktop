@@ -1971,9 +1971,25 @@ function renderDateDetails(up = state.dateQuery === String(getDateQuery()) ? sta
   const limitUp = (state.dateDetail || "up") === "up";
   $("date-seal-sort-control").hidden = !limitUp;
   $("date-result-count-up").textContent = numberValue(up ? dailyLadderRows(up.rows || []).length : null);
+  const whaishengDay = $("trade-date").value;
+  const whaishengRecords = globalThis.WhaishengActions?.forDate(whaishengDay) || [];
+  $("date-result-count-whaisheng").textContent = String(whaishengRecords.length);
   if (state.dateDetail !== "flow") disposeRegionalTrend($("date-table-area"));
   if (state.dateDetail === "auction-one-price") { renderDateAuctionPanel(); return; }
   if (state.dateDetail === "flow") { renderDateFlow(); return; }
+  if (state.dateDetail === "whaisheng") {
+    const day = $("trade-date").value;
+    const area = $("date-table-area"), cover = $("date-coverage-note");
+    const picker = $("date-layout-picker");
+    if (picker) picker.hidden = true;
+    area.setAttribute("aria-busy", "false");
+    area.innerHTML = globalThis.WhaishengActions?.renderForDate(day)
+      || '<div class="whaisheng-empty"><strong>操作记录暂不可用</strong><p>请重新加载页面后再试。</p></div>';
+    cover.textContent = "whaisheng 跟帖索引摘要册 · 收录范围：2025-12-01 至 2026-12-10";
+    cover.title = "按原文可确定的操作日期归档；未注明时按发帖日期展示。页面预览可能截断，空白不代表没有交易。";
+    cover.classList.remove("warning");
+    return;
+  }
   const regional = state.dateDetail === "region";
   const down = state.dateDetail === "down";
   const broken = state.dateDetail === "broken";
