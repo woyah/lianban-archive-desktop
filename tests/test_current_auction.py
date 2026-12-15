@@ -1,12 +1,11 @@
 """Current-day source failover, cache preservation and the opening-session boundary."""
 from contextlib import closing
 from datetime import datetime
-from pathlib import Path
 import json
-import tempfile
 import unittest
 from unittest.mock import patch
 
+from tools.testing import temporary_workspace
 import auction_history as history
 import database as db
 import intraday
@@ -20,7 +19,7 @@ NOW = DAY + 'T13:30:00+08:00'
 
 class CurrentAuctionTests(unittest.TestCase):
     def setUp(self):
-        self.archive = Path(tempfile.mkdtemp(prefix='current-auction-')) / 'archive.sqlite3'
+        self.archive = temporary_workspace(self) / "archive.sqlite3"
         clock = patch.object(db, 'now_iso', return_value=NOW)
         clock.start()
         self.addCleanup(clock.stop)

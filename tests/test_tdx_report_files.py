@@ -6,10 +6,10 @@ from time import monotonic
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
-from uuid import uuid4
 from zipfile import ZipFile
 import zlib
 
+from tools.testing import temporary_workspace
 import historical_free_float as history
 import tdx_report_files as tdx
 
@@ -91,8 +91,7 @@ class ReportTransportTests(unittest.TestCase):
 
 class HistoricalFreeFloatReportTests(unittest.TestCase):
     def setUp(self):
-        root = Path(__file__).parent / "test-data" / ("tdx-report-" + uuid4().hex)
-        root.mkdir(parents=True)
+        root = temporary_workspace(self)
         self.archive = root / "archive.sqlite3"
 
     def test_reports_are_checked_before_selection_and_reused(self):

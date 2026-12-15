@@ -1,11 +1,10 @@
 """Dated minute/auction backfill, real cache reuse and safe source boundaries."""
 from contextlib import closing
-from pathlib import Path
 from struct import pack
-import tempfile
 import unittest
 from unittest.mock import patch
 
+from tools.testing import temporary_workspace
 import database as db
 import intraday
 import intraday_sources as sources
@@ -97,7 +96,7 @@ class HistoricalStockChartTests(unittest.TestCase):
                     tdx.auction_history('sz002298', '2025-12-05', 10)
 
     def test_old_card_collects_dated_sources_and_reopens_offline(self):
-        archive = Path(tempfile.mkdtemp(prefix='historical-stock-chart-')) / 'archive.sqlite3'
+        archive = temporary_workspace(self) / "archive.sqlite3"
         with closing(db.connect(archive)) as conn:
             db.save_day(conn, '2025-12-05', [{'code': '002298', 'name': '样本', 'boards': 1,
                                            'close': 11, 'pct_change': 10}], 'fixture')
@@ -124,7 +123,7 @@ class HistoricalStockChartTests(unittest.TestCase):
         self.assertEqual(reopened['stock']['note'], '保留备注')
 
     def test_partial_recent_cache_upgrades_without_overlapping_opening_volume(self):
-        archive = Path(tempfile.mkdtemp(prefix='historical-partial-')) / 'archive.sqlite3'
+        archive = temporary_workspace(self) / "archive.sqlite3"
         event = {'date': '2025-12-05', 'code': '002298', 'name': '样本', 'boards': 1,
                  'close': 11, 'pct_change': 10}
         with closing(db.connect(archive)) as conn:
@@ -142,7 +141,7 @@ class HistoricalStockChartTests(unittest.TestCase):
         self.assertEqual(result['points'][0]['volume'], 10000)
 
     def test_old_unsupported_marker_retries_new_source_and_preserves_richer_evidence(self):
-        archive = Path(tempfile.mkdtemp(prefix='historical-upgrade-')) / 'archive.sqlite3'
+        archive = temporary_workspace(self) / "archive.sqlite3"
         day, code = '2025-12-05', '002298'
         with closing(db.connect(archive)) as conn:
             db.save_day(conn, day, [{'code': code, 'name': '样本', 'boards': 1,
@@ -159,7 +158,7 @@ class HistoricalStockChartTests(unittest.TestCase):
         self.assertFalse(result['needs_collection'])
 
     def test_comparison_candidates_also_use_historical_minutes(self):
-        archive = Path(tempfile.mkdtemp(prefix='historical-comparison-')) / 'archive.sqlite3'
+        archive = temporary_workspace(self) / "archive.sqlite3"
         with closing(db.connect(archive)) as conn:
             db.save_day(conn, '2025-12-05', [{'code': '002298', 'name': '样本', 'boards': 1,
                                            'close': 11, 'pct_change': 10}], 'fixture')
@@ -171,7 +170,7 @@ class HistoricalStockChartTests(unittest.TestCase):
         self.assertEqual(len(row['points']), 240)
 
     def test_undated_sina_reply_cannot_contaminate_historical_auction(self):
-        archive = Path(tempfile.mkdtemp(prefix='historical-identity-')) / 'archive.sqlite3'
+        archive = temporary_workspace(self) / "archive.sqlite3"
         with closing(db.connect(archive)) as conn:
             db.save_day(conn, '2025-12-05', [{'code': '002298', 'name': '样本', 'boards': 1,
                                            'close': 11, 'pct_change': 10}], 'fixture')
@@ -186,7 +185,7 @@ class HistoricalStockChartTests(unittest.TestCase):
         self.assertEqual(result['auction']['points'][0]['price'], 10.9)
 
     def test_conflicting_actual_match_does_not_replace_existing_auction_process(self):
-        archive = Path(tempfile.mkdtemp(prefix='historical-conflict-')) / 'archive.sqlite3'
+        archive = temporary_workspace(self) / "archive.sqlite3"
         day, code = '2025-12-05', '002298'
         with closing(db.connect(archive)) as conn:
             db.save_day(conn, day, [{'code': code, 'name': '样本', 'boards': 1,

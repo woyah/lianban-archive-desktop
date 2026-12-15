@@ -1,10 +1,9 @@
 from contextlib import closing
-from pathlib import Path
-from uuid import uuid4
 import gzip
 import json
 import unittest
 
+from tools.testing import temporary_workspace
 import database as db
 import shareholder_seed
 import shareholders
@@ -12,7 +11,7 @@ import shareholders
 
 class ShareholderSeedTests(unittest.TestCase):
     def test_existing_newer_profiles_and_personal_records_survive_repeated_startup(self):
-        path = Path(__file__).parent / 'test-data' / ('shareholder-seed-' + uuid4().hex) / 'archive.sqlite3'
+        path = temporary_workspace(self) / "archive.sqlite3"
         with closing(db.connect(path)) as conn:
             db.save_day(conn, '2026-10-28', [{'code': code, 'name': code, 'boards': 1} for code in ('000001', '000002')], 'synthetic')
             records = [{'code': '000001', 'holder_key': 'new holder', 'holder_name': '新股东',
@@ -46,7 +45,7 @@ class ShareholderSeedTests(unittest.TestCase):
         self.assertTrue(all(set(row)=={'code','disclosure_date','companies_json','source_url','fetched_at','attempted_at'} for row in seed['subsidiaries']))
 
     def test_legacy_ratio_enrichment_requires_same_report_and_complete_holder_keys(self):
-        path = Path(__file__).parent/'test-data'/('legacy-ratio-'+uuid4().hex)/'archive.sqlite3'
+        path = temporary_workspace(self) / "archive.sqlite3"
         with gzip.open(shareholder_seed.RESOURCE,'rt',encoding='utf-8') as handle:
             seed=json.load(handle)
         code='000001'

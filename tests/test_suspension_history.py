@@ -1,11 +1,10 @@
 """Suspension continuity requires dated source evidence; raw pool facts stay intact."""
 from contextlib import closing, nullcontext
-from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
-from uuid import uuid4
 import unittest
 
+from tools.testing import temporary_workspace
 import app
 import database as db
 import seven_boards
@@ -33,7 +32,7 @@ class SuspensionHistoryTests(unittest.TestCase):
              "2026-07-27", "2026-07-28", "2026-07-29", "2026-07-30", "2026-07-31"]
 
     def setUp(self):
-        self.path = Path(__file__).parent / "test-data" / ("history-" + uuid4().hex) / "archive.sqlite3"
+        self.path = temporary_workspace(self) / "archive.sqlite3"
         with closing(db.connect(self.path)) as conn:
             db.set_settings(conn, calendar_dates=self.dates, range_start=self.dates[0], range_end=self.dates[-1])
             for i, day in enumerate(self.dates):

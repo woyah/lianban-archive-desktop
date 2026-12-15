@@ -5,10 +5,10 @@ from datetime import datetime
 from pathlib import Path
 import importlib.util
 import json
-import tempfile
 import unittest
 from unittest.mock import patch
 
+from tools.testing import temporary_workspace
 import database as db
 import intraday
 
@@ -23,7 +23,7 @@ class AuctionHistoryTests(unittest.TestCase):
         historical_source = patch('tdx_auction.history', side_effect=OSError('fixture has no process'))
         historical_source.start()
         self.addCleanup(historical_source.stop)
-        self.path = Path(tempfile.mkdtemp(prefix="auction-history-")) / "archive.sqlite3"
+        self.path = temporary_workspace(self) / "archive.sqlite3"
         with closing(db.connect(self.path)) as conn:
             db.save_day(conn, "2026-12-04", [{"date": "2026-12-04", "code": "002298", "name": "中电鑫龙", "boards": 1, "close": 8.69, "pct_change": 10}], "test")
         self.quote = {"rc": 0, "data": {"f57": "002298", "f60": 790, "f59": 2,

@@ -1,12 +1,11 @@
 from contextlib import contextmanager
 from datetime import datetime, timedelta
-from pathlib import Path
 from threading import Event
 from types import SimpleNamespace
 from unittest.mock import patch
-from uuid import uuid4
 import unittest
 
+from tools.testing import temporary_workspace
 import app
 import closing_speed as speed
 import database as db
@@ -44,8 +43,7 @@ def source(days):
 
 class ClosingSpeedTests(unittest.TestCase):
     def setUp(self):
-        root = Path(__file__).parent / "test-data" / ("closing-speed-" + uuid4().hex)
-        root.mkdir(parents=True)
+        root = temporary_workspace(self)
         self.archive = root / "archive.sqlite3"
         self.conn = db.connect(self.archive)
         db.save_day(self.conn, DAY, [{"code": "000001", "name": "样本首板", "boards": 1}], "fixture")

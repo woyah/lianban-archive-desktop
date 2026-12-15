@@ -5,14 +5,13 @@ import struct
 import time
 from datetime import datetime
 from types import SimpleNamespace
-from pathlib import Path
-from uuid import uuid4
 import unittest
 import json
 from unittest.mock import patch
 import zipfile
 import zlib
 
+from tools.testing import temporary_workspace
 import database as db
 import market_values as mv
 import app
@@ -87,7 +86,7 @@ class MarketValueTests(unittest.TestCase):
                     self.assertIsNone(mv.stock_view(conn, "002578", "2026-11-24")["free_float"])
 
     def test_date_cards_read_total_cap_from_original_archived_pool_without_network(self):
-        root = Path(__file__).parent / "test-data" / ("pool-cap-" + uuid4().hex)
+        root = temporary_workspace(self)
         (root / "raw").mkdir(parents=True)
         archive = root / "archive.sqlite3"
         day, code = "2025-11-27", "002578"
@@ -114,8 +113,7 @@ class MarketValueTests(unittest.TestCase):
             self.assertNotIn("total_market_cap", app.read_api(server, "/api/date?date=" + day)["rows"][0])
 
     def test_verified_history_and_dated_shares_are_reused_after_restart(self):
-        root = Path(__file__).parent / "test-data" / ("historical-value-" + uuid4().hex)
-        root.mkdir(parents=True)
+        root = temporary_workspace(self)
         archive = root / "archive.sqlite3"
         day, code = "2025-11-27", "002578"
         with closing(db.connect(archive)) as conn:
@@ -177,8 +175,7 @@ class MarketValueTests(unittest.TestCase):
                     self.assertIsNone(mv.stock_view(conn, "002578", "2026-11-27")["actual_circulating"])
 
     def test_free_float_rank_snapshot_persists_and_avoids_repeated_source_fetches(self):
-        root = Path(__file__).parent / "test-data" / ("float-snapshot-" + uuid4().hex)
-        root.mkdir(parents=True)
+        root = temporary_workspace(self)
         archive = root / "archive.sqlite3"
         with closing(db.connect(archive)) as conn:
             db.save_day(conn, "2026-11-27", [{"code": "000001", "name": "样本", "boards": 1}], "fixture")

@@ -2,12 +2,11 @@
 from contextlib import closing
 from copy import deepcopy
 from io import BytesIO
-from pathlib import Path
 from unittest.mock import patch
-from uuid import uuid4
 import json
 import unittest
 
+from tools.testing import temporary_workspace
 import convertible_bonds as bonds
 import database as db
 
@@ -22,7 +21,7 @@ def payload(**changes):
 
 class ConvertibleBondTests(unittest.TestCase):
     def setUp(self):
-        self.path = Path(__file__).parent / "test-data" / ("bonds-" + uuid4().hex) / "archive.sqlite3"
+        self.path = temporary_workspace(self) / "archive.sqlite3"
 
     def seed(self, records):
         with patch.object(bonds, "fetch", return_value=(records, ["synthetic.json"])):

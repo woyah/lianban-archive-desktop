@@ -1,12 +1,11 @@
 from contextlib import closing
 from datetime import datetime
 import json
-from pathlib import Path
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
-from uuid import uuid4
 
+from tools.testing import temporary_workspace
 import app
 import database as db
 import intraday
@@ -15,7 +14,7 @@ from seven_boards import BROKEN_POOL_SOURCE, archive_runs, checked_openings, che
 
 class SevenBoardTests(unittest.TestCase):
     def test_verified_open_is_separate_from_minute_cache_and_incompatible_prices_are_ignored(self):
-        path = Path(__file__).parent / "test-data" / ("seven-" + uuid4().hex) / "archive.sqlite3"
+        path = temporary_workspace(self) / "archive.sqlite3"
         day = {"date": "2026-09-04", "code": "605577", "name": "龙版传媒", "boards": 7,
                "close": 15.55, "pct_change": (15.55 / 14.14 - 1) * 100}
         points = [[1, 15.5]] + [[slot, 15.55] for slot in range(2, 241)]
@@ -46,7 +45,7 @@ class SevenBoardTests(unittest.TestCase):
             checked_openings(series, [expected])
 
     def test_confirmed_close_and_next_trading_day_break_use_separate_evidence(self):
-        path = Path(__file__).parent / "test-data" / ("seven-" + uuid4().hex) / "archive.sqlite3"
+        path = temporary_workspace(self) / "archive.sqlite3"
         dates = ["2026-10-" + str(day) for day in (19, 20, 21, 22, 23, 26, 27, 28, 29)]
 
         def event(code, boards):
@@ -96,7 +95,7 @@ class SevenBoardTests(unittest.TestCase):
         self.assertEqual(data["yearly_sealed"], {"2026": 2})
 
     def test_one_response_includes_the_whole_archive(self):
-        path = Path(__file__).parent / "test-data" / ("seven-" + uuid4().hex) / "archive.sqlite3"
+        path = temporary_workspace(self) / "archive.sqlite3"
         with closing(db.connect(path)) as archive:
             for day, codes in (("2026-10-20", range(600001, 600013)), ("2026-10-21", [600013])):
                 db.save_day(archive, day, [{"code": str(code), "name": str(code), "boards": 7}
@@ -106,7 +105,7 @@ class SevenBoardTests(unittest.TestCase):
         self.assertEqual([row["date"] for row in data["rows"]], ["2026-10-21"] + ["2026-10-20"] * 12)
 
     def test_verified_halt_keeps_stock_whose_source_heights_all_stay_below_six(self):
-        path = Path(__file__).parent / "test-data" / ("seven-" + uuid4().hex) / "archive.sqlite3"
+        path = temporary_workspace(self) / "archive.sqlite3"
         dates = ["2026-10-" + str(day) for day in (19, 20, 21, 22, 23, 26, 27, 28)]
         with closing(db.connect(path)) as archive:
             for day, height in zip(dates, (1, 2, 3, 4, 0, 1, 2, 3)):
@@ -120,7 +119,7 @@ class SevenBoardTests(unittest.TestCase):
         self.assertEqual([day["boards"] for day in data["rows"][0]["days"]], list(range(1, 8)))
 
     def test_yearly_seal_counts_deduplicate_within_year_and_follow_filters(self):
-        path = Path(__file__).parent / "test-data" / ("seven-" + uuid4().hex) / "archive.sqlite3"
+        path = temporary_workspace(self) / "archive.sqlite3"
         normal = {"code": "600001", "name": "示例", "boards": 7}
         st = {"code": "600002", "name": "ST示例", "boards": 7, "open_times": 1}
         with closing(db.connect(path)) as archive:
@@ -131,7 +130,7 @@ class SevenBoardTests(unittest.TestCase):
         self.assertEqual(app.read_api(server, "/api/seven-boards?exclude_st=0")["yearly_sealed"], {"2025": 1, "2026": 2})
 
     def test_default_filters_and_board_types_share_the_same_cohort(self):
-        path = Path(__file__).parent / "test-data" / ("seven-" + uuid4().hex) / "archive.sqlite3"
+        path = temporary_workspace(self) / "archive.sqlite3"
         stocks = [("600001", "普通一", "09:25:03", 0), ("600002", "普通二", "09:30:00", 1),
                   ("600003", "普通三", "10:00:00", 2), ("600004", "普通四", None, None),
                   ("600005", "*ST示例", "09:25:00", 0), ("301001", "创业板示例", "09:25:00", 1),
@@ -158,7 +157,7 @@ class SevenBoardTests(unittest.TestCase):
         self.assertNotEqual(app.seven_query_key("exclude_bse=0"), app.seven_query_key(""))
 
     def test_sealed_cycle_continues_past_verified_suspension_and_ends_on_attempt(self):
-        path = Path(__file__).parent / "test-data" / ("seven-" + uuid4().hex) / "archive.sqlite3"
+        path = temporary_workspace(self) / "archive.sqlite3"
         days = ["2026-10-" + str(day) for day in (19, 20, 21, 22, 23, 26, 27)]
         code = "600001"
         with closing(db.connect(path)) as archive:

@@ -1,11 +1,11 @@
-from pathlib import Path
 from threading import Event
-from uuid import uuid4
 from unittest.mock import patch
 import io
 import json
 import unittest
 from update_notices import NoticeService, normalize_notice, version_key, fetch_notice, FEED_URL, FALLBACK_FEED_URL
+
+from tools.testing import temporary_workspace
 
 
 def release(version='2026.10.21', **changes):
@@ -16,7 +16,7 @@ def release(version='2026.10.21', **changes):
 class UpdateNoticeTests(unittest.TestCase):
     def service(self, fetcher=lambda: release(), version='2026.10.20.1'):
         self.now = [1000.0]
-        self.path = Path(__file__).parent/'test-data'/('updates-' + uuid4().hex)/'cache.json'
+        self.path = temporary_workspace(self) / "cache.json"
         return NoticeService(version, self.path, fetcher, clock=lambda: self.now[0])
 
     def finish(self, service):

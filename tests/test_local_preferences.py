@@ -1,20 +1,19 @@
 """Verify local preference migration, concurrent histories, and archive isolation."""
 import json
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 from threading import Thread
 from types import SimpleNamespace
 import unittest
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
-from uuid import uuid4
 
+from tools.testing import temporary_workspace
 import app
 
 
 class LocalPreferenceTests(unittest.TestCase):
     def setUp(self):
-        self.archive = Path(__file__).parent.resolve() / "test-data" / uuid4().hex / "archive.sqlite3"
+        self.archive = temporary_workspace(self) / "archive.sqlite3"
         self.server = app.LocalServer(0, self.archive)
         worker = Thread(target=self.server.serve_forever, daemon=True)
         worker.start()

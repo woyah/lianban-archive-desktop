@@ -4,8 +4,8 @@ import copy
 import json
 import sqlite3
 import unittest
-import uuid
 
+from tools.testing import temporary_workspace
 import database as db
 import local_preferences
 import personal_data
@@ -21,7 +21,7 @@ def fixture():
 
 class PersonalDataTests(unittest.TestCase):
     def setUp(self):
-        self.path = Path(__file__).parent / 'test-data' / ('migration-' + uuid.uuid4().hex) / 'archive.sqlite3'
+        self.path = temporary_workspace(self) / "archive.sqlite3"
         with closing(db.connect(self.path)) as conn:
             db.save_day(conn, '2026-11-02', [{'code': '000001', 'name': '样本', 'boards': 1}], 'synthetic')
             db.save_stock_tags(conn, '000001', ['本机标签'], 0)

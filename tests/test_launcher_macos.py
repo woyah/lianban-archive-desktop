@@ -1,17 +1,17 @@
 """Mac launcher keeps runtime state local when the personal database is external."""
-from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 import hashlib
 import json
-import tempfile
 import unittest
 import launcher_macos
+
+from tools.testing import temporary_workspace
 
 
 class MacLauncherTests(unittest.TestCase):
     def test_start_with_external_database_creates_local_runtime_directory(self):
-        root = Path(tempfile.mkdtemp(prefix="mac-launcher-regression-"))
+        root = temporary_workspace(self)
         external = root / "personal"
         external.mkdir()
         database = external / "archive.sqlite3"

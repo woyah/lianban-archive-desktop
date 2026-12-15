@@ -1,12 +1,11 @@
 """Minute pool isolation, offline query overlays, route policy and close handoff."""
 from contextlib import closing
 from datetime import datetime
-from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
-from uuid import uuid4
 import unittest
 
+from tools.testing import temporary_workspace
 import app
 import database as db
 import provider
@@ -22,8 +21,7 @@ class Clock(datetime):
 
 class RealtimeTests(unittest.TestCase):
     def setUp(self):
-        self.root = Path(__file__).parent/'test-data'/('realtime-'+uuid4().hex)
-        self.root.mkdir(parents=True)
+        self.root = temporary_workspace(self)
         self.path = self.root/'archive.sqlite3'
         self.clock = patch.object(realtime, 'datetime', Clock)
         self.clock.start(); self.addCleanup(self.clock.stop)

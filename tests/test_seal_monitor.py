@@ -4,9 +4,9 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
-from uuid import uuid4
 import unittest
 
+from tools.testing import temporary_workspace
 import app
 import database as db
 import seal_monitor as monitor
@@ -128,8 +128,7 @@ class HorizontalSealTests(unittest.TestCase):
         self.assertEqual(len(session.runs["sh600001"].volumes), 2)
 
     def test_close_confirmation_prunes_non_winners_and_local_route_adds_badge(self):
-        root = Path(__file__).parent / "test-data" / ("seals-" + uuid4().hex)
-        root.mkdir(parents=True)
+        root = temporary_workspace(self)
         path = root / "archive.sqlite3"
         day = "2026-11-27"
         route = "/api/date?date=" + day

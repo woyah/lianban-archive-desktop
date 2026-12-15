@@ -1,10 +1,9 @@
 from datetime import datetime, timedelta
-from pathlib import Path
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
-from uuid import uuid4
 
+from tools.testing import temporary_workspace
 import app
 import database as db
 import intraday_sectors as sectors
@@ -29,7 +28,7 @@ def series(day, code="880471", price=101, clocks=None):
 
 class SectorMinuteTests(unittest.TestCase):
     def setUp(self):
-        self.archive = Path(__file__).parent / "test-data" / ("sector-minutes-" + uuid4().hex) / "archive.sqlite3"
+        self.archive = temporary_workspace(self) / "archive.sqlite3"
         self.local = SimpleNamespace(db_path=self.archive)
         self.read_only = SimpleNamespace(db_path=self.archive, read_only=True)
         self.tdx_catalog = self.enterContext(patch.object(sectors.tdx_minutes, "index_directory", return_value=[

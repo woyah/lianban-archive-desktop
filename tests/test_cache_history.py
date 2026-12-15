@@ -1,11 +1,10 @@
 """Batch coverage, safe resume and dated valuation validation."""
 from contextlib import closing
 import json
-from pathlib import Path
-import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
+from tools.testing import temporary_workspace
 import database as db
 import intraday
 from tools import cache_history as cache
@@ -14,7 +13,7 @@ from tools import cache_history_details as details
 
 class HistoryCacheTests(unittest.TestCase):
     def setUp(self):
-        self.directory = Path(tempfile.mkdtemp(prefix='history-cache-test-'))
+        self.directory = temporary_workspace(self)
         self.path = self.directory / 'archive.sqlite3'
         self.rows = [dict(date='2025-12-01', code=code, name=name, boards=1, close=11, pct_change=10)
                      for code, name in [('000001', '*ST样本'), ('300001', '创业样本'), ('688001', '科创样本')]]

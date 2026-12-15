@@ -2,12 +2,11 @@ from contextlib import closing
 from copy import deepcopy
 from datetime import datetime
 import json
-from pathlib import Path
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
-from uuid import uuid4
 
+from tools.testing import temporary_workspace
 import database as db
 import intraday
 import intraday_timeline as timeline
@@ -107,8 +106,7 @@ class DateLeaderTests(unittest.TestCase):
                 self.assertEqual(ranked["micro"]["missing"], 0)
 
     def test_collects_only_that_days_morning_candidates_including_later_seals(self):
-        root = Path(__file__).parent / "test-data" / ("leader-auctions-" + uuid4().hex)
-        root.mkdir(parents=True)
+        root = temporary_workspace(self)
         archive = root / "archive.sqlite3"
         with closing(db.connect(archive)) as conn:
             db.save_day(conn, DAY, [stock("000001", "13:00:00"), stock("000002", "09:25:00"),
@@ -161,7 +159,7 @@ class DateLeaderTests(unittest.TestCase):
             self.assertEqual([r["code"] for r in result["leader_pool"]], ["000002", "000001"])
 
     def test_old_cache_upgrades_from_saved_raw_without_network_and_is_reusable(self):
-        root = Path(__file__).parent / "test-data" / ("date-leaders-" + uuid4().hex)
+        root = temporary_workspace(self)
         (root / "raw").mkdir(parents=True)
         archive = root / "archive.sqlite3"
         raw_path = root / "raw" / "saved.json"

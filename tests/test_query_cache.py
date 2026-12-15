@@ -3,12 +3,11 @@ from contextlib import closing
 import io
 import json
 from datetime import datetime
-from pathlib import Path
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
-from uuid import uuid4
 
+from tools.testing import temporary_workspace
 import app
 import app_version
 import database as db
@@ -19,8 +18,7 @@ from query_cache import QueryCache
 
 class LocalQueryCacheTests(unittest.TestCase):
     def setUp(self):
-        self.root = Path(__file__).parent / "test-data" / ("query-cache-" + uuid4().hex)
-        self.root.mkdir(parents=True)
+        self.root = temporary_workspace(self)
         self.path = self.root / "archive.sqlite3"
         self.conn = db.connect(self.path)
         db.set_settings(self.conn, range_start="2026-10-13", range_end="2026-11-24")

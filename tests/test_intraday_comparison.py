@@ -1,12 +1,11 @@
 """Dated real-cache reads, ST/GEM flags, volume units and no invented minutes."""
 from contextlib import closing
 import json
-from pathlib import Path
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
-from uuid import uuid4
 
+from tools.testing import temporary_workspace
 import app
 import database as db
 import intraday
@@ -20,8 +19,7 @@ def event(code="600001", name="真实测试", boards=2, day="2026-11-11"):
 
 class IntradayComparisonTests(unittest.TestCase):
     def setUp(self):
-        self.root = Path(__file__).parent / "test-data" / ("comparison-" + uuid4().hex)
-        self.root.mkdir(parents=True)
+        self.root = temporary_workspace(self)
         self.path = self.root / "archive.sqlite3"
         with closing(db.connect(self.path)) as conn:
             db.save_day(conn, "2026-11-10", [event(day="2026-11-10", boards=3), event("600002", "*ST样本", 2, "2026-11-10"), event("300001", "创业样本", 2, "2026-11-10")], "test")

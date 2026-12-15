@@ -1,13 +1,12 @@
-from pathlib import Path
 import unittest
-from uuid import uuid4
 
+from tools.testing import temporary_workspace
 from shared_announcements import AnnouncementService
 
 
 class SharedAnnouncementTests(unittest.TestCase):
     def setUp(self):
-        self.path = Path(__file__).parent / "test-data" / ("notice-" + uuid4().hex) / "announcements.json"
+        self.path = temporary_workspace(self) / "announcements.json"
         self.feed = {"announcement": {"title": "共享公告", "content": "正文", "enabled": True},
                      "history": [{"version": "2026.11.25", "date": "2026-11-25", "content": "已发布更新"}],
                      "identities": ["a" * 32, "b" * 32]}

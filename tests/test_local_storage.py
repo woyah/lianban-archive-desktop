@@ -9,8 +9,8 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 import unittest
 from unittest.mock import patch
-from uuid import uuid4
 
+from tools.testing import temporary_workspace
 import app
 import database as db
 import intraday
@@ -20,7 +20,7 @@ import local_storage
 
 class LocalStorageTests(unittest.TestCase):
     def setUp(self):
-        self.root = Path(__file__).parent.resolve() / "test-data" / f"storage-{uuid4().hex}"
+        self.root = temporary_workspace(self)
         self.source = self.root / "原数据" / db.DEFAULT_DB.name
         self.target = self.root / "新数据"
         self.config = self.root / ".lianban-storage.json"

@@ -1,10 +1,8 @@
 from contextlib import closing
 from datetime import datetime
 import json
-from pathlib import Path
 import sqlite3
 from struct import pack
-import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -13,6 +11,7 @@ import database as db
 import intraday
 import leader_auctions as auctions
 import tdx_minutes
+from tools.testing import temporary_workspace
 
 
 DAY = "2026-12-02"
@@ -24,9 +23,7 @@ def tick(price=6.07, lots=25206, at=DAY + "T09:25:00", match=True):
 
 class LeaderAuctionsTests(unittest.TestCase):
     def setUp(self):
-        self.directory = tempfile.TemporaryDirectory(prefix="leader-auctions-")
-        self.addCleanup(self.directory.cleanup)
-        self.archive = Path(self.directory.name) / "archive.sqlite3"
+        self.archive = temporary_workspace(self) / "archive.sqlite3"
         self.path = intraday.store_path(self.archive)
 
     def save(self, code, price, *, day=DAY, time="09:25", volume=100, status="match_only"):

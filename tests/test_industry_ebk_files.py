@@ -1,12 +1,12 @@
 import errno
 import os
-import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import patch
 
 from industry_ebk_files import save_export
+from tools.testing import temporary_workspace
 
 
 def sector(name, code="0002197"):
@@ -15,11 +15,10 @@ def sector(name, code="0002197"):
 
 class LocalEbkExportTests(unittest.TestCase):
     def setUp(self):
-        workspace = tempfile.TemporaryDirectory()
-        self.addCleanup(workspace.cleanup)
-        self.root = Path(workspace.name) / "Desktop"
+        workspace = temporary_workspace(self)
+        self.root = workspace / "Desktop"
         self.root.mkdir()
-        self.state = Path(workspace.name) / "app-state"
+        self.state = workspace / "app-state"
 
     def export(self, day, files, clear=True):
         return save_export(self.root, day, files, clear, state_dir=self.state)
