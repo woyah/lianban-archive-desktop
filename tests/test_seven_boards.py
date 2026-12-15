@@ -9,6 +9,7 @@ from tools.testing import temporary_workspace
 import app
 import database as db
 import intraday
+from intraday_sources import THS_BROKEN_SOURCE
 from seven_boards import BROKEN_POOL_SOURCE, archive_runs, checked_openings, checked_prices
 
 
@@ -93,6 +94,9 @@ class SevenBoardTests(unittest.TestCase):
         self.assertEqual(data["board_types"][6]["broken"], 1)
         self.assertEqual(data["board_types"][6]["opened"], 1)
         self.assertEqual(data["yearly_sealed"], {"2026": 2})
+        with closing(intraday.connect(intraday.store_path(path))) as cache, cache:
+            cache.execute('UPDATE broken_pools SET source=?', (THS_BROKEN_SOURCE,))
+        self.assertEqual(app.read_api(server, '/api/seven-boards')['unchecked_dates'], 0)
 
     def test_one_response_includes_the_whole_archive(self):
         path = temporary_workspace(self) / "archive.sqlite3"

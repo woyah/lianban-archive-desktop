@@ -277,4 +277,44 @@ element("trade-date").value = first;
   const hue = context.dailyLadderHue("industry", "电力<&");
   assert.match(industry.innerHTML, new RegExp(`class="ladder-attribute stock-tag daily-ladder-ths-primary" data-ladder-kind="ths-industry" data-ladder-value="电力&lt;&amp;" style="--ladder-hue:${hue}" tabindex="0"`));
   assert.match(industry.innerHTML, /<span class="stock-tag-empty daily-ladder-ths-cache"[^>]*>缓存<\/span>/);
+
+  state.dateDetail = 'broken';
+  state.excludeGEM = true;
+  const brokenCount = element('date-result-count-broken');
+  const loadBroken = context.loadDateBroken();
+  const cachedPool = pending.shift();
+  assert.equal(cachedPool.path, `/api/date/broken?${query()}`);
+  cachedPool.resolve({date: next, rows: [], total: null, broken_pool: {needs_collection: true}});
+  await new Promise(resolve => setImmediate(resolve));
+  const collect = pending.shift();
+  assert.equal(collect.path, '/api/intraday/broken-pool');
+  collect.reject(new Error('未取得当日炸板名单'));
+  await loadBroken;
+  assert.equal(brokenCount.textContent, '—');
+  assert.match(area.innerHTML, /暂时无法获取/);
+  const retry = context.loadDateBroken();
+  pending.shift().resolve({date: next, total: 1, broken_pool: {source: '同花顺', needs_collection: false},
+    rows: [{code: '000001', name: '样本', stock_type: 'broken', first_time: '09:35:08', broken_time: null}]});
+  await retry;
+  assert.equal(brokenCount.textContent, '1');
+  assert.match(area.innerHTML, /首次触板时间：09:35:08/);
+  assert.doesNotMatch(area.innerHTML, /末炸|首次炸板/);
+  assert.equal(pending.length, 0, 'cached historical details do not collect again');
+
+  state.dateBroken.data.broken_pool.provisional = true;
+  const atClose = context.loadDateBroken();
+  pending.shift().resolve({date: next, rows: [], total: 0, broken_pool: {source: '选股宝', needs_collection: false}});
+  await atClose;
+  assert.equal(brokenCount.textContent, '0', 'a verified empty filter result is not a missing pool');
+  assert.match(area.innerHTML, /没有符合筛选条件/);
+
+  state.meta = {capabilities: {edit_tags: false}};
+  element('trade-date').value = first;
+  const readOnly = context.loadDateBroken();
+  pending.shift().resolve({date: first, rows: [], total: null, broken_pool: {needs_collection: true}});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(pending.length, 0, 'a read-only session cannot start a pool collection');
+  await readOnly;
+  assert.equal(brokenCount.textContent, '—');
+  assert.match(area.innerHTML, /尚未采集/);
 })().catch(error => { console.error(error); process.exitCode = 1; });

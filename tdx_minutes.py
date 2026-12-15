@@ -195,7 +195,7 @@ def _integer(payload, position):
     return (-value if first & 64 else value), position
 
 
-def auction_history(symbol, day, previous_close):
+def auction_history(symbol, day, previous_close, *, trade_pages=None):
     """Walk newest-first pages to the dated 09:25 trade, never virtual orders.
 
     Public protocol facts: pytdx get_history_transaction_data (0x0fb5).
@@ -215,6 +215,7 @@ def auction_history(symbol, day, previous_close):
         if not 0 <= count <= 2000 or not isfinite(reference) or abs(reference - previous_close) > .021:
             raise ValueError("通达信历史成交数量或所选日昨收不符")
         position, price, last_clock, matches = 6, 0, None, []
+        trades = []
         try:
             for index in range(count):
                 clock = unpack_from('<H', payload, position)[0]
@@ -233,6 +234,8 @@ def auction_history(symbol, day, previous_close):
                 if index == 0:
                     first_clock = clock
                 last_clock = clock
+                if trade_pages is not None and regular and volume:
+                    trades.append((clock, price))
                 if clock == 565:
                     matches.append({"time": "09:25", "price": price / 100, "volume": volume * 100,
                                     "amount": round(price * volume, 2)})
@@ -242,6 +245,8 @@ def auction_history(symbol, day, previous_close):
             raise ValueError("通达信历史成交分页顺序无效")
         if position != len(payload) or len(matches) > 1:
             raise ValueError("通达信历史成交长度无效或竞价撮合记录重复")
+        if trade_pages is not None:
+            trade_pages.append(trades)
         if matches:
             return {"points": matches, "raw": bytes(evidence)}
         if count < 2000:

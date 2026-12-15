@@ -52,16 +52,15 @@ def candidates_for_day(archive_path, day):
     if cache.is_file():
         with closing(read_only(cache)) as conn:
             if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='broken_pools'").fetchone():
-                row = conn.execute("SELECT stocks_json,source FROM broken_pools WHERE date=?", (day,)).fetchone()
-                if row:
+                row = conn.execute("SELECT stocks_json,source,fetched_at FROM broken_pools WHERE date=?", (day,)).fetchone()
+                if row and row[2] >= day + 'T15:00':
                     try:
                         records = json.loads(row[0])
                     except (TypeError, json.JSONDecodeError):
                         records = None
-                    if row[1] == intraday_sources.BROKEN_POOL_SOURCE and isinstance(records, list) and records:
+                    if row[1] in (intraday_sources.BROKEN_POOL_SOURCE, intraday_sources.THS_BROKEN_SOURCE) and isinstance(records, list) and records:
                         valid_records = [record for record in records if valid_broken_record(record, day)]
-                        if len(valid_records) == len(records):
-                            broken = {"rows": valid_records, "available": True, "source": row[1]}
+                        broken = {"rows": valid_records, "available": len(valid_records) == len(records), "source": row[1]}
     candidates = auction_one_price.merge_candidates(rows, broken["rows"])
     event_codes = {row["code"] for row in rows}
     broken_by_code = {row["code"]: row for row in broken["rows"]}
@@ -80,11 +79,15 @@ def valid_broken_record(record, day):
         return False
     if not isinstance(record.get("code"), str) or not re.fullmatch(r"\d{6}", record["code"]):
         return False
+    return valid_break_clocks(record)
+
+
+def valid_break_clocks(record):
     first_time, broken_time = record.get("first_time"), record.get("broken_time")
     time_pattern = r"(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?"
     return (isinstance(first_time, str) and bool(re.fullmatch(time_pattern, first_time))
             and isinstance(broken_time, str) and bool(re.fullmatch(time_pattern, broken_time))
-            and first_time <= broken_time)
+            and first_time[:len(broken_time)] <= broken_time)
 
 
 def previous_checks(archive_path, day):
@@ -146,11 +149,7 @@ def validate_limit_touch(candidate, previous_close):
             return "档案收盘价与当日涨停价不符"
         return None
     if source == "broken_pool":
-        first_time, broken_time = candidate.get("first_time"), candidate.get("broken_time")
-        time_pattern = r"(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?"
-        if (not isinstance(first_time, str) or not re.fullmatch(time_pattern, first_time)
-                or not isinstance(broken_time, str) or not re.fullmatch(time_pattern, broken_time)
-                or first_time > broken_time):
+        if not valid_break_clocks(candidate):
             return "经核验破板池缺少有效触板时刻"
         return None
     return "候选缺少可核验的涨停触板事实"
@@ -256,10 +255,13 @@ def process_day(archive_path, day, *, fetch_missing_broken=True, cached_only=Fal
                 "FROM auction_one_price_days WHERE date=? ORDER BY boards DESC,code", (day,))
                 if row["code"] in candidate_codes]
     missing_count = len(candidates) - checked_count
-    complete = broken["available"] and checked_count == len(candidates) and missing_count == 0
+    complete = (broken["available"] and broken['source'] == intraday_sources.BROKEN_POOL_SOURCE
+                and checked_count == len(candidates) and missing_count == 0)
     note_parts = []
     if not broken["available"]:
         note_parts.append(broken.get("fetch_error", "所选日经核验炸板池缺失"))
+    elif broken['source'] == intraday_sources.THS_BROKEN_SOURCE:
+        note_parts.append('炸板池仅覆盖沪深，北交所未核验')
     if missing_count:
         note_parts.append(f"{missing_count} 个候选未取得有效撮合或涨停价证据")
     stamp = database.now_iso()
@@ -284,7 +286,8 @@ def coverage_summary(archive_path, day):
     relevant = {code: checks[code] for code in candidate_codes if code in checks}
     checked = sum(row["status"] in ("confirmed_one_price", "confirmed_not_one_price") for row in relevant.values())
     missing = len(candidates) - checked
-    complete = broken["available"] and checked == len(candidates) and missing == 0
+    complete = (broken["available"] and broken['source'] == intraday_sources.BROKEN_POOL_SOURCE
+                and checked == len(candidates) and missing == 0)
     missing_codes = [{"code": candidate["code"], "reason": relevant.get(candidate["code"], {}).get(
         "note", "候选尚未核验")} for candidate in candidates
         if relevant.get(candidate["code"], {}).get("status") not in ("confirmed_one_price", "confirmed_not_one_price")]

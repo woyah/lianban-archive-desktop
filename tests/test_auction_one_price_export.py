@@ -88,6 +88,23 @@ class AuctionOnePriceExportTests(unittest.TestCase):
             report = cache_tool.run(archive, "2025-12-01", "2025-12-01", report_only=True)
             self.assertEqual(report["days"][0]["status"], "partial")
 
+    def test_verified_shanghai_shenzhen_breaks_are_candidates_but_not_full_market_coverage(self):
+        with TemporaryDirectory() as temp:
+            archive = self._fixture(Path(temp), include_broken=False)
+            day = '2025-12-01'
+            broken = dict(date=day, code='000003', name='样本', boards=0, first_time='09:30:15',
+                          broken_time='09:30', close=10.5, pct_change=5)
+            with closing(intraday.connect(intraday.store_path(archive))) as conn, conn:
+                cache_tool.intraday_sources.save_broken_pool(conn, day, [broken],
+                    cache_tool.intraday_sources.THS_BROKEN_SOURCE, 'ths.json')
+            candidates, pool = cache_tool.candidates_for_day(archive, day)
+            self.assertEqual(len(candidates), 3)
+            self.assertEqual(pool['rows'], [broken])
+            self.assertIsNone(cache_tool.validate_limit_touch(candidates[0], 10))
+            for candidate in candidates:
+                cache_tool.record_check(archive, candidate, 'confirmed_not_one_price', 10, 100)
+            self.assertEqual(cache_tool.coverage_summary(archive, day)['status'], 'partial')
+
     def test_cached_only_reuses_only_valid_official_auction_rows_without_network(self):
         with TemporaryDirectory() as temp:
             archive = self._fixture(Path(temp))

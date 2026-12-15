@@ -26,6 +26,28 @@ class HistoryCacheTests(unittest.TestCase):
         self.assertEqual([row['code'] for row in cache.events(self.path, '2025-12-01', '2026-12-07')],
                          ['000001', '300001', '688001'])
 
+    def test_broken_resume_rechecks_cache_and_only_supplements_missing_minutes(self):
+        day = '2025-12-01'
+        directory = self.directory / 'history-cache' / f'{day}_{day}'
+        directory.mkdir(parents=True)
+        with closing(cache.journal(directory)) as progress, progress:
+            progress.execute('INSERT INTO jobs VALUES (?,?,?,?,?,?)', ('broken', day, '', 'ok', '', db.now_iso()))
+        stocks = [dict(date=day, code='600001', first_time='09:30:00', last_time='10:10:00', broken_time=None),
+                  dict(date=day, code='600002', first_time='09:30:00', last_time='10:20:00', broken_time='10:25:20')]
+        def fetch(path, selected):
+            with closing(intraday.connect(intraday.store_path(path))) as conn, conn:
+                details.intraday_sources.save_broken_pool(conn, selected, stocks, details.intraday_sources.THS_BROKEN_SOURCE, 'ths.json')
+        with patch.object(details.intraday_sources, 'fetch_broken_pool', side_effect=fetch) as collect, \
+                patch.object(details.intraday_sources, 'last_broken_minute', side_effect=[OSError('offline'), '10:11']) as trades, \
+                patch.object(details.time, 'sleep'):
+            for _ in range(3):
+                details.supplementary(self.path, day, day, ['broken'])
+            self.assertEqual(collect.call_count, 1)
+            self.assertEqual(trades.call_count, 2)
+        rows = intraday.broken_pool_view(self.path, day)['rows']
+        self.assertEqual([row['broken_time'] for row in rows], ['10:11', '10:25:20'])
+        self.assertIn('通达信', rows[0]['broken_time_source'])
+
     def test_snapshot_is_consistent_and_never_replaced(self):
         target = self.directory / 'before'
         cache.snapshot(self.path, target)

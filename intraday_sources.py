@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import threading
 import re
+import sqlite3
 
 import database as db
 import intraday
@@ -14,22 +15,26 @@ import tdx_minutes
 
 AUCTION_URL = "https://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php/CN_Bill.GetBillList"
 BROKEN_POOL_SOURCE = "选股宝公开破板池（全市场）"
+THS_BROKEN_SOURCE = "同花顺公开炸板池（沪深，含 ST）"
+THS_BROKEN_URL = "https://data.10jqka.com.cn/dataapi/limit_up/open_limit_pool"
 _lock = threading.Lock()
 _stock_locks = {}
 _workers = threading.BoundedSemaphore(4)
 
 
-def fetch_json(url, params, raw_dir, label):
+def fetch_json(url, params, raw_dir, label, *, timeout=(4, 10), attempts=2):
     import requests
     referer = "https://vip.stock.finance.sina.com.cn/" if "sina" in url else "https://quote.eastmoney.com/"
-    for attempt in range(2):
+    if url == THS_BROKEN_URL:
+        referer = "https://data.10jqka.com.cn/limit_up/"
+    for attempt in range(attempts):
         try:
-            response = requests.get(url, params=params, timeout=(4, 10), headers={
+            response = requests.get(url, params=params, timeout=timeout, headers={
                 "User-Agent": "Mozilla/5.0", "Referer": referer})
             response.raise_for_status()
             break
         except requests.RequestException:
-            if attempt:
+            if attempt + 1 >= attempts:
                 raise
     payload = response.json()
     raw_dir = Path(raw_dir)
@@ -98,24 +103,23 @@ def sync_catalog(archive_path):
     return save_catalog(archive_path, records, len(records), "腾讯沪深主板行情目录（00/60 全号段核验）")
 
 
-def collect_broken_pool(archive_path, day):
+def collect_broken_pool(archive_path, day, *, date_filters=None):
     """Fetch one selected day's failed-limit names, never every stock's minutes."""
     intraday.validate_day(day)
-    with closing(db.connect(archive_path)) as conn:
+    with closing(sqlite3.connect(Path(archive_path).resolve().as_uri() + '?mode=ro', uri=True)) as conn:
+        conn.row_factory = sqlite3.Row
         if day not in intraday.trading_dates(conn, include_live=True):
             raise ValueError("该日期不在项目已知交易日历中")
-    if not intraday.broken_pool_view(archive_path, day)["needs_collection"]:
-        return intraday.overview(archive_path, day, include_live=True)
-    fetch_broken_pool(archive_path, day)
+    if intraday.broken_pool_view(archive_path, day)["needs_collection"]:
+        fetch_broken_pool(archive_path, day)
+    if date_filters is not None:
+        return intraday.date_broken_view(archive_path, day, include_live=True, **date_filters)
     return intraday.overview(archive_path, day, include_live=True)
 
 
-def fetch_broken_pool(archive_path, day):
-    """Validate and cache all markets; the main-board picker still filters its own scope."""
+def _xgb_broken_rows(payload, day):
     import provider
-    raw_dir = Path(archive_path).resolve().parent / "intraday_raw"
-    payload, raw_path = fetch_json(provider.POOL_URL, {"pool_name": "limit_up_broken", "date": day}, raw_dir, f"broken_{day}")
-    if payload.get("code") != 20000 or not isinstance(payload.get("data"), list) or not payload["data"]:
+    if not isinstance(payload, dict) or payload.get("code") != 20000 or not isinstance(payload.get("data"), list) or not payload["data"]:
         raise ValueError("来源暂未提供该日可核验的破板名单，保留已有缓存")
     records = {}
     for item in payload["data"]:
@@ -138,9 +142,115 @@ def fetch_broken_pool(archive_path, day):
         records[code] = {"date": day, "code": code, "name": name, "market": db.market_for(code), "boards": 0,
                          "stock_type": "broken", "close": close, "pct_change": change,
                          "first_time": first, "broken_time": broken}
+    return list(records.values())
+
+
+def ths_broken_rows(payload, day):
+    """Reject incomplete or cross-day lists; a last seal is not a last break."""
+    import provider
+    from public_market import a_share_symbol
+    data = payload.get('data') if isinstance(payload, dict) and payload.get('status_code') == 0 else None
+    if not isinstance(data, dict) or not isinstance(data.get('page'), dict):
+        raise ValueError('同花顺未提供该日可核验的炸板池')
+    page, items = data['page'], data.get('info')
+    if (not isinstance(items, list) or not items or page.get('page') != 1
+            or page.get('count') != 1 or page.get('total') != len(items)):
+        raise ValueError('同花顺炸板池为空或分页不完整')
+    records = {}
+    for item in items:
+        if not isinstance(item, dict):
+            raise ValueError('同花顺炸板池记录无效')
+        code, name = item.get('code'), item.get('name')
+        if (not isinstance(code, str) or not a_share_symbol(code) or db.market_for(code) == '北交所'
+                or code in records or not isinstance(name, str) or not name.strip()):
+            raise ValueError('同花顺炸板池代码或简称无效、重复')
+        # Some historical records lack change_tag but report a positive open count.
+        if item.get('change_tag') not in ('LIMIT_FAILED', None) or item.get('is_again_limit') not in (0, None):
+            raise ValueError('同花顺未确认该股票开板未封')
+        if item.get('change_tag') is None:
+            provider._positive_integer(item.get('open_num'), 'open_num')
+        first = provider._time_on_day(item.get('first_limit_up_time'), 'first_limit_up_time', day)
+        last = provider._time_on_day(item.get('last_limit_up_time'), 'last_limit_up_time', day)
+        broken = provider._time_on_day(item['last_open_time'], 'last_open_time', day) if item.get('last_open_time') else None
+        close = provider._number(item.get('latest'), 'latest')
+        change = provider._number(item.get('change_rate'), 'change_rate')
+        if (not '09:25:00' <= first <= last <= (broken or '15:00:00') <= '15:00:00'
+                or close <= 0 or change <= -100):
+            raise ValueError('同花顺炸板时间或价格无效')
+        records[code] = dict(date=day, code=code, name=''.join(name.split()), market=db.market_for(code), boards=0,
+                             stock_type='broken', close=close, pct_change=change, first_time=first,
+                             last_time=last, broken_time=broken)
+    return list(records.values())
+
+
+def fetch_ths_broken(archive_path, day):
+    raw_dir = intraday.store_path(archive_path).parent / 'intraday_raw'
+    params = dict(page=1, limit=200, date=day.replace('-', ''), order_field='first_limit_up_time', order_type=0,
+                  filter='HS,GEM2STAR,ST', field='code,name,market_id,latest,change_rate,first_limit_up_time,'
+                  'last_limit_up_time,open_num,last_open_time,change_tag,is_again_limit')
+    payload, raw_path = fetch_json(THS_BROKEN_URL, params, raw_dir, f'ths_broken_{day}', timeout=(3, 6), attempts=1)
+    rows = ths_broken_rows(payload, day)
+    with closing(sqlite3.connect(Path(archive_path).resolve().as_uri() + '?mode=ro', uri=True)) as conn:
+        sealed = {r[0] for r in conn.execute('SELECT code FROM events WHERE date=?', (day,))}
+    if any(row['code'] in sealed for row in rows):
+        raise ValueError('同花顺炸板池与当日收盘涨停档案冲突')
+    return rows, raw_path
+
+
+def last_broken_minute(row):
+    """Optional batch backfill step. Never fetch per-stock trades on a date-page request."""
+    from auction_one_price import upper_limit_price
+    from public_market import a_share_symbol
+    previous = intraday.previous_close(row)
+    upper = upper_limit_price(row, previous)
+    if upper is None:
+        return None
+    limit = int(upper * 100)
+    pages = []
+    tdx_minutes.auction_history(a_share_symbol(row['code']), row['date'], previous, trade_pages=pages)
+    before = broken = None
+    for page in reversed(pages):
+        for clock, price in page:
+            if price > limit:
+                raise ValueError('成交价高于当日涨停价')
+            if before == limit and price < limit:
+                broken = f'{clock // 60:02}:{clock % 60:02}'
+            before = price
+    if before != round(row['close'] * 100):
+        raise ValueError('通达信末笔成交与炸板池收盘价不符')
+    return broken if broken and broken >= row['last_time'][:5] else None
+
+
+def save_broken_pool(conn, day, rows, source, raw_path, *, missing_only=False):
+    values = (day, json.dumps(rows, ensure_ascii=False, allow_nan=False), source, db.now_iso(), raw_path)
+    sql = 'INSERT INTO broken_pools(date,stocks_json,source,fetched_at,raw_path) VALUES (?,?,?,?,?)'
+    if not missing_only:
+        sql += (' ON CONFLICT(date) DO UPDATE SET stocks_json=excluded.stocks_json,source=excluded.source,'
+                'fetched_at=excluded.fetched_at,raw_path=excluded.raw_path')
+        if source == THS_BROKEN_SOURCE:
+            # A narrower fallback must not displace a close or its verified break minutes.
+            sql += " WHERE broken_pools.fetched_at < excluded.date || 'T15:00' OR broken_pools.stocks_json='[]'"
+    conn.execute(sql, values)
+
+
+def fetch_broken_pool(archive_path, day):
+    """A failed full-market request can fall back to a separately labelled Shanghai/Shenzhen pool."""
+    import provider
+    intraday.validate_day(day)
+    raw_dir = intraday.store_path(archive_path).parent / 'intraday_raw'
+    try:
+        payload, raw_path = fetch_json(provider.POOL_URL, {'pool_name': 'limit_up_broken', 'date': day}, raw_dir,
+                                       f'broken_{day}', timeout=(3, 6), attempts=1)
+        rows = _xgb_broken_rows(payload, day)
+        source = BROKEN_POOL_SOURCE
+    except (OSError, ValueError, provider.ProviderError, KeyError, TypeError, AttributeError):
+        try:
+            rows, raw_path = fetch_ths_broken(archive_path, day)
+        except (OSError, ValueError, provider.ProviderError) as exc:
+            raise ValueError(f'{day} 选股宝与同花顺均未取得可核验的炸板名单，保留已有缓存。') from exc
+        source = THS_BROKEN_SOURCE
     with closing(intraday.connect(intraday.store_path(archive_path))) as conn, conn:
-        conn.execute("INSERT INTO broken_pools VALUES (?,?,?,?,?) ON CONFLICT(date) DO UPDATE SET stocks_json=excluded.stocks_json,source=excluded.source,fetched_at=excluded.fetched_at,raw_path=excluded.raw_path",
-                     (day, json.dumps(list(records.values()), ensure_ascii=False, allow_nan=False), BROKEN_POOL_SOURCE, db.now_iso(), raw_path))
+        save_broken_pool(conn, day, rows, source, raw_path)
 
 
 def tencent_reference(payload, symbol, day):

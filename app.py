@@ -191,6 +191,13 @@ def cached_archive_result(server, key, compute):
     return result
 
 
+def broken_filters(values):
+    flags = {key: values.get(key, '0') for key in ('exclude_st', 'exclude_gem', 'exclude_star', 'exclude_bse')}
+    if any(value not in ('0', '1') for value in flags.values()):
+        raise ValueError('股票筛选值应为 0 或 1')
+    return {key: value == '1' for key, value in flags.items()}
+
+
 def read_api(server, path):
     """Shared query routes for the local demo and the public WSGI service."""
     parsed = urlparse(path)
@@ -244,6 +251,9 @@ def read_api(server, path):
     if parsed.path == "/api/date/auction-one-price":
         import auction_one_price
         return auction_one_price.view_day(server.db_path, valid_day(arg("date")))
+    if parsed.path == '/api/date/broken':
+        return intraday.date_broken_view(server.db_path, valid_day(arg('date')), include_live=editable,
+                                         **broken_filters({key: values[0] for key, values in args.items()}))
     if parsed.path == "/api/regional-leaders":
         day = valid_day(arg("date")) if arg("date") else None
         key = "/api/regional-leaders" + ("?" + urlencode({"date": day}) if day else "")
@@ -613,7 +623,9 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.reply(intraday_comparison.collect(self.server.db_path, valid_day(data.get("date", "")), data.get("code", "")))
             if path == "/api/intraday/broken-pool":
                 import intraday_sources
-                return self.reply(intraday_sources.collect_broken_pool(self.server.db_path, valid_day(data.get("date", ""))))
+                filters = broken_filters(data) if data.get('date_details') is True else None
+                return self.reply(intraday_sources.collect_broken_pool(self.server.db_path, valid_day(data.get("date", "")),
+                                                                      date_filters=filters))
             if path == "/api/intraday/timeline/times":
                 import intraday_timeline
                 options = {"force": data.get("force") is True}

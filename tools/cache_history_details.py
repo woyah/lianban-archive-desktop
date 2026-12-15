@@ -66,6 +66,38 @@ def valuations(path, day, stocks):
     return {'saved': saved, 'total': len(expected)}
 
 
+def broken_details(path, day):
+    pool = intraday.broken_pool_view(path, day)
+    cached = not pool['needs_collection']
+    if not cached:
+        intraday_sources.fetch_broken_pool(path, day)
+        pool = intraday.broken_pool_view(path, day)
+    if not pool['rows'] or pool.get('provisional'):
+        raise ValueError('未取得收盘炸板池')
+    rows = pool['rows']
+    added = 0
+    if pool['source'] == intraday_sources.THS_BROKEN_SOURCE:
+        original = json.dumps(rows, ensure_ascii=False, allow_nan=False)
+        for row in rows:
+            if row.get('broken_time'):
+                continue
+            try:
+                clock = intraday_sources.last_broken_minute(row)
+            except (OSError, ValueError):
+                continue
+            if clock:
+                row.update(broken_time=clock, broken_time_source='通达信历史成交（最后一次由涨停价转为较低成交价的分钟）')
+                added += 1
+        if added:
+            with closing(intraday.connect(intraday.store_path(path))) as conn, conn:
+                updated = conn.execute('UPDATE broken_pools SET stocks_json=? WHERE date=? AND source=? AND stocks_json=?',
+                                       (json.dumps(rows, ensure_ascii=False, allow_nan=False), day, pool['source'], original))
+                if updated.rowcount != 1:
+                    raise ValueError('炸板池已变化，保留新数据，请重新核验')
+    return {'cached': cached, 'source': pool['source'], 'total': len(rows), 'added': added,
+            'missing_times': sum(not row.get('broken_time') for row in rows)}
+
+
 def supplementary(path, start, end, phases):
     directory = path.parent / 'history-cache' / f'{start}_{end}'
     directory.mkdir(parents=True, exist_ok=True)
@@ -80,7 +112,7 @@ def supplementary(path, start, end, phases):
             for index, (day, stocks) in enumerate(grouped.items(), 1):
                 prior = progress.execute('SELECT status FROM jobs WHERE phase=? AND date=? AND code=?',
                                          (phase, day, '')).fetchone()
-                if prior and prior[0] == 'ok':
+                if phase != 'broken' and prior and prior[0] == 'ok':
                     counts['cached'] += 1
                     continue
                 status = 'ok'
@@ -88,11 +120,9 @@ def supplementary(path, start, end, phases):
                     if phase == 'clocks':
                         result = intraday_timeline.collect_seal_times(path, day, details=True)
                     elif phase == 'broken':
-                        with closing(read_connection(intraday.store_path(path))) as conn:
-                            cached = conn.execute('SELECT 1 FROM broken_pools WHERE date=?', (day,)).fetchone()
-                        if not cached:
-                            intraday_sources.fetch_broken_pool(path, day)
-                        result = {'cached': bool(cached)}
+                        result = broken_details(path, day)
+                        if result['missing_times']:
+                            status = 'partial'
                     elif phase == 'valuation':
                         result = valuations(path, day, stocks)
                         if result['saved'] < result['total']:

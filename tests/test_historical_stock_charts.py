@@ -85,6 +85,20 @@ class HistoricalStockChartTests(unittest.TestCase):
             result = tdx.auction_history('sz002298', '2025-12-05', 10)
         self.assertEqual(result['points'][0]['volume'], 2000)
 
+    def test_last_break_is_a_trade_transition_across_pages_not_the_last_seal(self):
+        newest = tick_packet([('14:05', 1099, 1)] * 1999 + [('15:00', 1040, 1)])
+        oldest = tick_packet([('09:25', 1100, 1), ('09:30', 1099, 10), ('14:01', 1100, 2)])
+        row = dict(code='002298', name='样本', date='2025-12-05', close=10.4, pct_change=4, last_time='14:01:01')
+        with patch.object(tdx, '_request', side_effect=[newest, oldest]):
+            self.assertEqual(sources.last_broken_minute(row), '14:05')
+        for ticks in [[('09:25', 1099, 1), ('15:00', 1040, 1)],
+                      [('09:25', 1100, 1), ('09:30', 1099, 1), ('15:00', 1040, 1)]]:
+            with patch.object(tdx, '_request', return_value=tick_packet(ticks)):
+                self.assertIsNone(sources.last_broken_minute(row))
+        with patch.object(tdx, '_request', return_value=tick_packet([('09:25', 1100, 1), ('15:00', 1050, 1)])):
+            with self.assertRaisesRegex(ValueError, '收盘'):
+                sources.last_broken_minute(row)
+
     def test_bad_minutes_and_ambiguous_auction_are_rejected(self):
         with patch.object(tdx, '_history', return_value=minute_packet(239)[:-1]):
             with self.assertRaises(ValueError):

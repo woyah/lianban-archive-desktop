@@ -1285,7 +1285,10 @@ async function refreshMeta() {
         state.regionalLeaders = null;
         state.regionalLeadersPending = false;
         if (state.tab === "date" && state.dateDetail === "region") void loadRegionalLeaders();
-        if (state.tab === "date" && state.dateDetail === "broken" && liveChanged) void loadDateBroken(String(getDateQuery()), true);
+        if (state.dateBroken && (liveChanged || archiveChanged)) {
+          state.dateBroken.refresh = true;
+          if (state.tab === "date" && state.dateDetail === "broken") void loadDateBroken(String(getDateQuery()));
+        }
       }
       const closing = meta.closing_speed_update;
       const closingChanged = closing && closing.date === $("trade-date").value &&
@@ -1685,27 +1688,30 @@ function currentDateBroken() {
   return entry && entry.query === String(getDateQuery()) ? entry : null;
 }
 
-async function loadDateBroken(query = String(getDateQuery()), refresh = false) {
+async function loadDateBroken(query = String(getDateQuery())) {
   const previous = state.dateBroken?.query === query ? state.dateBroken : null;
-  if (previous?.pending || previous?.data && !refresh) {
+  if (previous?.pending || previous?.data && !previous.error && !previous.data.broken_pool?.provisional && !previous.refresh) {
     if (state.tab === "date" && state.dateDetail === "broken") renderDateDetails();
     return;
   }
   const entry = state.dateBroken = previous || {query, data: null};
   entry.pending = true;
+  entry.refresh = false;
   entry.error = "";
   if (!entry.data) $("date-result-count-broken").textContent = "—";
   if (state.tab === "date" && state.dateDetail === "broken") renderDateDetails();
   try {
-    const data = await request("/api/intraday/broken-pool", "date-broken-pool", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({date: $("trade-date").value})});
+    const cached = await request(`/api/date/broken?${query}`, "date-broken-cache");
+    if (!cached || state.dateBroken !== entry || query !== String(getDateQuery())) return;
+    if (cached.total !== null) entry.data = cached;
+    if (!cached.broken_pool?.needs_collection || state.meta?.capabilities?.edit_tags === false) return;
+    if (entry.data && state.tab === "date" && state.dateDetail === "broken") renderDateDetails();
+    const data = await request("/api/intraday/broken-pool", "date-broken-pool", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({...Object.fromEntries(getDateQuery()), date_details: true})});
     if (data && state.dateBroken === entry && query === String(getDateQuery())) entry.data = data;
   } catch (error) {
     if (state.dateBroken === entry && query === String(getDateQuery())) {
       entry.error = error.message || "炸板名单暂时无法获取。";
-      try {
-        const cached = await request(`/api/intraday?date=${encodeURIComponent($("trade-date").value)}`, "date-broken-cache");
-        if (cached && state.dateBroken === entry && query === String(getDateQuery())) entry.data = {...cached, stale: true};
-      } catch { /* Keep the collection error visible when no cached pool can be read. */ }
     }
   } finally {
     entry.pending = false;
@@ -2004,8 +2010,8 @@ function renderDateDetails(up = state.dateQuery === String(getDateQuery()) ? sta
   } else if (broken) {
     const pool = data?.broken_pool || {};
     const time = pool.fetched_at?.slice(11, 19);
-    cover.textContent = [pool.source || "炸板池", time ? `采集于 ${time}` : "", brokenEntry?.error || ""].filter(Boolean).join(" · ") || "炸板名单尚未采集";
-    cover.title = "收盘时仍未封板的当日触板股票";
+    cover.textContent = [pool.source || "炸板池", pool.provisional ? "盘中快照，待收盘核验" : "", time ? `采集于 ${time}` : "", brokenEntry?.error || ""].filter(Boolean).join(" · ");
+    cover.title = pool.provisional ? "截至采集时仍未封板的当日触板股票" : "收盘时仍未封板的当日触板股票";
   } else if (up) renderDateStatus(up);
   else { cover.textContent = "仅供参考"; cover.title = ""; }
   cover.classList.toggle("warning", regional ? Boolean(state.regionalLeadersError) : broken ? total == null || Boolean(brokenEntry?.error) : down ? total == null || Boolean(data?.stale || data?.unverified_boards)
@@ -2028,7 +2034,7 @@ function renderDateDetails(up = state.dateQuery === String(getDateQuery()) ? sta
   if (layoutPicker) layoutPicker.hidden = regional || broken;
   document.querySelectorAll("[data-grouping]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.grouping === (state.grouping || "ladder"))));
   area.innerHTML = loading ? loadingHTML() : broken && brokenEntry?.error && !data ? emptyHTML("炸板名单暂时无法获取", brokenEntry.error, "calendar") : regional ? renderRegionalLeaders(data)
-    : broken ? brokenRows.length ? renderDateEventCards(brokenRows, day, "broken", "当日炸板") : emptyHTML("没有炸板记录", data ? "数据源未返回当日炸板股票。" : "正在获取所选日期的炸板名单。", "calendar")
+    : broken ? brokenRows.length ? renderDateEventCards(brokenRows, day, "broken", "当日炸板") : emptyHTML(data ? "没有符合筛选条件的炸板记录" : "炸板名单尚未采集", data ? "当前筛选范围内没有炸板股票。" : "暂无所选日期的炸板名单。", "calendar")
     : rows.length || suspendedRows.length ? grouped
       ? `${down ? '<div class="daily-ladder date-down-ladder">' : `${renderDailyLadderFilters(dailyLadderRows([...rows, ...suspendedRows], {}))}`}${renderIndustryColumns(filteredRows, data.tag_board_counts, {...options, suspendedRows: filteredSuspended, noteRows: [...rows, ...suspendedRows]})}${down ? "</div>" : ""}`
       : renderDailyLadder(rows, options)
@@ -2561,8 +2567,8 @@ function renderStockCard(row, {highlightLatest = true, detailDate = "", leaderRa
   const lastBrokenTime = row.stock_type === "broken" ? row.broken_time : null;
   const useFinalTime = showFinalTime && !row.limit_down && row.stock_type !== "broken";
   const time = escapeHTML(lastBrokenTime || (useFinalTime ? row.last_time : row.first_time || lastLimitDownTime) || "");
-  const timeLabel = lastBrokenTime ? "最后炸板" : useFinalTime ? "最后涨停" : lastLimitDownTime ? "最后跌停" : `首次${direction}`;
-  const prefix = lastBrokenTime ? "末炸 " : useFinalTime || lastLimitDownTime ? "末封 " : ladder && direction === "涨停" ? "首封 " : "";
+  const timeLabel = lastBrokenTime ? "最后炸板" : direction === "炸板" ? "首次触板" : useFinalTime ? "最后涨停" : lastLimitDownTime ? "最后跌停" : `首次${direction}`;
+  const prefix = lastBrokenTime ? "末炸 " : direction === "炸板" ? "首触 " : useFinalTime || lastLimitDownTime ? "末封 " : ladder && direction === "涨停" ? "首封 " : "";
   const timeHTML = closingRate ? `<span class="stock-closing-rate">${escapeHTML(closingRate)}</span>` : showFirstTime && !row.suspended ? `<time class="stock-first-time"${time ? ` datetime="${time}"` : ""} title="${time ? `${timeLabel}时间：${time}` : `${timeLabel}时间暂缺`}">${prefix}${time || "—"}</time>` : "";
   const editTags = archiveEntry && !detailDate && canEditTags()
     ? `<button type="button" class="edit-stock-tags" data-edit-stock-tags="${escapeHTML(row.code)}" aria-label="编辑${escapeHTML(row.name)}标签">编辑</button>` : "";

@@ -328,9 +328,32 @@ def broken_pool_view(archive_path, day):
             return result
         row = conn.execute("SELECT * FROM broken_pools WHERE date=?", (day,)).fetchone()
     if row:
-        result.update(rows=json.loads(row["stocks_json"]), source=row["source"], fetched_at=row["fetched_at"],
-                      needs_collection=live_pool.minute_refresh_due(day, row["fetched_at"]))
+        stocks = json.loads(row["stocks_json"])
+        if not stocks:
+            return result
+        stamp = row["fetched_at"]
+        provisional = stamp < day + 'T15:00'
+        result.update(rows=stocks, source=row["source"], fetched_at=stamp, provisional=provisional,
+                      needs_collection=(provisional and day < db.now_iso()[:10]) or live_pool.minute_refresh_due(day, stamp))
     return result
+
+
+def date_broken_view(archive_path, day, *, include_live=False, exclude_st=False, exclude_gem=False,
+                     exclude_star=False, exclude_bse=False):
+    """Date details use the dated pool, not the current main-board picker."""
+    validate_day(day)
+    pool = broken_pool_view(archive_path, day)
+    excluded = {market for market, hide in (("创业板", exclude_gem), ("科创板", exclude_star), ("北交所", exclude_bse)) if hide}
+    with closing(sqlite3.connect(Path(archive_path).resolve().as_uri() + '?mode=ro', uri=True)) as conn:
+        conn.row_factory = sqlite3.Row
+        snapshot = live_pool.snapshot(conn, day) if include_live else None
+        sealed = ({row['code'] for row in snapshot['records']} if snapshot else
+                  {row[0] for row in conn.execute('SELECT code FROM events WHERE date=?', (day,))})
+        rows = [{**stock, 'stock_type': 'broken', 'initials': db.stock_initials(stock['name'])}
+                for stock in pool.pop('rows') if stock['code'] not in sealed
+                and db.market_for(stock['code']) not in excluded and not (exclude_st and db.is_st_name(stock['name']))]
+        db.enrich_industries(conn, rows)
+    return {'date': day, 'rows': rows, 'total': len(rows) if pool['source'] else None, 'broken_pool': pool}
 
 
 def overview(archive_path, day=None, *, include_live=False):
@@ -349,6 +372,10 @@ def overview(archive_path, day=None, *, include_live=False):
         members = {r["code"]: {"date": selected, "boards": 0, "industry": None,
                                **{k: r[k] for k in ("code", "name", "market")}}
                    for r in universe} if selected else {}
+        broken = broken_pool_view(archive_path, selected)
+        for stock in broken['rows']:
+            if is_mainboard(stock['code']) and stock['code'] not in events:
+                members[stock['code']] = {'industry': None, **stock}
         for code, event in events.items():
             if is_mainboard(code):
                 members[code] = {**members.get(code, {}), **event}
@@ -357,12 +384,8 @@ def overview(archive_path, day=None, *, include_live=False):
             db.enrich_industries(conn, rows[start:start + 250])
         pool = conn.execute("SELECT status,source FROM days WHERE date=?", (selected,)).fetchone()
     sessions, errors = _cached(archive_path, day=selected) if selected else ({}, {})
-    broken = broken_pool_view(archive_path, selected)
-    broken_stocks = {row["code"]: row for row in broken["rows"]}
     for row in rows:
-        if not row["boards"] and row["code"] in broken_stocks:
-            row.update(broken_stocks[row["code"]])
-        row["stock_type"] = "limit_up" if row["boards"] else "broken" if row["code"] in broken_stocks else "mainboard"
+        row["stock_type"] = "limit_up" if row["boards"] else row.get('stock_type', 'mainboard')
         cached = sessions.get((selected, row["code"]))
         row["initials"] = db.stock_initials(row["name"])
         row.update(status=cached["status"] if cached else "missing", point_count=cached["point_count"] if cached else 0,
@@ -380,7 +403,8 @@ def stock_view(archive_path, day, code, *, include_live=False, cached_match=Fals
     validate_day(day)
     if not isinstance(code, str) or not re.fullmatch(r"[0-9]{6}", code):
         raise ValueError("请输入六位股票代码")
-    member = next((r for r in catalog(archive_path) if r["code"] == code), None)
+    broken = next((stock for stock in broken_pool_view(archive_path, day)["rows"] if stock["code"] == code), None)
+    member = broken or next((r for r in catalog(archive_path) if r["code"] == code), None)
     if cached_match:
         path = store_path(archive_path)
         if path.is_file():
@@ -408,7 +432,6 @@ def stock_view(archive_path, day, code, *, include_live=False, cached_match=Fals
             row["blacklisted"] = conn.execute("SELECT 1 FROM stock_blacklist WHERE code=?", (code,)).fetchone() is not None
     if row is None:
         raise ValueError("该股票不在沪深主板目录或本地分时档案中")
-    broken = next((stock for stock in broken_pool_view(archive_path, day)["rows"] if stock["code"] == code), None)
     if not row["boards"] and broken:
         row.update(broken)
     row["stock_type"] = "limit_up" if row["boards"] else "broken" if broken else "mainboard"

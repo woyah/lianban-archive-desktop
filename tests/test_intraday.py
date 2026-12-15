@@ -2,6 +2,7 @@
 from contextlib import closing
 from copy import deepcopy
 from datetime import datetime
+import json
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -220,6 +221,72 @@ class IntradayTests(unittest.TestCase):
         self.assertEqual((detail["stock"]["stock_type"], detail["stock"]["first_time"]), ("broken", "09:40:01"))
         with closing(db.connect(self.path)) as conn:
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM events").fetchone()[0], 2)
+
+    def test_dated_broken_stocks_do_not_depend_on_current_mainboard_directory(self):
+        day = '2026-10-21'
+        sources.save_catalog(self.path, [{'code': '000001', 'name': '*ST今日'}], 1)
+        records = [dict(date=day, code=code, name=name, market=db.market_for(code), boards=0, stock_type='broken')
+                   for code, name in [('600001', '已回封'), ('000001', '历史正常'), ('600002', '不在目录'),
+                                      ('000002', '*ST历史'), ('300001', '创业板'), ('688001', '科创板'), ('920001', '北交所')]]
+        with closing(minute.connect(minute.store_path(self.path))) as conn, conn:
+            conn.execute('INSERT INTO broken_pools VALUES (?,?,?,?,?)',
+                         (day, json.dumps(records), sources.BROKEN_POOL_SOURCE, day+'T16:00:00+08:00', ''))
+        with patch('requests.get', side_effect=AssertionError('offline')):
+            overview = minute.overview(self.path, day)
+            self.assertEqual({r['code'] for r in overview['rows'] if r['stock_type'] == 'broken'}, {'000001','600002'})
+            self.assertEqual(minute.stock_view(self.path, day, '000001')['stock']['name'], '历史正常')
+            self.assertEqual(minute.stock_view(self.path, day, '300001')['stock']['name'], '创业板')
+            route = '/api/date/broken?date=' + day
+            server = SimpleNamespace(db_path=self.path)
+            with patch.object(minute, 'catalog', side_effect=AssertionError('date details must not read the directory')):
+                result = app.read_api(server, route)
+                self.assertEqual({r['code'] for r in result['rows']}, {r['code'] for r in records} - {'600001'})
+                filtered = app.read_api(server, route + '&exclude_st=1&exclude_gem=1&exclude_star=1&exclude_bse=1')
+                self.assertEqual([r['code'] for r in filtered['rows']], ['000001', '600002'])
+                missing = app.read_api(server, '/api/date/broken?date=2026-10-20')
+                self.assertIsNone(missing['total'])
+                self.assertTrue(missing['broken_pool']['needs_collection'])
+
+    def test_broken_fallback_checks_page_and_trading_date_without_inventing_break_time(self):
+        day = '2026-10-21'
+        stamp = int(datetime.fromisoformat(day+'T09:32:00+08:00').timestamp())
+        row = dict(code='000001', name='测试股票', change_tag='LIMIT_FAILED', first_limit_up_time=str(stamp),
+                   last_limit_up_time=str(stamp+30), latest=10.5, change_rate=5, last_open_time=None)
+        page = dict(page=1, count=1, total=1)
+        payload = dict(status_code=0, data=dict(page=page, info=[row]))
+        with patch.object(sources, 'fetch_json', side_effect=[OSError('offline'), (payload, 'fallback.json')]) as fetch:
+            sources.fetch_broken_pool(self.path, day)
+        self.assertEqual(fetch.call_args.args[1]['filter'], 'HS,GEM2STAR,ST')
+        pool = minute.broken_pool_view(self.path, day)
+        self.assertEqual(pool['source'], sources.THS_BROKEN_SOURCE)
+        self.assertEqual(pool['rows'][0]['first_time'], '09:32:00')
+        self.assertIsNone(pool['rows'][0]['broken_time'])
+        for bad in (dict(page={**page, 'count': 2}), dict(page={**page, 'total': 2}),
+                    dict(info=[{**row, 'first_limit_up_time': stamp-86400}]), dict(info=[{**row, 'change_tag': 'LIMIT_BACK'}]),
+                    dict(info=[{**row, 'last_open_time': stamp-1}]), dict(info=[{**row, 'latest': -1}]),
+                    dict(info=[{**row, 'code': '600001'}]), dict(info=[]), dict(info=[row,row], page={**page, 'total': 2})):
+            with self.subTest(bad=bad), patch.object(sources, 'fetch_json', side_effect=[
+                    ({'code': 20000, 'data': None}, 'empty.json'), ({**payload, 'data': {**payload['data'], **bad}}, 'bad.json')]):
+                with self.assertRaises((ValueError, provider.ProviderError)):
+                    sources.fetch_broken_pool(self.path, day)
+            self.assertEqual(minute.broken_pool_view(self.path, day), pool)
+
+    def test_old_midday_pool_is_not_a_confirmed_close(self):
+        day = '2026-10-21'
+        with closing(minute.connect(minute.store_path(self.path))) as conn, conn:
+            conn.execute('INSERT INTO broken_pools VALUES (?,?,?,?,?)',
+                         (day, '[{"code":"000001"}]', sources.BROKEN_POOL_SOURCE, day+'T12:30:00+08:00', ''))
+        self.assertTrue(minute.broken_pool_view(self.path, day)['needs_collection'])
+
+    def test_fallback_does_not_downgrade_an_existing_close(self):
+        day = '2026-10-21'
+        rows = [dict(date=day, code='000001', name='样本', first_time='09:30:00', broken_time='10:02')]
+        with closing(minute.connect(minute.store_path(self.path))) as conn, conn:
+            sources.save_broken_pool(conn, day, rows, sources.THS_BROKEN_SOURCE, 'original.json')
+        with patch.object(sources, 'fetch_json', side_effect=OSError('offline')), \
+                patch.object(sources, 'fetch_ths_broken', return_value=([{**rows[0], 'broken_time': None}], 'retry.json')):
+            sources.fetch_broken_pool(self.path, day)
+        self.assertEqual(minute.broken_pool_view(self.path, day)['rows'], rows)
 
     def test_broken_pool_rejects_wrong_days_sealed_rows_and_empty_retries(self):
         sources.save_catalog(self.path, [{"code": "000001", "name": "破板测试"}], 1)

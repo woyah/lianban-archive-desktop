@@ -11,7 +11,7 @@ import sqlite3
 
 import database as db
 import intraday
-from intraday_sources import BROKEN_POOL_SOURCE, fetch_broken_pool, fetch_json, tencent_reference
+from intraday_sources import BROKEN_POOL_SOURCE, THS_BROKEN_SOURCE, fetch_broken_pool, fetch_json, tencent_reference
 from provider import ProviderError
 from relationships import observed_runs
 from suspension_history import baostock_session
@@ -62,6 +62,9 @@ def archive_runs(archive, cache, *, since=None):
                 return {row["code"]: row for row in json.loads(saved[0])}, saved[1]
         return {}, ""
 
+    def covers(source, code):
+        return source == BROKEN_POOL_SOURCE or (source == THS_BROKEN_SOURCE and db.market_for(code) != '北交所')
+
     columns = "e.date,e.code,e.name,e.market,e.industry,e.boards,e.close,e.pct_change,e.first_time,e.open_times"
     # A reconstructed height can differ from the source only when a verified halt joins two runs.
     candidates = {r[0] for r in archive.execute("SELECT DISTINCT code FROM events WHERE boards IN (6,7)")}
@@ -95,7 +98,7 @@ def archive_runs(archive, cache, *, since=None):
                 "SELECT 1 FROM events WHERE date=? AND code=?", (day, row["code"])).fetchone():
             continue
         broken, source = broken_on(day)
-        if source != BROKEN_POOL_SOURCE:
+        if not covers(source, row['code']):
             unchecked.add(day)
         if row["code"] in broken:
             seventh.append((broken[row["code"]], "broken"))
@@ -126,7 +129,7 @@ def archive_runs(archive, cache, *, since=None):
                     board_days.append(dict(row))
                     continue
                 broken, source = broken_on(day) if not row else ({}, "")
-                if not row and day >= refresh_start and source != BROKEN_POOL_SOURCE:
+                if not row and day >= refresh_start and not covers(source, final['code']):
                     unchecked.add(day)
                 failed = broken.get(final["code"]) if not row else None
                 attempt = dict(row) if row else failed or {"date": day, "code": final["code"]}
