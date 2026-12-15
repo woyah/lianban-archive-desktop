@@ -77,7 +77,10 @@ def serve(port, no_updates=False):
                         preview_directory = self.headers.get('X-Migration-Directory')
                         if preview_directory is not None and unquote(preview_directory) != str(archive.parent):
                             return self.reply({'error': '数据目录已切换，请重新选择迁移文件并核对目标文件夹。'}, 409)
-                        return self.reply(personal_data.import_data(archive, data))
+                        result = personal_data.import_data(archive, data)
+                        if result.get('backup') and self.server.storage_manager:
+                            self.server.storage_manager.refresh()
+                        return self.reply(result)
                 except (ValueError, TypeError, KeyError, OverflowError) as exc:
                     return self.reply({'error': str(exc) or '迁移文件格式无效。'}, 400)
                 except (OSError, sqlite3.Error):

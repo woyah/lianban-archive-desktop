@@ -692,7 +692,7 @@ class LocalHandler(Handler):
             return super().do_GET()
         with self.server.data_request() as allowed:
             if allowed:
-                if path == "/api/settings/preferences":
+                if path in ("/api/settings/preferences", "/api/settings/storage-space"):
                     return self.local_settings(path)
                 return super().do_GET()
             return self.reply({"error": "正在切换数据目录，请稍后重试。"}, 503)
@@ -707,24 +707,29 @@ class LocalHandler(Handler):
             return self.local_settings(path)
         with self.server.data_request() as allowed:
             if allowed:
-                if path == "/api/settings/preferences":
+                if path in ("/api/settings/preferences", "/api/settings/storage-space"):
                     return self.local_settings(path)
                 return super().do_POST()
             return self.reply({"error": "正在切换数据目录，请稍后重试。"}, 503)
 
     def local_settings(self, path):
+        space = path == "/api/settings/storage-space"
         personal = path == "/api/settings/preferences"
         export = path == "/api/settings/industry-ebk"
         if not personal and not export and not self.server.storage_config:
             return self.reply({"error": "接口不存在"}, 404)
         if not self.is_local_request():
             return self.reply({"error": "请从本地网站打开设置。"}, 403)
+        if space and not self.server.storage_manager:
+            return self.reply({"error": "存储统计暂不可用。"}, 503)
         try:
             if personal:
                 from local_preferences import preferences
                 archive = self.server.db_path
                 storage_id = str(archive)
             if self.command == "GET":
+                if space:
+                    return self.reply(self.server.storage_manager.status())
                 if personal:
                     return self.reply({"storage_id": storage_id, "values": preferences(archive)})
                 if export:
@@ -738,6 +743,11 @@ class LocalHandler(Handler):
             data = json.loads(self.rfile.read(length))
             if not isinstance(data, dict):
                 raise ValueError("设置格式无效。")
+            if space:
+                if set(data) != {"refresh"} or data["refresh"] is not True:
+                    raise ValueError("仅支持刷新存储统计。")
+                self.server.storage_manager.refresh()
+                return self.reply(self.server.storage_manager.status(), 202)
             if personal:
                 if data.get("storage_id") != storage_id:
                     return self.reply({"error": "数据目录已切换，请重新读取个人设置。"}, 409)
@@ -782,6 +792,7 @@ class LocalServer(ThreadingHTTPServer):
         self.ebk_directory = saved_ebk_directory(self.ebk_config)
         self._ebk_status, self._ebk_error = "ready", ""
         self.storage_revision = 0
+        self.storage_manager = None
         self._condition = Condition()
         self._active_requests = 0
         self._storage_status = "ready"
@@ -910,8 +921,12 @@ class LocalServer(ThreadingHTTPServer):
 
     def start_data_services(self):
         import abnormal_daily
+        from storage_space import StorageManager
 
         path = self.db_path
+        if self.storage_config:
+            self.storage_manager = StorageManager(path, self.storage_config.resolve().parent)
+            self.storage_manager.start()
         self.closing_speed_collector = closing_speed.Collector(path)
         self.industry_refresher = industry.Refresher(path)
         self.concept_refresher = concept_tags.Refresher(path)
@@ -958,6 +973,9 @@ class LocalServer(ThreadingHTTPServer):
         self.abnormal_refresher.start()
 
     def stop_data_services(self, *, wait=False):
+        if self.storage_manager:
+            self.storage_manager.stop()
+            self.storage_manager = None
         recurring = (self.archive_refresher, self.live_refresher, self.leader_refresher, self.seal_refresher,
                      self.suspension_refresher, self.abnormal_refresher)
         for worker in recurring:

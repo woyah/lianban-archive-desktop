@@ -52,7 +52,7 @@ def snapshot(path, directory):
              path.with_name(path.stem + '.seals.sqlite3')]
     for source in files:
         target = directory / source.name
-        if source.is_file() and not target.exists():
+        if source.is_file() and not target.exists() and not target.with_suffix('.sqlite3.gz').exists():
             with closing(read_connection(source)) as src, closing(sqlite3.connect(target)) as dst:
                 src.backup(dst)
                 if dst.execute('PRAGMA quick_check').fetchone()[0] != 'ok':

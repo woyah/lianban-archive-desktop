@@ -7,7 +7,7 @@
   <meta name="description" content="按交易日期查看 A 股涨跌停和板数，按股票检索连板档案。">
   <title>连板档案 · A 股复盘</title>
   <link rel="preload" href="/fonts/NotoSansSC-VF.woff2?v=20261017-1" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/styles.css?v=2026.12.15.4">
+  <link rel="stylesheet" href="/styles.css?v=2026.12.15.5">
   <link rel="stylesheet" href="/boardui-home.css?v=2026.12.09">
   <link rel="stylesheet" href="/intraday-compare.css?v=20261201-25">
   <link rel="stylesheet" href="/abnormal.css?v=2026.12.09">
@@ -18,9 +18,9 @@
   <script src="/personal-preferences.js?v=2026.12.09" defer></script>
   <script src="/abnormal.js?v=2026.12.09" defer></script>
   <link rel="stylesheet" href="/stock-card-charts.css?v=20261207.8">
-  <script src="/stock-card-charts.js?v=2026.12.15.4" defer></script>
+  <script src="/stock-card-charts.js?v=2026.12.15.5" defer></script>
   <script src="/echarts.min.js?v=2026.12.14.6" defer></script>
-  <script src="/app.js?v=2026.12.15.4" defer></script>
+  <script src="/app.js?v=2026.12.15.5" defer></script>
   <script src="/intraday-compare.js?v=2026.12.09" defer></script>
   <script src="/review.js?v=2026.12.10.4" defer></script>
 </head>
@@ -196,6 +196,27 @@
     </section>
 
     <section id="settings-view" aria-label="设置" hidden>
+      <section id="storage-space" class="panel storage-panel" aria-labelledby="space-title" hidden>
+        <div class="storage-heading space-heading">
+          <h2 id="space-title">存储空间管理</h2>
+          <button id="space-refresh" type="button" class="button secondary small" aria-label="刷新存储统计" title="刷新存储统计">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9 9 0 0 1 6.74 3.03L21 9m0-6v6h-6m6 3a9 9 0 0 1-9 9 9 9 0 0 1-6.74-3.03L3 15m6 0H3v6"/></svg>
+          </button>
+        </div>
+        <div class="space-body">
+          <div class="space-summary">合计 <strong id="space-total">—</strong><span id="space-time"></span></div>
+          <div class="space-bar" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+          <dl class="space-breakdown">
+            <div><dt>数据库</dt><dd id="space-database">—</dd></div>
+            <div><dt>历史快照</dt><dd id="space-snapshots">—</dd></div>
+            <div><dt>行情缓存</dt><dd id="space-cache">—</dd></div>
+            <div><dt>构建文件</dt><dd id="space-builds">—</dd></div>
+          </dl>
+          <div class="space-policy"><strong>自动压缩</strong><span>最近 10 份备份保留原件，更早的备份压缩为 .gz</span></div>
+          <p id="space-backups"></p>
+          <p id="space-status" role="status"></p>
+        </div>
+      </section>
       <section class="panel storage-panel" aria-labelledby="folder-settings-title">
         <h2 class="storage-heading" id="folder-settings-title">文件夹设置</h2>
         <section class="folder-setting" id="storage-panel" aria-labelledby="storage-title">

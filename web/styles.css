@@ -1,4 +1,34 @@
 /* Self-hosted Noto Sans SC, SIL OFL 1.1; license and provenance: fonts/. */
+#storage-space { margin-bottom: 20px; font-variant-numeric: tabular-nums; }
+#storage-space .space-heading, .space-summary, .space-policy { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+#storage-space .space-heading { justify-content:space-between; padding-block:12px; }
+#space-title { margin:0; font:inherit; }
+#space-refresh { width:34px; height:34px; padding:0; justify-content:center; }
+#space-refresh:focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
+.space-body { padding:18px 24px 20px; color:var(--color-text-secondary); font-size:14px; line-height:1.6; }
+.space-summary strong { font-size:22px; font-weight:600; color:var(--color-text-primary); }
+#space-time { margin-inline-start:auto; font-size:12px; }
+.space-bar { display:flex; background:var(--color-separator-border); height:12px; border-radius:4px; overflow:hidden; margin-block:10px 14px; }
+.space-bar i, .space-breakdown dt::before { background:var(--usage-color); }
+.space-bar i:first-child, .space-breakdown div:first-child { --usage-color:#427ada; }
+.space-bar i:nth-child(2), .space-breakdown div:nth-child(2) { --usage-color:#239983; }
+.space-bar i:nth-child(3), .space-breakdown div:nth-child(3) { --usage-color:#df9b35; }
+.space-bar i:last-child, .space-breakdown div:last-child { --usage-color:#989daa; }
+.space-breakdown { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin:0; }
+.space-breakdown dt { display:flex; align-items:center; gap:8px; }
+.space-breakdown dt::before { content:""; width:9px; height:9px; border-radius:2px; }
+.space-breakdown dd { margin:2px 0 0 17px; color:var(--color-text-primary); font-size:16px; font-weight:550; }
+.space-policy { margin-top:16px; padding-top:14px; border-top:1px solid var(--color-separator-border); row-gap:3px; }
+.space-policy strong { color:var(--color-text-primary); font-weight:600; }
+.space-body p { margin:4px 0 0; font-size:13px; }
+.space-body p:empty { display:none; }
+#space-status.error { color:var(--red-dark, #b84b32); }
+@media (max-width:740px) {
+  .space-body { padding:14px 16px 16px; }
+  .space-breakdown { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .space-breakdown dd { font-size:14px; margin-inline-start:0; }
+  .space-policy strong { width:100%; }
+}
 @media (any-hover: hover) {
   /* Keep the scrollbar space reserved and restore component colors on hover. */
   :where(body *):not(:hover) { scrollbar-color: transparent transparent !important; }

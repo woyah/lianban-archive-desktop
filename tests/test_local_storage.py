@@ -90,6 +90,26 @@ class LocalStorageTests(unittest.TestCase):
             _, pending = self.request(route, {"choose": True})
             self.assertEqual(self.wait_for_storage(pending, route)["directory"], str(self.target))
 
+    def test_disk_usage_is_local_and_switches_to_the_active_folder(self):
+        route = '/api/settings/storage-space'
+        self.assertEqual(self.request(route, Origin='https://other.example')[0], 403)
+        self.assertEqual(self.request(route, {'directory': str(self.target)})[0], 400)
+        self.assertTrue(self.server.storage_manager.idle.wait(5))
+        status, original = self.request(route)
+        self.assertEqual((status, original['status']), (200, 'ready'))
+        self.assertGreater(original['sizes']['database'], 0)
+        with closing(db.connect(self.target / self.source.name)):
+            pass
+        (self.target / 'backups').mkdir()
+        (self.target / 'backups/keep.txt').write_bytes(b'opaque')
+        self.assertEqual(self.switch(self.target)['status'], 'saved')
+        self.assertTrue(self.server.storage_manager.idle.wait(5))
+        self.assertEqual(self.request(route)[1]['sizes']['snapshots'], 6)
+        (self.target / 'backups/another.txt').write_bytes(b'1234')
+        self.assertEqual(self.request(route, {'refresh': True})[0], 202)
+        self.assertTrue(self.server.storage_manager.idle.wait(5))
+        self.assertEqual(self.request(route)[1]['sizes']['snapshots'], 10)
+
     def test_ebk_location_rejects_non_folder_and_external_changes(self):
         route = "/api/settings/industry-ebk"
         self.assertEqual(self.request(route, {"directory": "relative"})[0], 400)

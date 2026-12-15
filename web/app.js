@@ -101,38 +101,16 @@ async function request(path, channel, {reuse = false, onReadRetry, ...options} =
     const pages = reuse ? (state.queryPages ||= new Map()) : null;
     const previous = pages?.get(channel);
     const memory = previous?.path === path && !options.method ? previous : null;
-    let cache = null, cached = null;
-    const useBrowserCache = state.meta && !state.meta.capabilities?.personal_preferences;
-    if (useBrowserCache && (!options.method || options.method === "GET") && path.startsWith("/api/") && !["/api/meta", "/api/stocks", "/api/settings/storage"].includes(path.split("?")[0]) && typeof caches !== "undefined") {
-      try {
-        cache = await caches.open("lianban-query-v1");
-        if (!memory) cached = await cache.match(path);
-      } catch { /* Storage restrictions must not prevent a normal query. */ }
-    }
     const headers = { Accept: "application/json", ...options.headers };
-    if (memory || cached) headers["If-None-Match"] = memory?.etag || cached.headers.get("ETag");
-    const {response, data, copy} = await fetchQueryJson(path, {...options, signal: controller.signal, headers, cache: "no-store"}, cache, onReadRetry);
+    if (memory) headers["If-None-Match"] = memory.etag;
+    const {response, data} = await fetchQueryJson(path, {...options, signal: controller.signal, headers, cache: "no-store"}, onReadRetry);
     if (response.status === 304 && memory) return memory.data;
-    if (response.status === 304 && cached) {
-      const data = await cached.json();
-      if (pages && !controller.signal.aborted) pages.set(channel, {path, etag: headers["If-None-Match"], data});
-      return data;
-    }
     const etag = response.headers.get("ETag");
     if (!response.ok) throw new Error(data?.error || data?.message || `服务器返回 ${response.status}`);
     if (!data) throw new Error("服务器未返回有效的数据。");
     if (pages && !controller.signal.aborted) {
       if (etag) pages.set(channel, {path, etag, data});
       else pages.delete(channel);
-    }
-    if (cache) {
-      try {
-        if (copy) {
-          await cache.put(path, copy);
-          const keys = await cache.keys();
-          if (keys.length > 12) await cache.delete(keys[0]);
-        } else await cache.delete(path);
-      } catch { /* Quota limits leave the freshly fetched result usable. */ }
     }
     return data;
   } catch (error) {
@@ -142,19 +120,18 @@ async function request(path, channel, {reuse = false, onReadRetry, ...options} =
   } finally { clearTimeout(timeout); }
 }
 
-async function fetchQueryJson(path, options, cache, onReadRetry) {
+async function fetchQueryJson(path, options, onReadRetry) {
   const {signal} = options;
   const delays = onReadRetry && (!options.method || options.method === "GET") ? [1000, 3000] : [];
   for (let attempt = 0; ; attempt++) {
     signal.throwIfAborted();
     try {
       const response = await fetch(path, options);
-      const copy = cache && response.ok && response.headers.get("ETag") ? response.clone() : null;
       const data = response.status === 304 ? null : await response.json().catch(error => {
         if (delays.length && response.ok && error.name === "TypeError") throw error;
         return null;
       });
-      if (attempt >= delays.length || ![502, 503, 504].includes(response.status)) return {response, data, copy};
+      if (attempt >= delays.length || ![502, 503, 504].includes(response.status)) return {response, data};
     } catch (error) {
       if (!delays.length || signal.aborted || error.name !== "TypeError") throw error;
       if (attempt >= delays.length) throw new Error("与本地服务的连接中断，请重新读取。");
@@ -6788,7 +6765,63 @@ async function openMinuteTimelineNode(code, clock, peer = "") {
   chart.scrollIntoView?.({block: "center", behavior: "smooth"});
 }
 
+function storageBytes(value) {
+  const units = ["B", "KiB", "MiB", "GiB", "TiB", "PiB"];
+  let index = 0;
+  while (value >= 1024 && index < units.length - 1) { value /= 1024; index++; }
+  return `${Number(value.toFixed(value < 10 ? 2 : 1))} ${units[index]}`;
+}
+
+function renderStorageSpace(report) {
+  const {sizes, total, plain, compressed, saved, updated, skipped, unreadable, status} = report;
+  if (sizes) {
+    $("space-total").textContent = storageBytes(total);
+    const bars = $("storage-space").querySelectorAll(".space-bar i");
+    ["database", "snapshots", "cache", "builds"].forEach((key, index) => {
+      $("space-" + key).textContent = storageBytes(sizes[key]);
+      bars[index].style.width = `${total ? 100 * sizes[key] / total : 0}%`;
+    });
+    $("space-backups").textContent = `未压缩 ${plain} 份 · 已压缩 ${compressed} 份` +
+      (saved ? ` · 本次运行节省 ${storageBytes(saved)}` : "");
+    $("space-time").textContent = updated ? `更新于 ${new Date(updated * 1000).toLocaleTimeString("zh-CN", {hour12: false})}` : "";
+  }
+  const message = $("space-status");
+  message.classList.toggle("error", Boolean(unreadable || skipped));
+  if (status === "scanning") message.textContent = "正在统计存储空间…";
+  else if (status === "compressing") message.textContent = "正在压缩并校验较早的备份…";
+  else if (unreadable) message.textContent = `有 ${unreadable} 处无法读取，统计不完整，已暂停压缩。`;
+  else if (skipped) message.textContent = `跳过 ${skipped} 份备份，原件已保留。请检查文件占用、同名压缩包或磁盘空间。`;
+  else message.textContent = "";
+}
+
+async function loadStorageSpace(refresh = false) {
+  if (state.spacePending || !state.meta.capabilities?.local_storage) return;
+  const panel = $("storage-space"), button = $("space-refresh"), message = $("space-status");
+  panel.hidden = false;
+  state.spacePending = button.disabled = true;
+  message.classList.remove("error");
+  message.textContent = "正在统计存储空间…";
+  try {
+    let options = refresh ? {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({refresh: true})} : {};
+    do {
+      const report = await request("/api/settings/storage-space", "storage-space", options);
+      if (!report) return;
+      if (report.status === "error") throw new Error("无法统计存储空间，请检查文件夹权限后刷新。");
+      renderStorageSpace(report);
+      if (report.status === "ready") break;
+      options = {};
+      await new Promise(resolve => setTimeout(resolve, 1000));
+    } while (state.tab === "settings");
+  } catch (error) {
+    message.classList.add("error");
+    message.textContent = error.message;
+  } finally {
+    state.spacePending = button.disabled = false;
+  }
+}
+
 async function loadStorageSettings() {
+  loadStorageSpace();
   await Promise.all([
     state.meta.capabilities?.local_storage && loadDirectorySetting("storage"),
     state.meta.capabilities?.local_ebk_export && loadDirectorySetting("ebk"),
@@ -6867,6 +6900,7 @@ $("nav-settings").addEventListener("click", () => {
   $("main").scrollIntoView({block: "start"});
 });
 $("storage-directory").addEventListener("click", () => loadDirectorySetting("storage", true));
+$("space-refresh").addEventListener("click", () => loadStorageSpace(true));
 $("ebk-directory").addEventListener("click", () => loadDirectorySetting("ebk", true));
 $("retry-button").addEventListener("click", () => state.retry?.());
 $("trade-date").addEventListener("change", changeQueryDate);
@@ -7665,9 +7699,7 @@ async function initialize() {
     await PersonalPreferences.initialize(meta.capabilities?.personal_preferences, applyPersonalPreferences, showError);
     applyPersonalPreferences([RELATION_HEIGHT_KEY, RECENT_STOCKS_KEY, RECENT_TREND_TARGETS_KEY, "shareholder_blocked_types"]);
     // Older versions kept a few complete query responses (including stock notes) on this origin.
-    if (meta.capabilities?.personal_preferences && typeof caches !== "undefined") {
-      await caches.delete("lianban-query-v1").catch(() => {});
-    }
+    try { await globalThis.caches?.delete("lianban-query-v1"); } catch { /* Some hosts disable CacheStorage. */ }
     renderMeta(meta);
     await restoreFromURL({remember: true});
   } catch (error) { showError(error, initialize); $("date-table-area").innerHTML = emptyHTML("等待连接历史数据库", "服务连接成功后，将展示真实的历史涨停记录。", "calendar"); $("date-table-area").setAttribute("aria-busy", "false"); }

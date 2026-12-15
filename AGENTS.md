@@ -1,6 +1,10 @@
 # 连板档案 · 本地共享版
 
-本目录是供他人从 GitHub 下载使用的独立共享项目，目标仓库为 `https://github.com/woyah/lianban-archive-desktop.git`，分支 `main`。不要向私有开发仓库或 `server-deploy` 分支推送本项目。
+## 强制约束（2026-12-15）
+
+**禁止使用浏览器测试这个项目。** 禁止外部浏览器、内置浏览器标签、无头浏览器及 Playwright、Selenium、Puppeteer 等浏览器自动化。界面验收只用 Mac 原生应用窗口。允许不启动浏览器的 Python、Node.js、Swift 单元测试和静态检查。详见 [AGENT.md](AGENT.md)。
+
+本工作区目标仓库为 `https://github.com/woyah/lianban-archive-desktop.git`，仅在 `my-dev` 分支开发、提交和推送。未经用户明确许可，不得改动、合并或推送 `main`。不要向私有开发仓库或 `server-deploy` 分支推送本项目。
 
 ## Agent 数据读取入口
 

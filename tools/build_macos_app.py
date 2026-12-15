@@ -72,6 +72,11 @@ def make_app(arch, binary=None):
 ''')
     report={'version':version,'architecture':arch,'application':str(app),'image_root':str(image),'payload':str(core),'payload_sha256':sha(core),'bundle_id':bundle['id'],'source_hashes':provenance()}
     STATE.parent.mkdir(exist_ok=True);STATE.write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n')
+    from storage_space import record_local_build
+    try:
+        record_local_build(ROOT, bundle['id'])
+    except OSError as exc:
+        print('本机构建位置未记录：', exc, file=sys.stderr)
     print('NATIVE APP READY:',json.dumps(report,ensure_ascii=False),flush=True)
     return report
 
