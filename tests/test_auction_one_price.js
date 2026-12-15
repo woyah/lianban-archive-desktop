@@ -36,6 +36,36 @@ assert.match(context.auctionUnmatchedHTML({...quote, amount: null}), /暂无数�
 context.state.meta.capabilities = {edit_tags: true};
 assert.match(context.auctionUnmatchedHTML(null), /data-auction-collect/);
 assert.match(context.auctionCoverageHTML([row, {...row, unmatched:quote}]), /金额已取 1 \/ 2.*data-auction-batch/);
+const auctionRows = [null, 0, 120000, 99000000, 120000].map((amount, index) => ({
+  ...row, code: String(600005 - index), unmatched: amount === null ? null : {...quote, amount},
+}));
+const ranked = context.renderAuctionOnePrice({status: "complete", rows: auctionRows}, "2026-12-10");
+const order = [...ranked.matchAll(/data-code="(\d+)"/g)].map(match => match[1]);
+assert.deepEqual(order, ["600002", "600001", "600003", "600004", "600005"],
+  "rank by unrounded yuan, code for ties, zero before missing");
+assert.equal(auctionRows[0].code, "600005", "sorting must not reorder a running collection queue");
+
+// Supplementing one quote must move its existing card without remounting other charts.
+const list = {insertBefore(card, before) {
+  order.splice(order.indexOf(card.code), 1);
+  order.splice(before ? order.indexOf(before.code) : order.length, 0, card.code);
+}};
+const cards = new Map(order.map(code => [code, {code, parentElement: list}]));
+const area = {querySelector(selector) {
+  const code = selector.match(/"(\d+)"/)?.[1];
+  if (!code) return null;
+  return selector.includes("data-auction-unmatched") ? {closest: () => cards.get(code)} : cards.get(code);
+}};
+const day = "2026-12-10";
+context.$ = id => id === "trade-date" ? {value: day} : area;
+context.CSS = {escape: value => value};
+context.state.dateAuctionOnePrice = {day, data: {rows: auctionRows}};
+context.updateAuctionUnmatched(day, "600005", quote);
+assert.deepEqual(order, ["600005", "600002", "600001", "600003", "600004"]);
+context.updateAuctionUnmatched(day, "600005", {...quote, time: "09:24:55", amount: 0});
+assert.equal(order[0], "600005", "a stale quote cannot change the ranking");
+context.updateAuctionUnmatched(day, "600005", {...quote, time: "09:24:59", amount: 0});
+assert.equal(order.at(-1), "600005", "newer smaller quotes can move to the end");
 const withoutBrokenFeedback = context.renderAuctionOnePrice({status: "complete", rows: [{...row, broken_time: null}], source: "通达信历史成交", note: "核验完成"}, "2026-12-10");
 assert.match(withoutBrokenFeedback, /炸板反馈待核验|炸板反馈未记录/);
 assert.doesNotMatch(withoutBrokenFeedback, /盘中未炸板/);

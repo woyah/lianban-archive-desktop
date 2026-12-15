@@ -115,11 +115,30 @@ assert.deepEqual(codes(context.renderDailyLadder(finalSealRows, {sortByFinalTime
   ["600001", "600002", "600003", "600004"],
   "limit-up detail sorting uses final seal time ascending, code for same-second ties, and missing times last");
 const finalTimeCard = context.renderDailyLadder(finalSealRows, {sortByFinalTime: true});
+assert.match(finalTimeCard.split('data-card-code="600004"')[1].split('</li>')[0], /最后涨停时间暂缺/,
+  "a missing final time must not be replaced by a first seal");
 assert.match(finalTimeCard.split('data-card-code="600001"')[1].split('</li>')[0], /最后涨停时间：09:45:00/,
   "sorted limit-up cards display the final seal time used by the ordering");
 assert.deepEqual(codes(context.renderDailyLadder(finalSealRows)),
   ["600004", "600003", "600002", "600001"],
   "other daily ladder callers retain their existing first-seal ordering");
+
+const markup = fs.readFileSync(path.join(__dirname, "../web/index.html"), "utf8");
+const sortOptions = markup.match(/<select id="date-seal-sort"[^>]*>([\s\S]*?)<\/select>/)?.[1] || "";
+assert.match(sortOptions, /value="first_time">首次涨停时间/);
+assert.match(sortOptions, /value="last_time" selected>最终涨停时间/);
+const styles = fs.readFileSync(path.join(__dirname, "../web/styles.css"), "utf8");
+const sticky = styles.match(/#daily-ladder-results \.daily-ladder-tier-heading\s*\{([^}]+)\}/)?.[1] || "";
+assert.match(sticky, /position:\s*sticky/);
+assert.match(sticky, /align-self:\s*start/);
+assert.match(sticky, /top:.*--query-sticky-bottom.*--date-heading-height/);
+const heights = new Map();
+const offsets = vm.createContext({$: id => ({getBoundingClientRect: () => ({height: id === 'stock-sticky' ? 81 : 123.5})}),
+  getComputedStyle: () => ({top: '4px'}), document: {documentElement: {style: {setProperty: (key, value) => heights.set(key, value)}}}});
+vm.runInContext(source.slice(source.indexOf('function updateQueryStickyOffset'), source.indexOf('function updateURL')), offsets);
+offsets.updateQueryStickyOffset();
+assert.equal(heights.get('--query-sticky-bottom'), '85px');
+assert.equal(heights.get('--date-heading-height'), '124px', 'account for wrapped detail tabs');
 
 state.dailyLadderFilters = {industry: "光伏设备", region: "广西"};
 const filtered = context.renderDailyLadder(rows);

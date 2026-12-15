@@ -157,6 +157,8 @@ function updateQueryStickyOffset() {
   const query = $("stock-sticky");
   const offset = query.getBoundingClientRect().height + (parseFloat(getComputedStyle(query).top) || 0);
   document.documentElement.style.setProperty("--query-sticky-bottom", `${Math.ceil(offset)}px`);
+  const heading = $("date-results-heading").getBoundingClientRect().height;
+  document.documentElement.style.setProperty("--date-heading-height", `${Math.ceil(heading)}px`);
 }
 function updateURL({replace = false} = {}) {
   const params = new URLSearchParams();
@@ -1772,8 +1774,16 @@ function isAuctionOnePriceToday(day, today = state.meta?.live?.today || localISO
   return day === today;
 }
 
+function auctionAmount(quote) {
+  return Number.isFinite(quote?.amount) && quote.amount >= 0 ? quote.amount : -1;
+}
+
+function compareAuctionAmounts(a, b) {
+  return auctionAmount(b.unmatched) - auctionAmount(a.unmatched) || a.code.localeCompare(b.code);
+}
+
 function auctionUnmatchedHTML(quote) {
-  if (!Number.isFinite(quote?.amount) || quote.amount < 0) {
+  if (auctionAmount(quote) < 0) {
     const collect = state.meta?.capabilities?.edit_tags === true
       ? '<button type="button" data-auction-collect title="补取该股所选日的竞价快照">补取</button>' : "";
     return `<div class="auction-amount-empty"><span>未匹配金额</span><span role="status">暂无数据</span>${collect}</div>`;
@@ -1789,7 +1799,7 @@ function auctionUnmatchedHTML(quote) {
 }
 
 function auctionCoverageHTML(rows) {
-  const count = rows.filter(row => Number.isFinite(row.unmatched?.amount)).length;
+  const count = rows.filter(row => auctionAmount(row.unmatched) >= 0).length;
   const batch = state.dateAuctionOnePrice?.batch;
   const collect = count < rows.length && state.meta?.capabilities?.edit_tags === true
     ? `<button type="button" data-auction-batch${batch ? " disabled" : ""}>${batch ? "正在补取…" : "补取当日缺失"}</button>` : "";
@@ -1822,12 +1832,21 @@ async function collectMissingAuctionAmounts() {
 
 function updateAuctionUnmatched(day, code, quote) {
   const entry = state.dateAuctionOnePrice;
-  if (!Number.isFinite(quote?.amount) || entry?.day !== day || $("trade-date").value !== day) return;
+  if (auctionAmount(quote) < 0 || entry?.day !== day || $("trade-date").value !== day) return;
   const row = entry.data?.rows?.find(item => item.code === code);
-  if (!row || row.unmatched && row.unmatched.time >= quote.time) return;
+  if (!row || auctionAmount(row.unmatched) >= 0 && row.unmatched.time >= quote.time) return;
   row.unmatched = quote;
-  const target = $("date-table-area").querySelector(`[data-auction-unmatched="${CSS.escape(code)}"]`);
-  if (target) target.innerHTML = auctionUnmatchedHTML(quote);
+  const area = $("date-table-area");
+  const target = area.querySelector(`[data-auction-unmatched="${CSS.escape(code)}"]`);
+  if (target) {
+    target.innerHTML = auctionUnmatchedHTML(quote);
+    // Only move the changed card. Keep mounted charts and the batch queue intact.
+    const card = target.closest("[data-card-code]");
+    const ranked = [...entry.data.rows].sort(compareAuctionAmounts);
+    const next = ranked[ranked.indexOf(row) + 1];
+    const before = next ? area.querySelector(`[data-card-code="${CSS.escape(next.code)}"]`) : null;
+    if (card.nextElementSibling !== before) card.parentElement.insertBefore(card, before);
+  }
   refreshAuctionCoverage(entry);
 }
 
@@ -1852,7 +1871,7 @@ async function collectAuctionUnmatched(button) {
 
 function renderAuctionOnePrice(data, day, error = "", today = state.meta?.live?.today || localISODate()) {
   if (error && !data) return emptyHTML("竞价一字板数据读取失败", error, "calendar");
-  const rows = data?.rows || [];
+  const rows = [...(data?.rows || [])].sort(compareAuctionAmounts);
   let content;
   if (data?.status === "missing" && isAuctionOnePriceToday(day, today)) {
     content = emptyHTML("竞价一字板待核验", data.note || "请在收盘核验后重新查看。", "calendar");
@@ -1870,7 +1889,7 @@ function renderAuctionOnePrice(data, day, error = "", today = state.meta?.live?.
       const details = `<div data-auction-unmatched="${escapeHTML(row.code)}">${auctionUnmatchedHTML(row.unmatched)}</div><div class="auction-one-price-details"><span>09:25 撮合 ${escapeHTML(numberValue(row.match_price, 2))}</span><span>撮合量 ${escapeHTML(numberValue(row.match_volume))} 股</span><span>${!(row.boards > 0) ? "板数待确认" : `${escapeHTML(numberValue(row.boards))} 板`}</span><span>${brokenFeedback}</span></div>`;
       return renderStockCard({...row, archived: true}, {detailDate: day, highlightLatest: false, showFirstTime: false, ladder: true, leaderDetail: details});
     }).join("");
-    content = `<div class="daily-ladder"><div class="daily-ladder-summary"><span>${escapeHTML(day)} · 竞价一字板 · <strong>${numberValue(rows.length)}</strong> 只</span></div><section aria-label="竞价一字板"><header class="auction-heading"><h3>09:25 正式撮合价等于当日涨停价</h3><span class="auction-price-basis">未匹配金额取 09:24 至 09:25 的最后一笔快照，点击金额可查看计算明细</span><div data-auction-coverage>${auctionCoverageHTML(rows)}</div></header><ul class="daily-ladder-stocks">${cards}</ul></section></div>`;
+    content = `<div class="daily-ladder"><div class="daily-ladder-summary"><span>${escapeHTML(day)} · 竞价一字板 · <strong>${numberValue(rows.length)}</strong> 只 · 未匹配金额从大到小</span></div><section aria-label="竞价一字板"><header class="auction-heading"><h3>09:25 正式撮合价等于当日涨停价</h3><span class="auction-price-basis">未匹配金额取 09:24 至 09:25 的最后一笔快照，点击金额可查看计算明细</span><div data-auction-coverage>${auctionCoverageHTML(rows)}</div></header><ul class="daily-ladder-stocks">${cards}</ul></section></div>`;
   }
   const coverage = data?.coverage || {};
   const details = [
@@ -1943,6 +1962,8 @@ async function loadDateDown(query, refresh = false) {
 }
 
 function renderDateDetails(up = state.dateQuery === String(getDateQuery()) ? state.dateData : null) {
+  const limitUp = (state.dateDetail || "up") === "up";
+  $("date-seal-sort-control").hidden = !limitUp;
   $("date-result-count-up").textContent = numberValue(up ? dailyLadderRows(up.rows || []).length : null);
   if (state.dateDetail !== "flow") disposeRegionalTrend($("date-table-area"));
   if (state.dateDetail === "auction-one-price") { renderDateAuctionPanel(); return; }
@@ -1997,7 +2018,9 @@ function renderDateDetails(up = state.dateQuery === String(getDateQuery()) ? sta
     return;
   }
   state.tierRefreshPending = false;
-  const options = {highlightLatest: !down && !broken && !data?.provisional, limitDown: down, ladderCards: down, sortByFinalTime: !down && !broken && !regional, showLimitUpHistory: !down && !broken && !regional, insights: !down && !broken && !regional ? insights : null, suspendedRows, day, tierNotes: data?.tier_notes, firstBoardNotes: data?.first_board_notes};
+  const options = {highlightLatest: !down && !broken && !data?.provisional, limitDown: down, ladderCards: down,
+    sortByFinalTime: limitUp && $("date-seal-sort").value !== "first_time", showLimitUpHistory: limitUp,
+    insights: limitUp ? insights : null, suspendedRows, day, tierNotes: data?.tier_notes, firstBoardNotes: data?.first_board_notes};
   const grouped = down || state.grouping && state.grouping !== "ladder";
   const filteredRows = down ? rows : dailyLadderRows(rows);
   const filteredSuspended = down ? [] : dailyLadderRows(suspendedRows);
@@ -2279,7 +2302,7 @@ function compareStockFinalTime(a, b) {
 }
 
 function renderHierarchyStockGroups(rows, roots, highlightLatest, {ladderCards = false, showLimitUpHistory = false, compareStocks = compareStockFirstTime} = {}) {
-  const cardOptions = {highlightLatest, ladder: ladderCards, showLimitUpHistory};
+  const cardOptions = {highlightLatest, ladder: ladderCards, showLimitUpHistory, showFinalTime: compareStocks === compareStockFinalTime};
   if (!Array.isArray(roots)) roots = [roots];
   if (!roots.some(root => tagHierarchy().parentKeys.has(root.toLocaleLowerCase()))) return `<ul class="industry-stock-list">${[...rows].sort(compareStocks).map(row => renderStockCard(row, cardOptions)).join("")}</ul>`;
   const rootKeys = new Set(roots.map(root => root.toLocaleLowerCase()));
@@ -2536,10 +2559,11 @@ function renderStockCard(row, {highlightLatest = true, detailDate = "", leaderRa
   const sealBadge = seal ? `<span class="stock-horizontal-seal" title="${escapeHTML(`${seal.start} 至收盘，封单量波动 ${seal.variation_pct}%`)}">疑似横单</span>` : "";
   const lastLimitDownTime = row.limit_down && !row.first_time ? row.last_time : null;
   const lastBrokenTime = row.stock_type === "broken" ? row.broken_time : null;
-  const finalTime = showFinalTime && !row.limit_down && row.stock_type !== "broken" ? row.last_time || row.first_time : null;
-  const time = escapeHTML(lastBrokenTime || finalTime || row.first_time || lastLimitDownTime || "");
-  const timeLabel = lastBrokenTime ? "最后炸板" : finalTime ? "最后涨停" : lastLimitDownTime ? "最后跌停" : `首次${direction}`;
-  const timeHTML = closingRate ? `<span class="stock-closing-rate">${escapeHTML(closingRate)}</span>` : showFirstTime && !row.suspended ? `<time class="stock-first-time"${time ? ` datetime="${time}"` : ""} title="${time ? `${timeLabel}时间：${time}` : `${timeLabel}时间暂缺`}">${lastBrokenTime ? "末炸 " : finalTime || lastLimitDownTime ? "末封 " : ""}${time || "—"}</time>` : "";
+  const useFinalTime = showFinalTime && !row.limit_down && row.stock_type !== "broken";
+  const time = escapeHTML(lastBrokenTime || (useFinalTime ? row.last_time : row.first_time || lastLimitDownTime) || "");
+  const timeLabel = lastBrokenTime ? "最后炸板" : useFinalTime ? "最后涨停" : lastLimitDownTime ? "最后跌停" : `首次${direction}`;
+  const prefix = lastBrokenTime ? "末炸 " : useFinalTime || lastLimitDownTime ? "末封 " : ladder && direction === "涨停" ? "首封 " : "";
+  const timeHTML = closingRate ? `<span class="stock-closing-rate">${escapeHTML(closingRate)}</span>` : showFirstTime && !row.suspended ? `<time class="stock-first-time"${time ? ` datetime="${time}"` : ""} title="${time ? `${timeLabel}时间：${time}` : `${timeLabel}时间暂缺`}">${prefix}${time || "—"}</time>` : "";
   const editTags = archiveEntry && !detailDate && canEditTags()
     ? `<button type="button" class="edit-stock-tags" data-edit-stock-tags="${escapeHTML(row.code)}" aria-label="编辑${escapeHTML(row.name)}标签">编辑</button>` : "";
   const tagSection = ladder
@@ -2913,7 +2937,7 @@ function renderIndustryColumns(rows, dailyTagBoards = null, {highlightLatest = t
       const sortable = !regional && !matchingMode && matching.length && labels.some(root => tagHierarchy().parentKeys.has(root.toLocaleLowerCase()));
       const sortLabel = flat ? "默认排序" : "按细分排序";
       const sortButton = sortable ? `<button type="button" class="matrix-sort-toggle" data-industry-sort="${escapeHTML(sortKey)}" aria-label="${sortLabel}" title="${sortLabel}" aria-pressed="${flat}"><svg class="matrix-sort-grouped" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16m0-12h4m-4 8h4M12 5h8M12 9h8M12 15h8M12 19h8"/></svg><svg class="matrix-sort-flat" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v14m-3-3 3 3 3-3M11 5h10M11 12h7M11 19h4"/></svg></button>` : "";
-      const content = matching.length ? (!regional && !matchingMode && !flat ? renderHierarchyStockGroups(matching, labels, highlightLatest, {ladderCards, compareStocks, showLimitUpHistory}) : `<ul class="industry-stock-list">${matching.map(row => renderStockCard(row, {highlightLatest, ladder: ladderCards, showLimitUpHistory})).join("")}</ul>`) : '<div class="matrix-empty" aria-label="本组没有这个板数的股票">—</div>';
+      const content = matching.length ? (!regional && !matchingMode && !flat ? renderHierarchyStockGroups(matching, labels, highlightLatest, {ladderCards, compareStocks, showLimitUpHistory}) : `<ul class="industry-stock-list">${matching.map(row => renderStockCard(row, {highlightLatest, ladder: ladderCards, showLimitUpHistory, showFinalTime: sortByFinalTime})).join("")}</ul>`) : '<div class="matrix-empty" aria-label="本组没有这个板数的股票">—</div>';
       const suspended = matching.filter(row => row.suspended).length;
       const count = boardStockCount(matching, `${matching.length} 只股票`);
       const groupCountHTML = suspended ? count : `${matching.length}<small>只</small>`;
@@ -3561,10 +3585,12 @@ function toggleIndustryCellSort(button) {
   const codes = new Set([...cell.querySelectorAll("[data-card-code]")].map(card => card.dataset.cardCode));
   const down = state.dateDetail === "down";
   const data = down ? state.dateDown?.data : state.dateData;
-  const rows = [...(data?.rows || []), ...(down ? [] : data?.suspended_rows || [])].filter(row => codes.has(row.code)).sort(compareStockFirstTime);
+  const showFinalTime = !down && $("date-seal-sort").value !== "first_time";
+  const compareStocks = showFinalTime ? compareStockFinalTime : compareStockFirstTime;
+  const rows = [...(data?.rows || []), ...(down ? [] : data?.suspended_rows || [])].filter(row => codes.has(row.code)).sort(compareStocks);
   const flat = !flatCells.has(key), highlightLatest = !down && !data?.provisional;
   if (flat) flatCells.add(key); else flatCells.delete(key);
-  const content = flat ? `<ul class="industry-stock-list">${rows.map(row => renderStockCard(row, {highlightLatest})).join("")}</ul>` : renderHierarchyStockGroups(rows, roots, highlightLatest);
+  const content = flat ? `<ul class="industry-stock-list">${rows.map(row => renderStockCard(row, {highlightLatest, showFinalTime})).join("")}</ul>` : renderHierarchyStockGroups(rows, roots, highlightLatest, {compareStocks});
   cell.querySelectorAll(":scope > .industry-stock-list, :scope > .matrix-tag-subgroup").forEach(node => node.remove());
   cell.querySelector(".matrix-cell-header").insertAdjacentHTML("afterend", content);
   button.title = flat ? "默认排序" : "按细分排序";
@@ -7285,6 +7311,13 @@ document.querySelectorAll("[data-grouping]").forEach(button => button.addEventLi
   else renderDateDetails();
   updateURL();
 }));
+$("date-seal-sort").addEventListener("change", () => {
+  const area = $("date-table-area");
+  const left = area.querySelector(".industry-board")?.scrollLeft;
+  renderDateDetails();
+  const board = area.querySelector(".industry-board");
+  if (board && left != null) { board.scrollLeft = left; updateIndustryNavigation(); }
+});
 $("date-detail-tabs").addEventListener("click", event => {
   const button = event.target.closest("[data-date-detail]");
   if (!button || (state.dateDetail || "up") === button.dataset.dateDetail) return;
@@ -7722,7 +7755,9 @@ window.addEventListener("storage", syncStockFilter);
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden && state.meta) { refreshMeta(); PersonalPreferences.refresh(); }
 });
-new ResizeObserver(updateQueryStickyOffset).observe($("stock-sticky"));
+const stickyHeaders = new ResizeObserver(updateQueryStickyOffset);
+stickyHeaders.observe($("stock-sticky"));
+stickyHeaders.observe($("date-results-heading"));
 // A comparison with several volume charts can grow past the normal chart height.
 const minuteWorkspace = $("minute-chart").closest(".minute-workspace");
 let minuteWorkspaceWidth = 0;

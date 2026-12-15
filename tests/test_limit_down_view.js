@@ -61,6 +61,7 @@ element("trade-date").value = first;
   assert.equal(count.textContent, "—");
   state.dateDetail = "down";
   context.renderDateDetails();
+  assert.equal(element("date-seal-sort-control").hidden, true, "only limit-up details have a seal sort picker");
   assert.equal(area["aria-busy"], "true");
   pending.shift().resolve(groups);
   await firstLoad;
@@ -166,6 +167,39 @@ element("trade-date").value = first;
   state.meta = {latest_date: next, tag_hierarchy: [{name: "封装", parent: "芯片"}]};
   state.dateData = upData;
   state.dateQuery = query();
+
+  const picker = element("date-seal-sort");
+  let changeSort;
+  picker.addEventListener = (event, callback) => { if (event === "change") changeSort = callback; };
+  load('$("date-seal-sort").addEventListener', '$("date-detail-tabs").addEventListener');
+  const sortedDay = {...upData, suspended_rows: [], rows: [
+    {...trading, code: "600121", first_time: "09:25:00", last_time: "14:15:00"},
+    {...trading, code: "600122", first_time: "10:05:00", last_time: "10:05:00"},
+  ]};
+  state.dateData = sortedDay;
+  for (const layout of ["ladder", "industry", "region", "pinyin", "code"]) {
+    state.grouping = layout;
+    for (const [value, codes, clock] of [["last_time", ["600122", "600121"], "最后涨停时间：14:15:00"],
+      ["first_time", ["600121", "600122"], "首次涨停时间：09:25:00"]]) {
+      picker.value = value;
+      const newBoard = {scrollLeft: 0};
+      let board = layout === "ladder" ? null : {scrollLeft: 247};
+      area.querySelector = selector => {
+        if (selector !== ".industry-board" || !board) return null;
+        const previous = board;
+        board = newBoard;
+        return previous;
+      };
+      changeSort();
+      if (layout !== "ladder") assert.equal(newBoard.scrollLeft, 247);
+      assert.equal(element("date-seal-sort-control").hidden, false);
+      assert.deepEqual([...area.innerHTML.matchAll(/data-card-code="(\d+)"/g)].slice(0, 2).map(m => m[1]), codes, layout);
+      assert.ok(area.innerHTML.includes(clock), `${layout} displays the selected clock`);
+      if (layout === "ladder") assert.ok(area.innerHTML.includes(value === "first_time" ? "首封 09:25:00" : "末封 14:15:00"));
+    }
+  }
+  area.querySelector = () => null;
+  state.dateData = upData;
 
   for (const [grouping, label] of [["ladder", ""], ["industry", "芯片"], ["region", "浙江"], ["pinyin", "XZ"], ["code", "0123"]]) {
     state.grouping = grouping;

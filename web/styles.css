@@ -926,6 +926,15 @@
 }
 
 /* Unified daily board ladder */
+#date-seal-sort-control{display:flex;align-items:center;gap:8px;margin-inline-start:auto;color:var(--muted);font-size:12px;white-space:nowrap}
+#date-seal-sort-control:not([hidden]) + #date-layout-picker{margin-inline-start:0}
+#daily-ladder-results .daily-ladder-tier-heading{
+  position:sticky;align-self:start;z-index:2;
+  top:calc(var(--query-sticky-bottom,0px) + var(--date-heading-height,0px));
+  border-inline-end:0;
+}
+@media(min-width:641px){#daily-ladder-results .daily-ladder-stocks{border-inline-start:1px solid var(--line)}}
+@media(max-width:640px){#daily-ladder-results .daily-ladder-tier{display:block}}
 .daily-ladder{min-width:0}
 .daily-ladder-filters{display:flex;align-items:center;flex-wrap:wrap;gap:12px 18px;padding:16px 22px;border-block:1px solid var(--line);background:var(--surface)}
 .daily-ladder-filters>label{display:flex;align-items:center;gap:10px;min-width:0;font-size:12px;color:var(--muted)}

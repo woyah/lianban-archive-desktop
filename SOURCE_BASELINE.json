@@ -72,7 +72,7 @@
     "web/ECHARTS-LICENSE.txt": "634293835b43a6dd2094fa39182a3d9a6b9ca43b7fdb9ac354e8037af2a3093a",
     "web/abnormal.css": "b7bb1d75efefb0259b0f84cbb0aab71c468a54ee1c7310e4c7cebf1fec6c8bda",
     "web/abnormal.js": "5ea429ea2405dd067e16ade1ae1f2ec97357301f87ca4cb1828f26eadf47ee32",
-    "web/app.js": "30de0fca1888da925259929b294fbfde9f1b4cf005641bd262f5b05afedd7d11",
+    "web/app.js": "0abfa84cd2252bbfadc42b369834ea83bb8a017e83c651009ca96304fab0b569",
     "web/boardui-home.css": "a3e8801e5811f477e5ca6b17aebd1653e499e6590b60887973a22fd57d14f0ea",
     "web/echarts.min.js": "baa8dfe7e1d9336b98e8986ba7e20ea15e7cdbea1ef42a59d59478632fa45a1d",
     "web/fonts/NotoSansSC-VF.woff2": "7fabc1ef45ba1bd4d8dea904f51f408cfb515cf56c5ad813836df34c01171159",
@@ -80,7 +80,7 @@
     "web/fonts/SOURCE.md": "59c7342b9060486786ac37f018f9f20d7f6cbf6763aaad1fe439086c02f7503c",
     "web/images/app-icon.png": "7041fb76e76b2b0fb20aa4f5c722d2dda320a5e2352cbae7c9c4cce21aa1fbdc",
     "web/images/title-companions.jpg": "c69048e24698593955967ee22f2982235ee2b0fec1df9c67940f27a34f79dc67",
-    "web/index.html": "be39eab7784f6e38c7d135bec00a4ee1ca8687281b88f4172d97a7e66755465f",
+    "web/index.html": "730589796626698024197e055aa6f93f19a43aa70bd976948e323f8ea2c2d016",
     "web/intraday-compare.css": "2b58e96b2684a799f6d4cd36198db788de3f59c80beb779826682d02b815ddf4",
     "web/intraday-compare.js": "f0c3984d98522940971b37170c729ef0840078cf2583350c0b6813282de31955",
     "web/personal-preferences.js": "98807772dac5a9389838382dc2387acf152b08a71bbb93bce72ff1d3a3c15852",
@@ -88,7 +88,7 @@
     "web/review.js": "36b4a316539743b62719c71eea7ebbccf52c77db88a9bc08d1c81ec441670551",
     "web/stock-card-charts.css": "a6cca30767b8894fe3879de699bfa94944ef6dfb3601d5e77f4df33787b3eb14",
     "web/stock-card-charts.js": "61bbf77d7e97529c7c210330d8b49a05001ddd7eec4cb0859d46e306d3b23ab1",
-    "web/styles.css": "7afeb44050bfee7486ec5c8c278be707edbbdb2f6ec9ea76fd3cc86cf949c692",
+    "web/styles.css": "d00996f7aebf10468fb0d87459640c21340fce51f8e83a642a74c331be8dd098",
     "web/trading-calendar.css": "4b95bd9b921cc3c0f1478431b978246dc2c6e2c2e1f7b4ce6ab91ccd218cda40",
     "web/trading-calendar.js": "a17c9ee32c0470e7f292437d12237b2ee86ce764f34b714762c880e2196111fe",
     "web/ui-theme.js": "db1351c4abe7b71a84e7c9b3c7f8c44c2fb557ae0fba39c3735a8d39784377d4"
@@ -197,7 +197,7 @@
     },
     "web/app.js": {
       "reason": "Shared v2026.12.15.1: render all returned regions in both ECharts series, default to the five most active regions, add quick active/top-five/all presets plus searchable custom selection, synchronize both charts and legends, retain inside zoom and bottom slider, annotate hover by date and region, keep keyboard navigation and dispose/resize both chart instances safely. Local v2026.12.15.2. Keep preset and manual filters across reloads, select the hovered series and day, and restore verified auction details. Break equal subgroup times by tag name. Local v2026.12.15.4. Show registered province, direction, time, amount, formula and retry on auction cards. Local v2026.12.15.5. Report storage and rotation progress; persist queries only in the native service cache.",
-      "source_sha256": "30de0fca1888da925259929b294fbfde9f1b4cf005641bd262f5b05afedd7d11"
+      "source_sha256": "0abfa84cd2252bbfadc42b369834ea83bb8a017e83c651009ca96304fab0b569"
     },
     "web/boardui-home.css": {
       "reason": "Preserve the shared application baseline and published distribution formatting. Shared v2026.12.07.13. Use the application icon in the sidebar and preserve the full icon shape. Shared v2026.12.08.5: unify native dropdown controls across regional/industry filters, intraday tools and tag dialogs with semantic colors, single chevrons, compact sizing and visible keyboard focus; retain native selection and personal preferences.",
@@ -205,7 +205,7 @@
     },
     "web/index.html": {
       "reason": "Private-edition adaptation: remove announcement and inbox controls. Shared v2026.12.15.1: add the independent funds-trend tab, load the bundled ECharts runtime before the main application, and refresh versioned asset keys to the installed build. Local v2026.12.15.2. Restore the auction tab alongside broken-board details and update the asset keys. Local v2026.12.15.4. Refresh the auction card assets. Local v2026.12.15.5. Add local storage management in settings.",
-      "source_sha256": "be39eab7784f6e38c7d135bec00a4ee1ca8687281b88f4172d97a7e66755465f"
+      "source_sha256": "730589796626698024197e055aa6f93f19a43aa70bd976948e323f8ea2c2d016"
     },
     "web/stock-card-charts.css": {
       "reason": "Add the user-requested stock-card auction/minute chart preview and independent trading-day navigation (2026-12-05); retain explicit missing-auction evidence. Preserve the auction-history chart volume styling already committed in b00e5f7. Shared v2026.12.07.6. Style compact card charts, separate chart tabs, cursor readouts and responsive chart panels. Shared v2026.12.07.7. Include matched auction volume in the chart legend. Shared v2026.12.07.8. Remove the lunch-gap styling.",
@@ -217,7 +217,7 @@
     },
     "web/styles.css": {
       "reason": "Shared v2026.12.15.1: make the THS expansion affordance compact; style stacked regional charts, responsive detail panels, and a searchable quick-filter bar that stays within the mobile viewport. Local v2026.12.15.2. Style auction match details and coverage notes. Local v2026.12.15.4. Style responsive auction cards and expandable quote calculations. Local v2026.12.15.5. Style the four storage categories, backup policy and status.",
-      "source_sha256": "7afeb44050bfee7486ec5c8c278be707edbbdb2f6ec9ea76fd3cc86cf949c692"
+      "source_sha256": "d00996f7aebf10468fb0d87459640c21340fce51f8e83a642a74c331be8dd098"
     },
     "intraday_comparison.py": {
       "reason": " Shared v2026.12.07.2: user-requested dated historical minute and 09:25 actual-auction backfill with persistent local cache; preserve missing indicative auction fields and existing personal data."
@@ -281,13 +281,13 @@
       "reason": "Local v2026.12.15.5. Measure local files, keep ten recent backup groups uncompressed and verify gzip copies before replacement."
     }
   },
-  "migration_scope": "Local v2026.12.15.5. Add local storage reporting and lossless compression of older SQLite snapshots. Do not migrate live databases or preferences.",
+  "migration_scope": "Local v2026.12.15.6. Switch between first and final seal ordering, pin the active ladder heading and rank auction cards by unmatched amount. No database or preference migration.",
   "integration": {
     "development_parent": "daf77d6b537bc471732970a0afab849493bb6385",
     "main_parent": "4265bfac0f52a8bdfb6a0aa8cb61895bf87327f0",
-    "version": "2026.12.15.5",
+    "version": "2026.12.15.6",
     "unpublished": true,
     "shareholder_defaults": "Preserve developer defaults and explicit personal selections."
   },
-  "version": "2026.12.15.5"
+  "version": "2026.12.15.6"
 }
