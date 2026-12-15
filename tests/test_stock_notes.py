@@ -2,12 +2,11 @@
 from contextlib import closing, nullcontext
 import io
 import json
-from pathlib import Path
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
-from uuid import uuid4
 
+from tools.testing import temporary_workspace
 import app
 import database as db
 
@@ -49,7 +48,7 @@ class StockNoteTests(unittest.TestCase):
         self.assertEqual(before, [tuple(row) for row in self.conn.execute("SELECT * FROM events ORDER BY date")])
 
     def test_reopen_database_retains_note_and_clear_keeps_revision(self):
-        path = Path(__file__).parent / "test-data" / ("stock-note-" + uuid4().hex + ".sqlite3")
+        path = temporary_workspace(self) / "archive.sqlite3"
         with closing(db.connect(path)) as conn:
             db.save_day(conn, "2026-10-16", [{"code": "601811", "name": "样本股票", "boards": 3}], "synthetic")
             db.save_stock_note(conn, "601811", "跨重启保留", 0)
@@ -126,7 +125,7 @@ class StockNoteTests(unittest.TestCase):
         self.assertEqual(db.get_stock_note(self.conn, "601811"), before)
 
     def test_legacy_migration_preserves_content_time_revision_and_is_idempotent(self):
-        path = Path(__file__).parent / "test-data" / ("note-history-migration-" + uuid4().hex + ".sqlite3")
+        path = temporary_workspace(self) / "archive.sqlite3"
         with closing(db.connect(path)) as conn:
             db.save_day(conn, "2026-10-16", [{"code": "601811", "name": "样本股票", "boards": 3}], "synthetic")
             with conn:
@@ -221,7 +220,7 @@ class StockNoteTests(unittest.TestCase):
         self.assertEqual(self.request({**action,"code":"000001","revision":0})[0], 400)
 
     def test_undated_and_deleted_entries_survive_reopening(self):
-        path = Path(__file__).parent / "test-data" / ("note-options-" + uuid4().hex + ".sqlite3")
+        path = temporary_workspace(self) / "archive.sqlite3"
         with closing(db.connect(path)) as conn:
             db.save_day(conn, "2026-10-16", [{"code":"601811","name":"样本股票","boards":3}], "synthetic")
             saved = db.save_stock_note(conn,"601811","重启保留的无日期备注",0,note_date="",new_entry=True)

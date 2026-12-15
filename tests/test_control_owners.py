@@ -2,11 +2,10 @@
 from contextlib import closing
 import io
 import json
-from pathlib import Path
 import unittest
 from unittest.mock import patch
-from uuid import uuid4
 
+from tools.testing import temporary_workspace
 import control_owners as co
 import database as db
 
@@ -98,7 +97,7 @@ class ControlOwnerTests(unittest.TestCase):
         self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM stock_control_owners WHERE code='000001'").fetchone()[0], 3)
 
     def test_fetch_checks_all_pages_and_does_not_accept_duplicates(self):
-        root = Path(__file__).parent / "test-data" / ("control-source-" + uuid4().hex)
+        root = temporary_workspace(self)
         def response(value):
             return io.BytesIO(json.dumps(value).encode())
         first = payload([row()], pages=2, count=2)
@@ -113,7 +112,7 @@ class ControlOwnerTests(unittest.TestCase):
                 co.fetch_batch(["001219", "000001"], root)
 
     def test_refresh_reuses_today_profiles_and_background_error_keeps_cache(self):
-        path = Path(__file__).parent / "test-data" / ("control-refresh-" + uuid4().hex) / "archive.sqlite3"
+        path = temporary_workspace(self) / "archive.sqlite3"
         with closing(db.connect(path)) as conn:
             db.save_day(conn, "2026-10-29", [{"code": "001219", "name": "青岛食品", "boards": 1}], "synthetic")
         records, available, *_ = co.normalize_page(payload([row()]), {"001219"})

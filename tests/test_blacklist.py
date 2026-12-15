@@ -2,12 +2,11 @@
 from contextlib import nullcontext
 import io
 import json
-from pathlib import Path
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
-from uuid import uuid4
 
+from tools.testing import temporary_workspace
 import app
 import database as db
 
@@ -132,8 +131,7 @@ class BlacklistTests(unittest.TestCase):
         self.assertTrue(all(row["blacklisted"] is False for row in db.date_view(self.conn, "2026-10-16")["rows"]))
 
     def test_membership_survives_database_reopen(self):
-        # Keep fixture files; project rules prohibit bulk cleanup.
-        target = Path(__file__).parent / "test-data" / ("blacklist-" + uuid4().hex + ".sqlite3")
+        target = temporary_workspace(self) / "archive.sqlite3"
         conn = db.connect(target)
         try:
             db.save_day(conn, "2026-10-16", [{"code": "000001", "name": "持久股", "boards": 1}], "synthetic")

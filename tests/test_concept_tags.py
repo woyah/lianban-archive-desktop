@@ -6,8 +6,8 @@ from pathlib import Path
 import sys
 import unittest
 from unittest.mock import patch
-from uuid import uuid4
 
+from tools.testing import temporary_workspace
 import requests
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -45,7 +45,7 @@ class ConceptSourceTests(unittest.TestCase):
         self.assertEqual(concepts.common_tags(["海工装备"], ["工程机械"]), [])
 
     def test_valid_cache_avoids_network_and_failure_keeps_the_last_snapshot(self):
-        root = Path(__file__).parent / "test-data" / ("concept-cache-" + uuid4().hex)
+        root = temporary_workspace(self)
         directory = root / "ths"
         directory.mkdir(parents=True)
         saved = {"code": "000001", "source": "ths", "status": "ok", "tags": ["银行"], "fetched_at": db.now_iso()}
@@ -215,8 +215,7 @@ class ConceptDatabaseTests(unittest.TestCase):
         self.assertEqual(db.save_stock_tags(self.conn, "000001", [], 1, use_source=True)["tags"], tags)
 
     def test_batch_refresh_reuses_verified_defaults_after_fetch_errors(self):
-        root = Path(__file__).parent / "test-data" / ("concept-batch-" + uuid4().hex)
-        root.mkdir(parents=True)
+        root = temporary_workspace(self)
         path = root / "archive.sqlite3"
         with closing(db.connect(path)) as conn:
             db.save_day(conn, "2026-10-21", [{"code": "000001", "name": "样本", "boards": 1}], "synthetic")

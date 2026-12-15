@@ -2,9 +2,9 @@ from contextlib import closing
 import json
 from pathlib import Path
 import sqlite3
-import uuid
 import unittest
 
+from tools.testing import temporary_workspace
 import database as db
 import published_tags
 import tag_management
@@ -12,8 +12,7 @@ import tag_management
 
 class PublishedTagsTests(unittest.TestCase):
     def setUp(self):
-        directory = Path(__file__).resolve().parents[1] / '.build' / ('published-tag-test-' + uuid.uuid4().hex)
-        directory.mkdir(parents=True)
+        directory = temporary_workspace(self)
         self.path = directory / 'archive.sqlite3'
         self.bundle = {'id':'release-one','stocks':[{'code':'000001','name':'测试股票','market':'深市主板',
                        'last_seen':'2026-10-28','tags':['发布标签','子标签']}],

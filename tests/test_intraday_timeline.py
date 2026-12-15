@@ -8,8 +8,8 @@ import http.client
 import json
 import threading
 from unittest.mock import patch
-from uuid import uuid4
 
+from tools.testing import temporary_workspace
 import app
 import database as db
 import intraday
@@ -38,8 +38,7 @@ class TimelineTests(unittest.TestCase):
             "first_limit_up": stamp, "last_limit_up": stamp}]}
         for provisional in (False, True):
             with self.subTest(provisional=provisional):
-                root = Path(__file__).parent / "test-data" / ("live-clocks-" + uuid4().hex)
-                root.mkdir(parents=True)
+                root = temporary_workspace(self)
                 path = root / "archive.sqlite3"
                 with closing(db.connect(path)) as conn:
                     db.set_settings(conn, range_start=day, range_end=day, calendar_dates=[day])
@@ -73,8 +72,7 @@ class TimelineTests(unittest.TestCase):
     def test_today_refreshes_partial_clocks_and_keeps_verified_cache_on_failure(self):
         now = datetime.fromisoformat("2026-11-11T10:00:00+08:00")
         day = now.date().isoformat()
-        root = Path(__file__).parent / "test-data" / ("clock-retry-" + uuid4().hex)
-        root.mkdir(parents=True)
+        root = temporary_workspace(self)
         path = root / "archive.sqlite3"
         with closing(db.connect(path)) as conn:
             db.save_day(conn, day, [stock(date=day), stock("600001", date=day)], provider.CLS_SOURCE)
@@ -142,8 +140,7 @@ class TimelineTests(unittest.TestCase):
             worker.join(timeout=3)
 
     def test_supplementary_seconds_are_cached_without_replacing_closing_facts(self):
-        root = Path(__file__).parent / "test-data" / ("timeline-clocks-" + uuid4().hex)
-        root.mkdir(parents=True)
+        root = temporary_workspace(self)
         path, day = root / "archive.sqlite3", "2026-10-23"
         originals = [stock(boards=4), stock("600001"), stock("600002", first_time="09:40:01")]
         with closing(db.connect(path)) as conn:
@@ -259,8 +256,7 @@ class TimelineTests(unittest.TestCase):
         self.assertEqual((boundary[0]["time"], boundary[0]["duration_minutes"]), ("09:35", 5))
 
     def test_cached_timeline_passes_its_own_previous_close_to_rapid_detection(self):
-        root = Path(__file__).parent / "test-data" / ("timeline-rapid-" + uuid4().hex)
-        root.mkdir(parents=True)
+        root = temporary_workspace(self)
         path, item = root / "archive.sqlite3", stock()
         with closing(db.connect(path)) as conn:
             db.save_day(conn, item["date"], [item], "synthetic")
@@ -361,8 +357,7 @@ class TimelineTests(unittest.TestCase):
                 self.assertLessEqual(abs(link["delta"]), 1)
 
     def test_read_route_is_offline_and_reports_uncached_eligible_pool(self):
-        root = Path(__file__).parent / "test-data" / ("timeline-" + uuid4().hex)
-        root.mkdir(parents=True)
+        root = temporary_workspace(self)
         path = root / "archive.sqlite3"
         with closing(db.connect(path)) as conn:
             db.save_day(conn, "2026-10-23", [stock(first_time="09:40:05"), stock("600001", "*ST测试"), stock("600002", " st 测试"),

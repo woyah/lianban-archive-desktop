@@ -4,12 +4,11 @@ from datetime import datetime
 import io
 import json
 import sqlite3
-from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
-from uuid import uuid4
 import unittest
 
+from tools.testing import temporary_workspace
 import app
 import database as db
 import shareholders as sh
@@ -300,7 +299,7 @@ class ShareholderTests(unittest.TestCase):
         self.assertTrue(all(r[0] == 1 for r in self.conn.execute("SELECT ratio_checked FROM shareholder_profiles WHERE code='000001'")))
 
     def test_existing_cache_migrates_and_backfills_even_when_24h_cache_is_fresh(self):
-        path = Path(__file__).parent / "test-data" / ("holder-ratio-" + uuid4().hex + ".sqlite3")
+        path = temporary_workspace(self) / "archive.sqlite3"
         with closing(sqlite3.connect(path)) as old, old:
             old.executescript("CREATE TABLE stock_shareholders(code TEXT,scope TEXT,holder_key TEXT,holder_name TEXT,holder_type TEXT,report_date TEXT,PRIMARY KEY(code,scope,holder_key));"
                               "CREATE TABLE shareholder_profiles(code TEXT,scope TEXT,report_date TEXT,source TEXT,fetched_at TEXT,PRIMARY KEY(code,scope));")
@@ -332,7 +331,7 @@ class ShareholderTests(unittest.TestCase):
             worker.assert_not_called()
 
     def test_read_api_and_persisted_empty_profile(self):
-        root = Path(__file__).parent / "test-data" / ("shareholders-" + uuid4().hex)
+        root = temporary_workspace(self)
         path = root / "archive.sqlite3"
         with closing(db.connect(path)) as conn:
             sh.save_batch(conn, ["000001"], {"total": [], "float": []})
@@ -346,7 +345,7 @@ class ShareholderTests(unittest.TestCase):
             app.read_api(SimpleNamespace(db_path=path), "/api/stock-shareholders?code=bad")
 
     def test_routes_use_the_selected_date_and_validate_it_at_the_boundary(self):
-        path = Path(__file__).parent / "test-data" / ("shareholder-date-" + uuid4().hex) / "archive.sqlite3"
+        path = temporary_workspace(self) / "archive.sqlite3"
         with closing(db.connect(path)) as conn:
             db.save_day(conn, "2026-10-29", [{"code": code, "name": code, "boards": 1}
                         for code in ("000001", "000002")], "synthetic")
@@ -367,7 +366,7 @@ class ShareholderTests(unittest.TestCase):
                     app.read_api(server, route + invalid)
 
     def test_second_scope_failure_never_replaces_first_scope(self):
-        root = Path(__file__).parent / "test-data" / ("shareholder-fetch-" + uuid4().hex)
+        root = temporary_workspace(self)
         path = root / "archive.sqlite3"
         with closing(db.connect(path)) as conn:
             db.save_day(conn, "2026-10-28", [{"code": "000001", "name": "本股", "boards": 1}], "synthetic")
@@ -377,7 +376,7 @@ class ShareholderTests(unittest.TestCase):
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM shareholder_profiles").fetchone()[0], 0)
 
     def test_missing_latest_flag_recovers_eligible_snapshot_and_checks_pagination(self):
-        root = Path(__file__).parent / "test-data" / ("shareholder-source-" + uuid4().hex)
+        root = temporary_workspace(self)
         row = {"SECUCODE": "000001.SZ", "SECURITY_CODE": "000001", "END_DATE": "2025-09-30",
                "HOLDER_NAME": "共同机构", "NOTICE_DATE": "2025-10-24", "HOLD_RATIO": 12.34}
         no_data = {"success": False, "code": 9201, "message": "返回数据为空", "result": None}

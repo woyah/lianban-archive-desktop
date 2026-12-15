@@ -1,12 +1,11 @@
 """Subsidiary provenance, source classification and failure-preserving cache."""
 from contextlib import closing
 from datetime import datetime, timedelta
-from pathlib import Path
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
-from uuid import uuid4
 
+from tools.testing import temporary_workspace
 import app
 import database as db
 import subsidiaries as sub
@@ -22,9 +21,7 @@ def source(rows, count=None, code="001219", day="2026-08-21"):
 
 class SubsidiaryTests(unittest.TestCase):
     def setUp(self):
-        folder = Path("tests/test-data")
-        folder.mkdir(exist_ok=True)
-        self.path = folder / f"subsidiaries-{uuid4().hex}.sqlite3"
+        self.path = temporary_workspace(self) / "archive.sqlite3"
         self.now = datetime(2026, 10, 30, 10, tzinfo=db.TZ)
         with closing(db.connect(self.path)) as conn, conn:
             conn.execute("INSERT INTO stocks VALUES ('001219','青岛食品','SZ','2026-10-30')")

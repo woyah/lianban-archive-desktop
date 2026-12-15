@@ -2,12 +2,11 @@
 from contextlib import closing
 from datetime import datetime
 import json
-from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
-from uuid import uuid4
 import unittest
 
+from tools.testing import temporary_workspace
 import app
 import database as db
 import intraday
@@ -28,8 +27,7 @@ class Clock(datetime):
 
 class LivePoolTests(unittest.TestCase):
     def setUp(self):
-        self.root = Path(__file__).parent / "test-data" / ("live-pool-" + uuid4().hex)
-        self.root.mkdir(parents=True)
+        self.root = temporary_workspace(self)
         self.path = self.root / "archive.sqlite3"
         self.now = Clock.now(db.TZ)
         self.day = self.now.date().isoformat()

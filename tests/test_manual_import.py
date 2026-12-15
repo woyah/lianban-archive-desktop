@@ -1,15 +1,14 @@
 from contextlib import closing
-from pathlib import Path
 import sqlite3
-import tempfile
 import unittest
 
+from tools.testing import temporary_workspace
 import import_manual
 
 
 class ManualImportTests(unittest.TestCase):
     def setUp(self):
-        self.root = Path(tempfile.mkdtemp(prefix="lianban-manual-"))
+        self.root = temporary_workspace(self)
         self.csv = self.root / "facts.csv"
         self.out = self.root / "personal.sqlite3"
 

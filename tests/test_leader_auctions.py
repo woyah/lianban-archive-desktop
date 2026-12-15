@@ -1,13 +1,12 @@
 from contextlib import closing
 from datetime import datetime, timedelta
 import json
-from pathlib import Path
 import sqlite3
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
-from uuid import uuid4
 
+from tools.testing import temporary_workspace
 import database as db
 import intraday
 import leader_auctions as auctions
@@ -22,7 +21,7 @@ def tick(price=6.07, lots=25206, at=DAY + "T09:25:00", match=True):
 
 class LeaderAuctionsTests(unittest.TestCase):
     def setUp(self):
-        self.archive = Path(__file__).parent / "test-data" / uuid4().hex / "archive.sqlite3"
+        self.archive = temporary_workspace(self) / "archive.sqlite3"
         self.path = intraday.store_path(self.archive)
 
     def save(self, code, price, *, day=DAY, time="09:25", volume=100, status="match_only"):
@@ -34,7 +33,7 @@ class LeaderAuctionsTests(unittest.TestCase):
     def test_read_only_missing_database_and_legacy_database(self):
         self.assertEqual(auctions.cached_prices(self.archive, DAY), {})
         self.assertFalse(self.path.exists())
-        self.path.parent.mkdir(parents=True)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
         with closing(sqlite3.connect(self.path)) as conn:
             conn.execute("CREATE TABLE unrelated(value)")
         self.assertEqual(auctions.cached_prices(self.archive, DAY), {})

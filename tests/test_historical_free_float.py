@@ -1,12 +1,11 @@
 from contextlib import closing
 from datetime import datetime, timedelta
 import json
-from pathlib import Path
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
-from uuid import uuid4
 
+from tools.testing import temporary_workspace
 import app
 import database as db
 import historical_free_float as history
@@ -20,8 +19,7 @@ DAY = "2026-11-26"
 
 class HistoricalFreeFloatTests(unittest.TestCase):
     def setUp(self):
-        self.root = Path(__file__).parent / "test-data" / ("historical-free-float-" + uuid4().hex)
-        self.root.mkdir(parents=True)
+        self.root = temporary_workspace(self)
         self.archive = self.root / "archive.sqlite3"
 
     def test_partial_day_snapshot_triggers_backfill_and_persists_retry_state(self):

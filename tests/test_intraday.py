@@ -2,12 +2,11 @@
 from contextlib import closing
 from copy import deepcopy
 from datetime import datetime
-from pathlib import Path
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
-from uuid import uuid4
 
+from tools.testing import temporary_workspace
 import app
 import database as db
 import intraday as minute
@@ -27,9 +26,7 @@ def complete_points():
 
 class IntradayTests(unittest.TestCase):
     def setUp(self):
-        # Retain test files rather than doing automatic bulk deletion.
-        self.root = Path(__file__).parent / "test-data" / ("intraday-" + uuid4().hex)
-        self.root.mkdir(parents=True)
+        self.root = temporary_workspace(self)
         self.path = self.root / "archive.sqlite3"
         with closing(db.connect(self.path)) as conn:
             db.save_day(conn, "2026-10-21", [event()], "synthetic")
