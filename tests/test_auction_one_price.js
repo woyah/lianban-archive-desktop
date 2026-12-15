@@ -15,10 +15,14 @@ const context = vm.createContext({
 vm.runInContext(source.slice(source.indexOf("function localISODate"), source.indexOf("function dateDownOverviewCount")), context);
 
 const brokenIndex = markup.indexOf('data-date-detail="broken"');
+const whaishengIndex = markup.indexOf('data-date-detail="whaisheng"');
 const auctionIndex = markup.indexOf('data-date-detail="auction-one-price"');
+const practiceIndex = markup.indexOf('data-date-detail="auction-practice"');
 assert.ok(brokenIndex >= 0 && auctionIndex > brokenIndex, "竞价一字板 tab follows 炸板明细");
-assert.equal(markup.slice(brokenIndex, auctionIndex).match(/data-date-detail=/g).length, 1, "the tabs are adjacent");
+assert.ok(whaishengIndex > brokenIndex && auctionIndex > whaishengIndex, "whaisheng tab is between broken details and auction one-price");
 assert.match(markup.slice(auctionIndex, markup.indexOf("</button>", auctionIndex)), /已返回并核验记录数/);
+assert.ok(practiceIndex > auctionIndex, "竞价练习 tab follows 竞价一字板");
+assert.equal(markup.slice(auctionIndex, practiceIndex).match(/data-date-detail=/g).length, 1, "the tabs are adjacent");
 
 const row = {code: "600000", name: "浦发银行", match_price: 10, match_volume: 12000, boards: 2, broken_time: "10:03", source: "通达信历史成交"};
 const complete = context.renderAuctionOnePrice({status: "complete", rows: [row], source: "通达信历史成交", note: "核验完成", available_through: "2026-12-09", coverage: {checked_count: 18, candidate_count: 18, accepted_count: 1}}, "2026-12-10");
@@ -114,23 +118,28 @@ const tabs = tabNames.map(name => ({
 }));
 const root = {addEventListener(type, fn) { handlers.set(type, fn); }, querySelectorAll() { return tabs; }};
 const panel = {setAttribute(key, value) { this[key] = value; }};
-let switchedToAuction = 0;
+let switchedToAuction = 0, switchedToPractice = 0;
 const tabContext = vm.createContext({
   state: {dateDetail: "broken"},
   $: id => id === "date-detail-tabs" ? root : id === "date-detail-panel" ? panel : tabs.find(tab => tab.id === id),
-  loadDateAuctionOnePrice() { switchedToAuction++; }, renderDateDetails() {}, loadRegionalLeaders() {}, loadDateBroken() {},
+  loadDateAuctionOnePrice() { switchedToAuction++; }, loadDateAuctionPractice() { switchedToPractice++; }, renderDateDetails() {}, loadRegionalLeaders() {}, loadDateBroken() {},
   eventTarget: null
 });
 const tabHandlers = source.slice(source.indexOf('$("date-detail-tabs").addEventListener("click"'), source.indexOf("for (const [param, field, id]"));
 vm.runInContext(tabHandlers, tabContext);
 let prevented = false;
-handlers.get("keydown")({target: {closest: () => tabs.at(-2)}, key: "ArrowRight", preventDefault() { prevented = true; }});
+const whaishengTab = tabs.find(tab => tab.dataset.dateDetail === "whaisheng");
+handlers.get("keydown")({target: {closest: () => whaishengTab}, key: "ArrowRight", preventDefault() { prevented = true; }});
 assert.equal(prevented, true);
 assert.equal(tabContext.state.dateDetail, "auction-one-price", "ArrowRight activates the next date tab");
 assert.equal(switchedToAuction, 1, "activating the auction tab loads its selected date");
-assert.equal(tabs.at(-1).focused, true);
-assert.equal(tabs.at(-1)["aria-selected"], "true");
-assert.equal(tabs.at(-1).tabIndex, 0);
+const practiceTab = tabs.find(tab => tab.dataset.dateDetail === "auction-practice");
+handlers.get("keydown")({target: {closest: () => tabs.find(tab => tab.dataset.dateDetail === "auction-one-price")}, key: "ArrowRight", preventDefault() {}});
+assert.equal(tabContext.state.dateDetail, "auction-practice", "ArrowRight advances from auction one-price to practice");
+assert.equal(switchedToPractice, 1, "activating practice loads the previous trading session");
+assert.equal(practiceTab.focused, true);
+assert.equal(practiceTab["aria-selected"], "true");
+assert.equal(practiceTab.tabIndex, 0);
 
 async function switchingDaysDiscardsLateAuctionResponses() {
   const day = {value: "2026-12-10"}, count = {}, pending = [];

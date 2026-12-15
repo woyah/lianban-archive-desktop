@@ -26,6 +26,7 @@ const context = vm.createContext({
   loadRegionalLeaders() { requests.push("region"); },
   loadDateBroken(query) { requests.push(`broken:${query}`); },
   loadDateAuctionOnePrice(day) { requests.push(`auction:${day}`); },
+  loadDateAuctionPractice() { requests.push("auction-practice"); },
   renderDateDetails() {},
   requestDateWithNotes() { requests.push("up"); return Promise.resolve(null); },
   getDateQuery: () => "date=2026-12-11",
@@ -41,15 +42,16 @@ const dateEnd = source.indexOf("function applySavedTierNote", dateStart);
 vm.runInContext(source.slice(dateStart, dateEnd), context);
 
 (async () => {
-  for (const detail of ["up", "down", "region", "flow", "broken", "auction-one-price"]) {
+  for (const detail of ["up", "down", "region", "flow", "broken", "auction-one-price", "auction-practice"]) {
     requests.length = 0;
     context.state.dateDetail = detail;
     await context.loadDate();
     assert.deepEqual(requests, [
-      "charts:2026-12-11:0", "down", "region", "broken:date=2026-12-11", "auction:2026-12-11", "up",
+      "charts:2026-12-11:0", "down", "region", "broken:date=2026-12-11", "auction:2026-12-11",
+      ...(detail === "auction-practice" ? ["auction-practice"] : []), "up",
     ], `selecting a date loads every data group when ${detail} is active`);
   }
-  console.log("Selecting a date starts all five daily data requests regardless of the active detail tab.");
+  console.log("Selecting a date loads existing daily data groups; auction practice adds its previous-session request only when active.");
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;

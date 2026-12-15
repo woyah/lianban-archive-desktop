@@ -7,6 +7,7 @@
   const AUCTION_START = 9 * 3600 + 15 * 60;
   const AUCTION_END = AUCTION_START + 600;
   const MODES = {auction: "竞价分时", day: "全天分时", overview: "竞价与分时"};
+  const chartModes = auctionOnly => auctionOnly ? ["auction"] : ["auction", "day"];
   const positive = value => Number.isFinite(value) && value > 0;
   const quantity = value => Number.isFinite(value) && value >= 0;
   const changeAt = (price, previous) => (price / previous - 1) * 100;
@@ -63,8 +64,30 @@
     return {history, actual, indicative, minutes};
   }
 
+  function auctionChangeRate(data) {
+    data = withPreviousClose(data);
+    if (!positive(data?.previous_close)) return null;
+    const {actual, indicative} = chartSamples(data);
+    const opening = actual || indicative.at(-1);
+    return positive(opening?.price) ? changeAt(opening.price, data.previous_close) : null;
+  }
+
+  async function auctionRates(day, rows, getData) {
+    const rates = Object.create(null);
+    await Promise.all((rows || []).filter(row => row?.code && !row.suspended).map(async row => {
+      try {
+        const data = await getData(String(row.code), row.date || day);
+        rates[row.code] = auctionChangeRate(data);
+      } catch {
+        rates[row.code] = null;
+      }
+    }));
+    return rates;
+  }
+
   function chartLayout(mode, width, minutes) {
-    const compact = mode === "overview", combined = mode !== "auction";
+    const compact = mode === "overview" || mode === "auction-compact";
+    const combined = mode !== "auction" && mode !== "auction-compact";
     const left = compact ? 39 : 49, right = width - (compact ? 43 : 57);
     const auctionShare = compact ? .28 : width < 500 ? .26 : .21;
     const split = combined ? left + (right - left) * auctionShare : right;
@@ -206,7 +229,7 @@
       <path data-chart-cursor-time/><path data-chart-cursor-price/><circle r="3.2" data-chart-cursor-point/>
     </g>`;
     const svg = `<svg class="card-chart-svg" viewBox="0 0 ${width} ${height}" role="img"
-      aria-label="${name} ${escape(data.date)} ${MODES[mode]}，左侧价格，右侧涨幅，下方成交量"${compact ? "" : ' tabindex="0" aria-describedby="card-chart-keyboard"'} >
+      aria-label="${name} ${escape(data.date)} ${MODES[mode] || MODES.auction}，左侧价格，右侧涨幅，下方成交量"${compact ? "" : ' tabindex="0" aria-describedby="card-chart-keyboard"'} >
       <rect x="${left}" y="${priceTop}" width="${split - left}" height="${volumeBottom - priceTop}" class="card-chart-auction-zone"/>
       ${compact ? "" : `<text x="${left - 5}" y="12" text-anchor="end">价格 / 元</text><text x="${right + 5}" y="12">涨跌幅</text>`}
       ${axes}${frame}${auctionPlot}${dayPlot}${actualMarker}${cursor}
@@ -214,11 +237,21 @@
     return {...layout, actualX, y, svg};
   }
 
-  function chartHTML(data) {
+  function chartHTML(data, {auctionOnly = false} = {}) {
     data = withPreviousClose(data);
     if (!positive(data?.previous_close)) return '<span class="card-chart-empty">暂无可用价格参考，无法绘图</span>';
     const samples = chartSamples(data);
     const {actual, indicative, minutes, history} = samples;
+    if (auctionOnly) {
+      const opening = actual || indicative.at(-1);
+      if (!indicative.length && !actual) return '<span class="card-chart-empty">竞价暂无数据</span>';
+      const quote = opening
+        ? `<span>竞价 <b class="${direction(opening.price - data.previous_close)}">${percent(changeAt(opening.price, data.previous_close))}</b></span>`
+        : '<span>竞价暂无数据</span>';
+      return `<span class="card-chart-quotes">${quote}</span>
+        ${chartPlot(data, samples, "auction-compact", 400).svg}
+        ${history?.refresh_error ? '<span class="card-chart-status">竞价过程刷新失败，保留已有记录</span>' : ""}`;
+    }
     if (!minutes.length && !indicative.length && !actual) return '<span class="card-chart-empty">竞价与分时暂无数据</span>';
     const last = minutes.at(-1);
     const quote = (point, label) => point ? `${label} <b class="${direction(point.price - data.previous_close)}">${percent(changeAt(point.price, data.previous_close))}</b>` : `${label}暂无数据`;
@@ -258,7 +291,7 @@
         const discard = () => { if (cache.get(job.key) === job.entry) cache.delete(job.key); };
         (async () => {
           try {
-            const data = await load(job.day, job.code, current, job.retry);
+            const data = await load(job.day, job.code, current, job.retry, job.options);
             if (!data) { discard(); job.resolve(null); return; }
             if (data && (data.date !== job.day || data.stock?.code !== job.code)) throw new Error("返回数据与所选交易日或股票不符");
             job.entry.live = Boolean(data?.provisional || data?.needs_refresh || !data?.points?.length);
@@ -275,8 +308,8 @@
         selected = day; generation++;
         for (const job of queue.splice(0)) { cache.delete(job.key); job.resolve(null); }
       },
-      get(code, retry = false, day = selected) {
-        const key = `${day}|${code}`, cached = cache.get(key);
+      get(code, retry = false, day = selected, options = {}) {
+        const key = `${day}|${code}|${options.allowCollection === false ? "readonly" : "default"}`, cached = cache.get(key);
         if (cached && !cached.finished && cached.generation === generation) return cached.promise;
         if (!retry && cached?.finished && !(cached.live && Date.now() - cached.finished > 60000)) return cached.promise;
         let resolve, reject;
@@ -287,27 +320,33 @@
         if (cache.size > 200) for (const [oldKey, old] of cache) {
           if (old.finished) { cache.delete(oldKey); break; }
         }
-        queue.push({key, day, code, generation, entry, resolve, reject, retry});
+        queue.push({key, day, code, generation, entry, resolve, reject, retry, options});
         pump();
         return promise;
       },
     };
   }
 
-  if (typeof module === "object" && module.exports) module.exports = {chartHTML, chartSamples, chartPlot, createLoader, adjacentDay, auctionHoverPoint};
+  if (typeof module === "object" && module.exports) module.exports = {chartHTML, chartSamples, chartPlot, createLoader, adjacentDay, auctionHoverPoint, auctionChangeRate, auctionRates, chartModes};
   if (!root.document) return;
 
-  let loader, container, chartObserver, onLoaded, selectedDay = "", revision = 0, calendar = [], dialogState = null;
-  const loaded = new WeakMap(), chartRows = new WeakMap();
-  const heading = (row, day) => `<div class="card-chart-heading"><span>竞价＋分时</span><time>${escape(day)}</time></div><div class="card-chart-dates"><button type="button" data-card-chart-step="-1"${adjacentDay(calendar, day, -1) ? "" : " disabled"} aria-label="查看${escape(row.name)}前一交易日的竞价分时">‹ 前一日</button><button type="button" data-card-chart-step="1"${adjacentDay(calendar, day, 1) ? "" : " disabled"} aria-label="查看${escape(row.name)}后一交易日的竞价分时">后一日 ›</button></div>`;
-  const placeholder = (row, day) => `${heading(row, day)}<button type="button" class="card-chart-open" aria-label="加载${escape(row.name)}的竞价与分时"><span class="card-chart-empty">正在读取竞价与分时…</span></button>`;
+  let loader, minuteLoad, container, chartObserver, onLoaded, selectedDay = "", revision = 0, calendar = [], dialogState = null;
+  const loaded = new WeakMap(), chartRows = new WeakMap(), chartOptions = new WeakMap();
+  const heading = (row, day, auctionOnly = false) => `<div class="card-chart-heading"><span>${auctionOnly ? "竞价练习 · 竞价分时" : "竞价＋分时"}</span><time>${escape(day)}</time></div>${auctionOnly ? "" : `<div class="card-chart-dates"><button type="button" data-card-chart-step="-1"${adjacentDay(calendar, day, -1) ? "" : " disabled"} aria-label="查看${escape(row.name)}前一交易日的竞价分时">‹ 前一日</button><button type="button" data-card-chart-step="1"${adjacentDay(calendar, day, 1) ? "" : " disabled"} aria-label="查看${escape(row.name)}后一交易日的竞价分时">后一日 ›</button></div>`}`;
+  const placeholder = (row, day, options = {}) => `${heading(row, day, options.auctionOnly)}<button type="button" class="card-chart-open" aria-label="加载${escape(row.name)}的${options.auctionOnly ? "竞价分时" : "竞价与分时"}"><span class="card-chart-empty">正在读取${options.auctionOnly ? "竞价" : "竞价与分时"}…</span></button>`;
   const visible = node => { const box = node.getBoundingClientRect(); return box.bottom > 0 && box.top < root.innerHeight && box.right > 0 && box.left < root.innerWidth; };
 
   function selectDate(day, load, dates = []) {
     selectedDay = day || "";
     calendar = dates;
-    loader ||= createLoader((date, code, current, retry) => load(date, code, `card-chart-${date}-${code}`, current, {force: retry}));
+    minuteLoad = load;
+    loader ||= createLoader((date, code, current, retry, options = {}) => minuteLoad(date, code, `card-chart-${date}-${code}`, current, {force: retry, ...options}));
     loader.select(selectedDay);
+  }
+
+  async function loadAuctionRates(day, rows, load, dates = []) {
+    selectDate(day, load, dates);
+    return auctionRates(day, rows, (code, date) => loader.get(code, false, date, {allowCollection: false}));
   }
 
   async function show(node, retry = false) {
@@ -319,14 +358,15 @@
     loaded.set(node, {loading: true, data: previous});
     const current = () => token === revision && day === node.dataset.cardChartDate && node.isConnected;
     node.setAttribute("aria-busy", "true");
-    if (!node.querySelector("svg")) node.innerHTML = `${heading(row, day)}<span class="card-chart-empty">正在读取竞价与分时…</span>`;
+    const options = chartOptions.get(node) || {};
+    if (!node.querySelector("svg")) node.innerHTML = `${heading(row, day, options.auctionOnly)}<span class="card-chart-empty">正在读取${options.auctionOnly ? "竞价" : "竞价与分时"}…</span>`;
     try {
-      const data = await loader.get(code, retry, day);
+      const data = await loader.get(code, retry, day, options.auctionOnly ? {allowCollection: false} : {});
       if (!current()) return;
       if (!data) throw new Error("读取已中断，请重试");
       loaded.set(node, {data});
       if (day === selectedDay) onLoaded?.(data);
-      node.innerHTML = `${heading(row, day)}<button type="button" class="card-chart-open" aria-label="放大${escape(row.name)}在${escape(day)}的竞价与分时" title="点击放大">${chartHTML(data)}</button><div class="card-chart-actions"><span>点开查看竞价与全天分时</span><button type="button" data-card-chart-retry aria-label="重新获取${escape(row.name)}的分时">刷新</button></div>`;
+      node.innerHTML = `${heading(row, day, options.auctionOnly)}<button type="button" class="card-chart-open" aria-label="放大${escape(row.name)}在${escape(day)}的${options.auctionOnly ? "竞价分时" : "竞价与分时"}" title="点击放大">${chartHTML(data, options)}</button><div class="card-chart-actions"><span>${options.auctionOnly ? "点开查看竞价过程" : "点开查看竞价与全天分时"}</span><button type="button" data-card-chart-retry aria-label="${options.auctionOnly ? `重新读取${escape(row.name)}的竞价` : `重新获取${escape(row.name)}的分时`}">刷新</button></div>`;
     } catch (error) {
       if (!current()) return;
       loaded.set(node, {error, data: previous});
@@ -516,12 +556,13 @@
     }
     dialogState?.observer.disconnect();
     const samples = chartSamples(data);
-    const mode = dialog.open && dialogState?.node === node ? dialogState.mode : "day";
+    const auctionOnly = Boolean(node && chartOptions.get(node)?.auctionOnly);
+    const mode = auctionOnly ? "auction" : dialog.open && dialogState?.node === node ? dialogState.mode : "day";
     const dateButton = (step, label) => `<button type="button" data-dialog-chart-step="${step}"${adjacentDay(calendar, data.date, step) ? "" : " disabled"}>${label}</button>`;
     dialog.innerHTML = `<header><div><h2 id="card-chart-dialog-title">${escape(data.stock.name || data.stock.code)} <small>${escape(data.stock.code)}</small></h2>
-      <time datetime="${escape(data.date)}">${escape(data.date)}</time></div><button type="button" data-close-card-chart aria-label="关闭分时大图">关闭</button></header>
-      <div class="card-chart-toolbar"><div class="card-chart-tabs" role="tablist" aria-label="行情时段">${["auction", "day"].map(value => `<button type="button" role="tab" id="card-chart-tab-${value}" data-chart-mode="${value}" aria-controls="card-chart-panel">${MODES[value]}</button>`).join("")}</div>
-        ${node ? `<div class="card-chart-dialog-dates" aria-label="切换交易日">${dateButton(-1, "‹ 前一交易日")}${dateButton(1, "后一交易日 ›")}</div>` : ""}</div>
+      <time datetime="${escape(data.date)}">${escape(data.date)}</time></div><button type="button" data-close-card-chart aria-label="关闭${auctionOnly ? "竞价" : "分时"}大图">关闭</button></header>
+      <div class="card-chart-toolbar"><div class="card-chart-tabs" role="tablist" aria-label="行情时段">${chartModes(auctionOnly).map(value => `<button type="button" role="tab" id="card-chart-tab-${value}" data-chart-mode="${value}" aria-controls="card-chart-panel">${MODES[value]}</button>`).join("")}</div>
+        ${node && !auctionOnly ? `<div class="card-chart-dialog-dates" aria-label="切换交易日">${dateButton(-1, "‹ 前一交易日")}${dateButton(1, "后一交易日 ›")}</div>` : ""}</div>
       <div class="card-chart-large" id="card-chart-panel" role="tabpanel">
         <div class="card-chart-reading" aria-live="polite"></div>
         <div class="card-chart-legend" aria-label="图例"></div>
@@ -530,7 +571,7 @@
       </div>
       <p class="card-chart-disclosure" id="card-chart-keyboard">悬停、轻触或用左右方向键查看价量。</p><p class="card-chart-source"></p>`;
     const observer = new ResizeObserver(() => { if (dialog.open && dialogState === entry && !entry.loading) renderChartPanel(dialog, entry); });
-    const entry = {data, samples, mode, node, observer};
+    const entry = {data, samples, mode, node, observer, auctionOnly};
     dialogState = entry;
     const tabs = [...dialog.querySelectorAll("[data-chart-mode]")];
     const changeMode = target => { entry.mode = target.dataset.chartMode; renderChartPanel(dialog, entry); };
@@ -585,8 +626,9 @@
         if (row.code && !row.suspended) void loader.get(row.code, false, row.date || day).catch(() => {});
       }
     },
+    loadAuctionRates,
     openDetail,
-    mount(area, day, rows, load, dates = [], onData = null) {
+    mount(area, day, rows, load, dates = [], onData = null, options = {}) {
       revision++; container = area;
       onLoaded = onData;
       selectDate(day, load, dates);
@@ -614,7 +656,7 @@
           node.className = "stock-card-chart";
           node.dataset.cardChartCode = code;
           node.dataset.cardChartDate = cardDay;
-          node.innerHTML = placeholder(row, cardDay);
+          node.innerHTML = placeholder(row, cardDay, options);
           card.insertBefore(node, card.querySelector(".stock-note-row"));
           node.addEventListener("click", event => {
             const step = event.target.closest("[data-card-chart-step]");
@@ -624,6 +666,7 @@
           });
         }
         chartRows.set(node, row);
+        chartOptions.set(node, options);
         if (chartObserver) chartObserver.observe(node);
         else void show(node);
       }

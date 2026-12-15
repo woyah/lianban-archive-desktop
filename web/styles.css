@@ -969,6 +969,10 @@ body.boardui-preview .daily-ladder .daily-ladder-stock.is-ladder-highlighted{bor
 .daily-ladder-history-stat{display:flex;align-items:center;flex-wrap:wrap;gap:5px 10px;margin-block-start:7px;color:var(--muted);font-size:10px;font-variant-numeric:tabular-nums}
 .daily-ladder-history-stat>span:not(.daily-ladder-history-period){padding:2px 7px;border-radius:5px;background:var(--bg)}
 .daily-ladder-history-stat b{color:var(--ink);font-size:11px;font-weight:650}
+.auction-practice-detail{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin-block:7px 2px;font-size:12px}
+.auction-practice-detail>strong{padding:2px 7px;border:1px solid var(--line);border-radius:5px;background:var(--bg);font-weight:650}
+.auction-practice-detail>span{color:var(--muted)}
+.auction-practice-detail b{font-variant-numeric:tabular-nums}
 .daily-ladder-history-period{font-size:10px}
 .daily-ladder-ths{display:flex;align-items:center;gap:6px;min-width:0;margin-block-start:8px;font-size:10px}
 .daily-ladder-ths-label{flex:0 0 auto;color:var(--muted);white-space:nowrap}

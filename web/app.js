@@ -1,7 +1,7 @@
 "use strict";
 
 const $ = (id) => document.getElementById(id);
-const state = { meta: null, tab: "date", grouping: "ladder", regionalTrendSelection: null, excludeST: false, excludeGEM: false, excludeSTAR: true, excludeBSE: true, relationExcludeST: false, relationExcludeGEM: false, relationExcludeBSE: true, relationExcludeLatest: false, dateData: null, dateBroken: null, dateAuctionOnePrice: null, regionalLeaders: null, regionalLeadersError: "", stockData: null, selectedStock: null, suggestions: [], suggestionIndex: -1, retry: null, requests: {}, relationPeers: [], relationPeerCode: "", relationQuery: "", relationSort: "commonCount", relationSortDirection: "desc" };
+const state = { meta: null, tab: "date", grouping: "ladder", regionalTrendSelection: null, excludeST: false, excludeGEM: false, excludeSTAR: true, excludeBSE: true, relationExcludeST: false, relationExcludeGEM: false, relationExcludeBSE: true, relationExcludeLatest: false, dateData: null, dateBroken: null, dateAuctionOnePrice: null, dateAuctionPractice: null, regionalLeaders: null, regionalLeadersError: "", stockData: null, selectedStock: null, suggestions: [], suggestionIndex: -1, retry: null, requests: {}, relationPeers: [], relationPeerCode: "", relationQuery: "", relationSort: "commonCount", relationSortDirection: "desc" };
 const markets = { sh: "沪市主板", sz: "深市主板", gem: "创业板", star: "科创板", bj: "北交所", SH: "沪市主板", SZ: "深市主板", GEM: "创业板", STAR: "科创板", BJ: "北交所" };
 const icons = { search: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>', calendar: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M8 3v4m8-4v4m-8 7 2 2 4-4"/></svg>', arrow: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg>' };
 
@@ -1343,6 +1343,7 @@ async function loadDate({quiet = false} = {}) {
     state.requests["date-down"]?.abort(); state.dateDown = null;
     state.dateBroken = null;
     state.dateAuctionOnePrice = null;
+    state.dateAuctionPractice = null;
     state.requests["date-auction-one-price"]?.abort();
     if (state.meta?.capabilities?.limit_down) renderDateDownMetric();
     renderHistoricalSimilarity();
@@ -1360,7 +1361,7 @@ async function loadDate({quiet = false} = {}) {
     $("date-subtitle").textContent = "选择交易日，查看涨跌停股票明细。";
     $("date-coverage-note").textContent = "仅供参考";
     if (state.dateDetail === "region") void loadRegionalLeaders();
-    if (["flow", "auction-one-price"].includes(state.dateDetail)) renderDateDetails();
+    if (["flow", "auction-one-price", "auction-practice"].includes(state.dateDetail)) renderDateDetails();
     updateURL(); return;
   }
   const query = String(getDateQuery());
@@ -1490,7 +1491,7 @@ async function loadDate({quiet = false} = {}) {
     $("date-subtitle").textContent = "当日数据暂未读取成功";
     renderHistoricalSimilarity(null, "当日数据读取失败，暂无比较结果");
     renderDateLeaders(null, "当日数据读取失败，暂无排名");
-    if (!["down", "region", "broken", "flow", "auction-one-price"].includes(state.dateDetail)) {
+    if (!["down", "region", "broken", "flow", "auction-one-price", "auction-practice"].includes(state.dateDetail)) {
       $("date-table-area").innerHTML = emptyHTML("未能加载这个交易日", "请检查本地服务或点击上方「重新加载」。", "calendar");
       $("date-table-area").setAttribute("aria-busy", "false");
     }
@@ -1673,7 +1674,7 @@ function renderDateStatus(data) {
     : data.live ? "盘中来源待更新 · 每分钟自动重试" : "";
   $("date-provisional").hidden = !data.provisional;
   $("date-subtitle").textContent = `${dateLabel(date)} · ${weekday}${freshness ? ` · ${freshness}` : ""}`;
-  if (["down", "region", "broken", "flow", "auction-one-price"].includes(state.dateDetail)) return;
+  if (["down", "region", "broken", "flow", "auction-one-price", "auction-practice"].includes(state.dateDetail)) return;
   $("date-coverage-note").textContent = freshness ? `${freshness} · 收盘后确认` : "仅供参考";
   $("date-coverage-note").title = data.provisional ? data.coverage_note : "";
 }
@@ -1726,11 +1727,13 @@ async function loadDateBroken(query = String(getDateQuery())) {
 }
 
 function loadSelectedDateDetail() {
-  return Promise.all([
+  const tasks = [
     loadRegionalLeaders(),
     loadDateBroken(String(getDateQuery())),
     loadDateAuctionOnePrice($("trade-date").value, state.dateAuctionOnePrice?.data?.status !== "complete"),
-  ]);
+  ];
+  if (state.dateDetail === "auction-practice") tasks.push(loadDateAuctionPractice());
+  return Promise.all(tasks);
 }
 
 async function loadDateAuctionOnePrice(day = $("trade-date").value, refresh = false) {
@@ -1967,6 +1970,121 @@ async function loadDateDown(query, refresh = false) {
   }
 }
 
+function previousTradingDate(day) {
+  const dates = state.meta?.query_dates || state.meta?.dates || [];
+  return [...new Set(dates)].filter(date => date < day).sort().at(-1) || "";
+}
+
+function auctionPracticeRate(rates, code) {
+  const value = rates instanceof Map ? rates.get(String(code)) : rates?.[String(code)];
+  const rate = value && typeof value === "object" ? value.rate : value;
+  return Number.isFinite(rate) ? rate : null;
+}
+
+function sortAuctionPracticeRows(rows, rates) {
+  return [...(rows || [])].map((row, index) => ({row, index, rate: auctionPracticeRate(rates, row.code)}))
+    .sort((left, right) => {
+      if (left.rate == null && right.rate != null) return 1;
+      if (left.rate != null && right.rate == null) return -1;
+      return left.rate == null ? left.index - right.index : right.rate - left.rate || left.index - right.index;
+    }).map(entry => entry.row);
+}
+
+function auctionPracticeSourceRows(data) {
+  const byCode = new Map();
+  for (const row of [...(data?.rows || []), ...(data?.suspended_rows || [])]) {
+    if (row?.code && !byCode.has(String(row.code))) byCode.set(String(row.code), row);
+  }
+  return [...byCode.values()];
+}
+
+function renderAuctionPracticeRows(rows, day, rates) {
+  const cards = sortAuctionPracticeRows(rows, rates).map(row => {
+    const rate = auctionPracticeRate(rates, row.code);
+    const boards = Number(row.boards);
+    const boardLabel = row.suspended ? `停牌前 ${Number.isFinite(boards) && boards > 0 ? `${boards}板` : "板数待核实"}`
+      : boards > 1 ? `${numberValue(boards)}板` : boards === 1 ? "首板" : "板数待核实";
+    const rateLabel = rate == null ? "暂无竞价数据" : `${rate > 0 ? "+" : ""}${rate.toFixed(2)}%`;
+    const rateClass = rate == null ? "" : rate > 0 ? "up" : rate < 0 ? "down" : "flat";
+    const detail = `<div class="auction-practice-detail"><strong>${escapeHTML(boardLabel)}</strong><span>竞价涨幅 <b class="${rateClass}">${escapeHTML(rateLabel)}</b></span></div>`;
+    return renderStockCard({...row, archived: true}, {detailDate: day, highlightLatest: false, ladder: true,
+      showLimitUpHistory: true, leaderDetail: detail});
+  }).join("");
+  return `<div class="daily-ladder"><div class="daily-ladder-summary"><span>${escapeHTML(day)} · 上一交易日涨停明细 · <strong>${numberValue(rows.length)}</strong> 只 · 按竞价涨幅从高到低排序</span><span>未获取到竞价数据的股票排在末尾</span></div><ul class="daily-ladder-stocks">${cards}</ul></div>`;
+}
+
+async function loadDateAuctionPractice() {
+  const selectedDay = $("trade-date").value;
+  const previousDay = previousTradingDate(selectedDay);
+  let entry = state.dateAuctionPractice;
+  if (!selectedDay || !previousDay) {
+    state.dateAuctionPractice = {selectedDay, previousDay, data: null, auctionRates: null, pending: false, loaded: false};
+    if (state.tab === "date" && state.dateDetail === "auction-practice") renderDateDetails();
+    return;
+  }
+  if (entry?.selectedDay === selectedDay && entry.previousDay === previousDay && (entry.pending || entry.loaded)) {
+    if (state.tab === "date" && state.dateDetail === "auction-practice") renderDateDetails();
+    return;
+  }
+  entry = state.dateAuctionPractice = {selectedDay, previousDay, data: null, auctionRates: null, pending: true, loaded: false, error: ""};
+  if (state.tab === "date" && state.dateDetail === "auction-practice") renderDateDetails();
+  const current = () => state.dateAuctionPractice === entry && selectedDay === $("trade-date").value;
+  try {
+    const query = new URLSearchParams(getDateQuery());
+    query.set("date", previousDay);
+    const data = await requestDateWithNotes(`/api/date?${query}&sector=0`, "date-auction-practice", {reuse: true});
+    if (!current()) return;
+    if (!data || data.date !== previousDay) throw new Error("上一个交易日的涨停明细暂不可用。");
+    entry.data = data;
+    const rows = auctionPracticeSourceRows(data);
+    entry.auctionRates = typeof StockCardCharts !== "undefined"
+      ? await StockCardCharts.loadAuctionRates(previousDay, rows, requestMinuteData, state.meta?.minute_dates || [])
+      : Object.create(null);
+    if (!current()) return;
+    entry.loaded = true;
+  } catch (error) {
+    if (current()) entry.error = error.message || "竞价练习数据暂时无法读取。";
+  } finally {
+    if (current()) {
+      entry.pending = false;
+      if (state.tab === "date" && state.dateDetail === "auction-practice") renderDateDetails();
+    }
+  }
+}
+
+function renderDateAuctionPractice() {
+  const selectedDay = $("trade-date").value;
+  const previousDay = previousTradingDate(selectedDay);
+  const entry = state.dateAuctionPractice?.selectedDay === selectedDay && state.dateAuctionPractice.previousDay === previousDay
+    ? state.dateAuctionPractice : null;
+  const area = $("date-table-area"), cover = $("date-coverage-note");
+  const picker = $("date-layout-picker");
+  if (picker) picker.hidden = true;
+  const sortControl = $("date-seal-sort-control");
+  if (sortControl) sortControl.hidden = true;
+  const rows = entry?.data ? auctionPracticeSourceRows(entry.data) : [];
+  $("date-result-count-auction-practice").textContent = entry?.data ? String(rows.length) : "—";
+  area.setAttribute("aria-busy", String(Boolean(entry?.pending)));
+  if (!selectedDay) area.innerHTML = emptyHTML("请选择查询日期", "选择一个交易日后，这里会展示它的上一个交易日。", "calendar");
+  else if (!previousDay) area.innerHTML = emptyHTML("没有更早的交易日", "当前日期之前没有已收录的交易日可供练习。", "calendar");
+  else if (entry?.pending) area.innerHTML = loadingHTML();
+  else if (entry?.error && !entry.data) area.innerHTML = emptyHTML("竞价练习数据读取失败", entry.error, "calendar");
+  else if (entry?.data && rows.length) area.innerHTML = renderAuctionPracticeRows(rows, previousDay, entry.auctionRates || {});
+  else if (entry?.data) area.innerHTML = emptyHTML("上一个交易日暂无涨停记录", `${previousDay} 未返回涨停明细。`, "calendar");
+  else area.innerHTML = loadingHTML();
+  cover.textContent = !selectedDay ? "请选择查询日期" : !previousDay ? "没有更早的已收录交易日" : entry?.error ? `读取失败：${entry.error}`
+    : entry?.pending ? `正在读取 ${previousDay} 涨停明细及竞价数据…` : `${previousDay} · 连板信息与涨停明细 · 竞价涨幅降序`;
+  cover.title = "竞价涨幅按 09:25 正式撮合价计算；缺少撮合价时取最后一笔有效虚拟竞价快照。无竞价记录时标记为暂无数据并排在末尾。";
+  cover.classList.toggle("warning", Boolean(entry?.error));
+  updateIndustryNavigation();
+  if (entry?.data && rows.length && typeof StockCardCharts !== "undefined") {
+    StockCardCharts.mount(area, previousDay, rows, requestMinuteData, state.meta?.minute_dates || [], null, {auctionOnly: true});
+    void loadDailyLadderIndustries(area);
+  } else if (typeof StockCardCharts !== "undefined") {
+    StockCardCharts.mount(area, "", [], requestMinuteData, []);
+  }
+}
+
 function renderDateDetails(up = state.dateQuery === String(getDateQuery()) ? state.dateData : null) {
   const limitUp = (state.dateDetail || "up") === "up";
   $("date-seal-sort-control").hidden = !limitUp;
@@ -1976,6 +2094,7 @@ function renderDateDetails(up = state.dateQuery === String(getDateQuery()) ? sta
   $("date-result-count-whaisheng").textContent = String(whaishengRecords.length);
   if (state.dateDetail !== "flow") disposeRegionalTrend($("date-table-area"));
   if (state.dateDetail === "auction-one-price") { renderDateAuctionPanel(); return; }
+  if (state.dateDetail === "auction-practice") { renderDateAuctionPractice(); return; }
   if (state.dateDetail === "flow") { renderDateFlow(); return; }
   if (state.dateDetail === "whaisheng") {
     const day = $("trade-date").value;
@@ -5742,15 +5861,15 @@ function excludeMinuteStock(code, hide = false) {
   return sectors;
 }
 
-async function requestMinuteData(day, code, channel, current = () => true, {force = false} = {}) {
-  if (force && state.meta?.capabilities?.edit_tags === true) {
+async function requestMinuteData(day, code, channel, current = () => true, {force = false, allowCollection = true} = {}) {
+  if (force && allowCollection && state.meta?.capabilities?.edit_tags === true) {
     return request("/api/intraday/collect", channel, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({date: day, code, force: true})});
   }
   const matchedDetail = state.minuteMatchDetails?.get(code);
   if (matchedDetail?.date === day) return matchedDetail;
   let data = await request(`/api/intraday/stock?date=${encodeURIComponent(day)}&code=${encodeURIComponent(code)}`, channel);
   if (!current()) return null;
-  if ((data?.needs_collection || data?.needs_refresh) && state.meta?.capabilities?.edit_tags === true) {
+  if (allowCollection && (data?.needs_collection || data?.needs_refresh) && state.meta?.capabilities?.edit_tags === true) {
     data = await request("/api/intraday/collect", channel, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({date: day, code})});
   }
   return data;
@@ -7353,6 +7472,7 @@ $("date-detail-tabs").addEventListener("click", event => {
   if (state.dateDetail === "region") loadRegionalLeaders();
   else if (state.dateDetail === "broken") loadDateBroken();
   else if (state.dateDetail === "auction-one-price") loadDateAuctionOnePrice();
+  else if (state.dateDetail === "auction-practice") loadDateAuctionPractice();
   else renderDateDetails();
 });
 $("date-detail-tabs").addEventListener("keydown", event => {
