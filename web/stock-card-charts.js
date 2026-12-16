@@ -13,6 +13,11 @@
   const changeAt = (price, previous) => (price / previous - 1) * 100;
   const direction = change => change > 0 ? "up" : change < 0 ? "down" : "flat";
   const lots = value => `${number(value / 100)} 手`;
+  const volumeScaleLabel = value => {
+    const hand = value / 100;
+    return hand >= 10000 ? `${number(hand / 10000).replace(/\.00$/, ".0")} 万手`
+      : `${number(hand).replace(/\.00$/, ".0")} 手`;
+  };
   const clockSecond = clock => {
     const [hour, minute, second = 0] = clock.split(":").map(Number);
     return hour * 3600 + minute * 60 + second;
@@ -166,6 +171,13 @@
       const stop = Math.min(right, xx + ww / 2);
       return `<rect x="${number(start)}" y="${number(base - hh)}" width="${number(stop - start)}" height="${number(hh)}" class="card-chart-volume ${cls}"><title>${label} ${lots(value)}</title></rect>`;
     };
+    const barFromTop = (xx, ww, top, bottom, value, max, cls, label) => {
+      if (!quantity(value) || value === 0) return "";
+      const hh = Math.max(.55, value / max * (bottom - top));
+      const start = Math.max(left, xx - ww / 2);
+      const stop = Math.min(right, xx + ww / 2);
+      return `<rect x="${number(start)}" y="${number(top)}" width="${number(stop - start)}" height="${number(hh)}" class="card-chart-volume ${cls}"><title>${label} ${lots(value)}</title></rect>`;
+    };
 
     const middle = auctionX("09:20"), center = (split + left) / 2;
     const matchedMax = indicative.reduce((max, point) => Math.max(max, point.matched_volume || 0), actual?.volume || 0);
@@ -185,13 +197,13 @@
         ${pricePath(auctionPrices, point => point === actual ? actualX : auctionX(point.time), y, "price", "card-chart-auction-line")}
         ${showAuctionEmpty && !indicative.length ? empty(center, (priceTop + priceBottom) / 2 + (actual ? 12 : 0), "竞价过程暂无数据") : ""}
         ${indicative.map(point => `
-          ${bar(auctionX(point.time), auctionBarWidth, bandMiddle, volumeTop + 3, point.matched_volume, matchedMax, "card-chart-match-volume", `${escape(point.time)} 匹配量`)}
+          ${barFromTop(auctionX(point.time), auctionBarWidth, volumeTop + 3, bandMiddle, point.matched_volume, matchedMax, "card-chart-match-volume", `${escape(point.time)} 匹配量`)}
           ${bar(auctionX(point.time), auctionBarWidth, volumeBottom, bandMiddle + 3, point.unmatched_volume, unmatchedMax, `card-chart-unmatched-${point.unmatched_side === "sell" ? "sell" : "buy"}`, `${escape(point.time)} ${unmatchedLabel(point)}`)}`).join("")}
-        ${actual ? bar(actualX, actualBarWidth, bandMiddle, volumeTop + 3, actual.volume, matchedMax, "card-chart-actual-volume", "09:25 撮合量") : ""}
+        ${actual ? barFromTop(actualX, actualBarWidth, volumeTop + 3, bandMiddle, actual.volume, matchedMax, "card-chart-actual-volume", "09:25 撮合量") : ""}
         ${showAuctionEmpty && !unmatchedAvailable ? empty(center, (bandMiddle + volumeBottom) / 2 + 2, "未匹配量暂无数据") : ""}
         ${compact || !auctionLabels ? "" : `<text x="${left + 8}" y="${volumeTop + 14}" class="card-chart-band-label">匹配量 / 手</text>
-          <text x="${left + 8}" y="${bandMiddle + 14}" class="card-chart-band-label">未匹配量 / 手</text>${matchedMax ? `<text class="card-chart-volume-label" x="${split - 6}" y="${volumeTop + 14}" text-anchor="end">${lots(matchedMax)}</text>` : ""}
-          ${unmatchedAvailable && unmatchedMax ? `<text class="card-chart-volume-label" x="${split - 6}" y="${bandMiddle + 14}" text-anchor="end">${lots(unmatchedMax)}</text>` : ""}`}
+          <text x="${left + 8}" y="${bandMiddle + 14}" class="card-chart-band-label">未匹配量 / 手</text>${matchedMax ? `<text class="card-chart-volume-label" x="${split - 6}" y="${volumeTop + 14}" text-anchor="end">${volumeScaleLabel(matchedMax)}</text>` : ""}
+          ${unmatchedAvailable && unmatchedMax ? `<text class="card-chart-volume-label" x="${split - 6}" y="${bandMiddle + 14}" text-anchor="end">${volumeScaleLabel(unmatchedMax)}</text>` : ""}`}
         ${tick(left, "09:15", "start")}${compact || auctionLabels ? tick(middle, "09:20") : ""}
         ${staggerAuctionTick ? tick(split, "09:25", "middle", 14) : tick(combined ? split - 4 : split, "09:25", combined ? "end" : "middle")}`;
 

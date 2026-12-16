@@ -1791,6 +1791,30 @@ function compareAuctionAmounts(a, b) {
   return auctionAmount(b.unmatched) - auctionAmount(a.unmatched) || a.code.localeCompare(b.code);
 }
 
+function auctionBoardCount(row) {
+  const boards = Number(row?.boards);
+  return Number.isInteger(boards) && boards > 0 ? boards : 0;
+}
+
+function auctionBoardLabel(boards) {
+  const names = ["", "首板", "二板", "三板", "四板", "五板", "六板", "七板", "八板", "九板", "十板"];
+  return boards > 0 ? names[boards] || `${numberValue(boards)}板` : "板数待确认";
+}
+
+function auctionOnePriceBoardGroups(rows) {
+  const groups = new Map();
+  for (const row of rows || []) {
+    const boards = auctionBoardCount(row);
+    if (!groups.has(boards)) groups.set(boards, []);
+    groups.get(boards).push(row);
+  }
+  return [...groups.entries()].sort(([left], [right]) => {
+    if (!left) return 1;
+    if (!right) return -1;
+    return left - right;
+  }).map(([boards, stocks]) => ({boards, stocks: stocks.sort(compareAuctionAmounts)}));
+}
+
 function auctionUnmatchedHTML(quote) {
   if (auctionAmount(quote) < 0) {
     const collect = state.meta?.capabilities?.edit_tags === true
@@ -1851,7 +1875,8 @@ function updateAuctionUnmatched(day, code, quote) {
     target.innerHTML = auctionUnmatchedHTML(quote);
     // Only move the changed card. Keep mounted charts and the batch queue intact.
     const card = target.closest("[data-card-code]");
-    const ranked = [...entry.data.rows].sort(compareAuctionAmounts);
+    const boards = auctionBoardCount(row);
+    const ranked = entry.data.rows.filter(item => auctionBoardCount(item) === boards).sort(compareAuctionAmounts);
     const next = ranked[ranked.indexOf(row) + 1];
     const before = next ? area.querySelector(`[data-card-code="${CSS.escape(next.code)}"]`) : null;
     if (card.nextElementSibling !== before) card.parentElement.insertBefore(card, before);
@@ -1893,12 +1918,17 @@ function renderAuctionOnePrice(data, day, error = "", today = state.meta?.live?.
   } else if (!rows.length) {
     content = emptyHTML("竞价一字板尚未补齐", `${data.note || "当前日期覆盖不完整"}，空列表不代表没有一字板。`, "calendar");
   } else {
-    const cards = rows.map(row => {
-      const brokenFeedback = row.broken_time ? `盘中炸板 · ${escapeHTML(row.broken_time)}` : "炸板反馈未记录";
-      const details = `<div data-auction-unmatched="${escapeHTML(row.code)}">${auctionUnmatchedHTML(row.unmatched)}</div><div class="auction-one-price-details"><span>09:25 撮合 ${escapeHTML(numberValue(row.match_price, 2))}</span><span>撮合量 ${escapeHTML(numberValue(row.match_volume))} 股</span><span>${!(row.boards > 0) ? "板数待确认" : `${escapeHTML(numberValue(row.boards))} 板`}</span><span>${brokenFeedback}</span></div>`;
-      return renderStockCard({...row, archived: true}, {detailDate: day, highlightLatest: false, showFirstTime: false, ladder: true, leaderDetail: details});
+    const groups = auctionOnePriceBoardGroups(rows);
+    const sections = groups.map(({boards, stocks}) => {
+      const label = auctionBoardLabel(boards);
+      const cards = stocks.map(row => {
+        const brokenFeedback = row.broken_time ? `盘中炸板 · ${escapeHTML(row.broken_time)}` : "炸板反馈未记录";
+        const details = `<div data-auction-unmatched="${escapeHTML(row.code)}">${auctionUnmatchedHTML(row.unmatched)}</div><div class="auction-one-price-details"><span>09:25 撮合 ${escapeHTML(numberValue(row.match_price, 2))}</span><span>撮合量 ${escapeHTML(numberValue(row.match_volume))} 股</span><span>${escapeHTML(label)}</span><span>${brokenFeedback}</span></div>`;
+        return renderStockCard({...row, archived: true}, {detailDate: day, highlightLatest: false, showFirstTime: false, ladder: true, leaderDetail: details});
+      }).join("");
+      return `<section class="daily-ladder-tier auction-one-price-tier" data-board-height="${boards}" aria-label="${escapeHTML(label)}，${stocks.length}只"><header class="daily-ladder-tier-heading"><h4>${escapeHTML(label)}</h4><span>${numberValue(stocks.length)} 只 · 组内按未匹配金额从高到低</span></header><ul class="daily-ladder-stocks">${cards}</ul></section>`;
     }).join("");
-    content = `<div class="daily-ladder"><div class="daily-ladder-summary"><span>${escapeHTML(day)} · 竞价一字板 · <strong>${numberValue(rows.length)}</strong> 只 · 未匹配金额从大到小</span></div><section aria-label="竞价一字板"><header class="auction-heading"><h3>09:25 正式撮合价等于当日涨停价</h3><span class="auction-price-basis">未匹配金额取 09:24 至 09:25 的最后一笔快照，点击金额可查看计算明细</span><div data-auction-coverage>${auctionCoverageHTML(rows)}</div></header><ul class="daily-ladder-stocks">${cards}</ul></section></div>`;
+    content = `<div class="daily-ladder"><div class="daily-ladder-summary"><span>${escapeHTML(day)} · 竞价一字板 · <strong>${numberValue(rows.length)}</strong> 只 · 按板数分组</span><span>各组内未匹配金额从高到低，板数待确认的排在末尾</span></div><section aria-label="竞价一字板"><header class="auction-heading"><h3>09:25 正式撮合价等于当日涨停价</h3><span class="auction-price-basis">未匹配金额取 09:24 至 09:25 的最后一笔快照，点击金额可查看计算明细</span><div data-auction-coverage>${auctionCoverageHTML(rows)}</div></header>${sections}</section></div>`;
   }
   const coverage = data?.coverage || {};
   const details = [

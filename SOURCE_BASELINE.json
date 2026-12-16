@@ -284,23 +284,23 @@
       "reason": "Local v2026.12.15.5. Measure local files, keep ten recent backup groups uncompressed and verify gzip copies before replacement."
     }
   },
-  "migration_scope": "Local v2026.12.16. Add date-indexed whaisheng operation notes with visible source excerpts, reasoning, original links, and explicit missing/preview coverage caveats. Local v2026.12.16.2. Serve the curated operation-record script from the local application and advance asset cache keys. Local v2026.12.16.3. Separate auction-practice limit-up cards into first-board, second-board and subsequent board-height groups; rank by auction change within each group. Local v2026.12.16.4. Match the reference auction chart by placing matched-volume columns above unmatched-volume columns and scaling the two series independently across every stock-card chart.",
+  "migration_scope": "Local v2026.12.16. Add date-indexed whaisheng operation notes with visible source excerpts, reasoning, original links, and explicit missing/preview coverage caveats. Local v2026.12.16.2. Serve the curated operation-record script from the local application and advance asset cache keys. Local v2026.12.16.3. Separate auction-practice limit-up cards into first-board, second-board and subsequent board-height groups; rank by auction change within each group. Local v2026.12.16.4. Match the reference auction chart by placing matched-volume columns above unmatched-volume columns and scaling the two series independently across every stock-card chart. Local v2026.12.16.5. Draw matched auction volume downward from its upper baseline and unmatched volume upward from its lower baseline, shorten axis labels, and group auction one-price cards by board height.",
   "integration": {
     "development_parent": "daf77d6b537bc471732970a0afab849493bb6385",
     "main_parent": "4265bfac0f52a8bdfb6a0aa8cb61895bf87327f0",
-    "version": "2026.12.16.4",
+    "version": "2026.12.16.5",
     "unpublished": true,
     "shareholder_defaults": "Preserve developer defaults and explicit personal selections."
   },
-  "version": "2026.12.16.4",
+  "version": "2026.12.16.5",
   "differences": {
     "web/app.js": {
-      "reason": "Local v2026.12.16.1. Extend date details with previous-trading-day auction practice, cached 09:25 ranking and auction-only stock cards; retain the whaisheng date record. Local v2026.12.16.3. Group practice cards by board height and rank within each group by auction change.",
-      "source_sha256": "448e5c65d5f9f0385000d6322bbb5fdd2074bbc98fa304eb9d01710fcd99d4f1"
+      "reason": "Local v2026.12.16.1. Extend date details with previous-trading-day auction practice, cached 09:25 ranking and auction-only stock cards; retain the whaisheng date record. Local v2026.12.16.3. Group practice cards by board height and rank within each group by auction change. Local v2026.12.16.5. Group auction one-price cards by first-board, second-board and subsequent board heights; sort unmatched amount within each group and preserve group-local live reordering.",
+      "source_sha256": "3b2fda0bb586243e76f32a20c5202c9d9c21916cc5ec6ff27b6e1122ad85e30c"
     },
     "web/index.html": {
-      "reason": "Local v2026.12.16.1. Place the auction-practice tab directly after auction one-price and expose its result count. Local v2026.12.16.2. Advance static-asset cache keys for the operation-record route fix. Local v2026.12.16.3. Advance static-asset cache keys for board-height grouping. Local v2026.12.16.4. Bump shared auction-chart cache key and version asset keys.",
-      "source_sha256": "e3335e7eca349c6ece6bd20aafc8080093c4b2cadd15eb491d3dcaf3dcd6c575"
+      "reason": "Local v2026.12.16.1. Place the auction-practice tab directly after auction one-price and expose its result count. Local v2026.12.16.2. Advance static-asset cache keys for the operation-record route fix. Local v2026.12.16.3. Advance static-asset cache keys for board-height grouping. Local v2026.12.16.4. Bump shared auction-chart cache key and version asset keys. Local v2026.12.16.5. Advance static-asset cache keys for auction volume orientation and board-height grouping.",
+      "source_sha256": "2222317b3ac159dc8b966aadef9c30afb6a52924f6b89a944b5383b10b93fe43"
     },
     "web/styles.css": {
       "reason": "Local v2026.12.16.1. Style the board-count and auction-change labels on practice cards.",
@@ -311,12 +311,12 @@
       "source_sha256": "aab4e0c639ddbc5b4c8f5e2743abcfc164eafd84b378be5bb01cbc837493b821"
     },
     "web/stock-card-charts.js": {
-      "reason": "Local v2026.12.16.4. Place matched-volume columns in the upper auction band and unmatched-volume columns below, with independent scales and correct per-series labels across shared chart entry points.",
-      "source_sha256": "7724dd8374fe343e87db0632df891d692fca0d6c6b95569b8d48f01bb5fde2e0"
+      "reason": "Local v2026.12.16.4. Place matched-volume columns in the upper auction band and unmatched-volume columns below, with independent scales and correct per-series labels across shared chart entry points. Local v2026.12.16.5. Match Tonghuashun auction volume orientation: matched bars hang from the top band and unmatched bars rise from the bottom band; show compact independent scale labels.",
+      "source_sha256": "c38ce41a90c5539c026fbe7f97d5e3abca2dca69286ffe2677627e248a04020a"
     },
     "docs/STOCK-CARD-CHARTS.md": {
-      "reason": "Local v2026.12.16.1. Document previous-session auction ranking, calculation fallback and auction-only chart behavior. Local v2026.12.16.4. Document the matched/unmatched volume layout and independent scales.",
-      "source_sha256": "25dc5270433c4bf3c31d78cf223378c4a734c66717297733909cbd12338a1e01"
+      "reason": "Local v2026.12.16.1. Document previous-session auction ranking, calculation fallback and auction-only chart behavior. Local v2026.12.16.4. Document the matched/unmatched volume layout and independent scales. Local v2026.12.16.5. Document reference-matched volume-column orientation and compact scale labels.",
+      "source_sha256": "adde073716f4505938fa7b006de89dc131c250c08abedbf9bd07e0ff2e4363a9"
     },
     "app.py": {
       "reason": "Local v2026.12.16.2. Whitelist the bundled whaisheng-actions.js asset so the local operation-record tab can render its curated records.",

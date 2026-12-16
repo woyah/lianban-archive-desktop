@@ -94,6 +94,16 @@ assert.equal(context.dateAuctionOnePriceCount({status: "pending", rows: []}), "�
 assert.equal(context.dateAuctionOnePriceCount({status: "missing", rows: []}), "—");
 assert.equal(context.dateAuctionOnePriceCount({status: "partial", rows: []}), "—");
 assert.equal(context.dateAuctionOnePriceCount({status: "complete", rows: []}), "0");
+const boardGroups = context.renderAuctionOnePrice({status: "complete", rows: [
+  {...row, code: "600011", boards: 2, unmatched: {...quote, amount: 900}},
+  {...row, code: "600012", boards: 1, unmatched: {...quote, amount: 100}},
+  {...row, code: "600013", boards: 2, unmatched: {...quote, amount: 800}},
+  {...row, code: "600014", boards: 0, unmatched: {...quote, amount: 500}},
+]}, "2026-12-10");
+assert.match(boardGroups, /data-board-height="1"[\s\S]*首板[\s\S]*data-board-height="2"[\s\S]*二板[\s\S]*板数待确认/,
+  "auction one-price view groups cards by first-board, second-board and unknown board height");
+assert.deepEqual([...boardGroups.matchAll(/data-code="(\d+)"/g)].map(match => match[1]), ["600012", "600011", "600013", "600014"],
+  "auction one-price cards rank by unmatched amount inside each board group");
 
 const dateRefreshContext = vm.createContext({
   state: {dateDetail: "auction-one-price", dateAuctionOnePrice: {day: "2026-12-10", data: {status: "complete", rows: [{code: "600001"}]}}},

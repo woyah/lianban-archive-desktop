@@ -65,7 +65,8 @@ assert.match(historyHTML,/09:15:00 匹配量 100\.00 手/);
 assert.match(historyHTML,/09:24:57 未匹配卖量 30\.00 手/);
 assert.doesNotMatch(historyHTML,/竞价过程暂无数据/);
 const imbalancedAuction = {...detail, auction: {points: [], history: {status: 'full_fields', unmatched_available: true, points: [
-  {time: '09:15:00', price: 10.1, matched_volume: 20000, unmatched_volume: 900000, unmatched_side: 'buy', kind: 'indicative'},
+  {time: '09:15:00', price: 10.1, matched_volume: 10000, unmatched_volume: 450000, unmatched_side: 'buy', kind: 'indicative'},
+  {time: '09:16:00', price: 10.12, matched_volume: 20000, unmatched_volume: 900000, unmatched_side: 'buy', kind: 'indicative'},
   {time: '09:25:00', price: 10.2, matched_volume: 1000, unmatched_volume: 0, unmatched_side: 'none', kind: 'actual'},
 ]}}};
 const imbalancedPlot = chartPlot(imbalancedAuction, chartSamples(imbalancedAuction), 'auction', 840).svg;
@@ -73,13 +74,24 @@ const volumeBar = className => {
   const [, y, height] = imbalancedPlot.match(new RegExp(`<rect [^>]*y="([0-9.]+)"[^>]*height="([0-9.]+)"[^>]*class="card-chart-volume ${className}"`));
   return {y: Number(y), height: Number(height)};
 };
+const volumeBars = className => [...imbalancedPlot.matchAll(new RegExp(`<rect [^>]*y="([0-9.]+)"[^>]*height="([0-9.]+)"[^>]*class="card-chart-volume ${className}"`, 'g'))]
+  .map(([, y, height]) => ({y: Number(y), height: Number(height)}));
 const matchedBar = volumeBar('card-chart-match-volume');
 const unmatchedBar = volumeBar('card-chart-unmatched-buy');
-assert.ok(matchedBar.height > 50, 'matched volume uses its own scale instead of being flattened by larger unmatched volume');
-assert.ok(unmatchedBar.height > 50, 'unmatched volume independently fills its comparison band');
-assert.ok(matchedBar.y < unmatchedBar.y, 'matched-volume bars occupy the upper band, like the reference auction chart');
-assert.match(imbalancedPlot, /200\.00 手/, 'matched-volume axis label reflects matched data, not unmatched maximum');
-assert.match(imbalancedPlot, /9000\.00 手/, 'unmatched-volume axis label reflects unmatched data');
+assert.ok(matchedBar.height > 20, 'matched volume uses its own scale instead of being flattened by larger unmatched volume');
+assert.ok(unmatchedBar.height > 20, 'unmatched volume independently fills its comparison band');
+assert.ok(matchedBar.y < unmatchedBar.y, 'matched-volume bars start at the top of their band and hang downward, like the reference chart');
+assert.ok(unmatchedBar.y + unmatchedBar.height > matchedBar.y + matchedBar.height,
+  'unmatched-volume bars rise from the bottom band, opposite to matched-volume bars');
+const matchedBars = volumeBars('card-chart-match-volume');
+const unmatchedBars = volumeBars('card-chart-unmatched-buy');
+assert.equal(matchedBars[0].y, matchedBars[1].y, 'matched bars hang from a shared top baseline');
+assert.equal(unmatchedBars[0].y + unmatchedBars[0].height, unmatchedBars[1].y + unmatchedBars[1].height,
+  'unmatched bars rise from a shared bottom baseline');
+assert.match(imbalancedPlot, /200\.0 手/, 'matched-volume axis label reflects matched data, not unmatched maximum');
+assert.match(imbalancedPlot, /9000\.0 手/, 'unmatched-volume axis label reflects unmatched data');
+assert.match(imbalancedPlot, /class="card-chart-volume-label"[^>]*>200\.0 手/);
+assert.match(imbalancedPlot, /class="card-chart-volume-label"[^>]*>9000\.0 手/);
 const matchedOnly = chartHTML({...withHistory,auction:{...withHistory.auction,history:{...withHistory.auction.history, unmatched_available:false,points:withHistory.auction.history.points.map(({unmatched_volume,unmatched_side,...point})=>point)}}});
 assert.match(matchedOnly,/未匹配量暂无数据/);
 assert.doesNotMatch(matchedOnly,/未匹配卖量/);
