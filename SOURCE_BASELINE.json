@@ -59,7 +59,7 @@
     "seven_revisions.py": "8e282eb4fe44dfbab47ff080589b0a64c83ed4410eaa2408818770527cf2cb71",
     "shareholder_types.py": "b8f4621ec7e49143c5366baa0f67114bb0dd156f601e0f3d76ede21478e56d20",
     "shareholders.py": "4c396a03f25d061eadca9711932a94696a47e16bddb1a66a74086b65e643211e",
-    "storage_space.py": "c4760e3ade29c69e4ed88e03b6ab42be6722b18260971d7819e58932b3d54cc9",
+    "storage_space.py": "d07a058df63eba74151a0e7f1e1f63a0dd804976467405162fd97dd80b5bce5f",
     "subsidiaries.py": "23eacb6d2be339429512b88fdd96fa2ed5abca5c24ceeb1ba374b89a70488514",
     "suspension.py": "94b6a30bc118a7419240ccd0d973430e3cf13ded49332a0041249108ac6f493f",
     "suspension_history.py": "273e044cfd792843024d7928ab4bad9c5e390d11e7bce1ef059f0cdff399310d",
@@ -280,7 +280,7 @@
       "reason": "Local v2026.12.15.2. Read the selected date’s validated 09:25 matches and coverage from the local cache. Local v2026.12.15.4. Batch read province and opening quotes, value the unmatched shares at the same snapshot price, and cache manual supplements separately."
     },
     "storage_space.py": {
-      "source_sha256": "c4760e3ade29c69e4ed88e03b6ab42be6722b18260971d7819e58932b3d54cc9",
+      "source_sha256": "d07a058df63eba74151a0e7f1e1f63a0dd804976467405162fd97dd80b5bce5f",
       "reason": "Local v2026.12.15.5. Measure local files, keep ten recent backup groups uncompressed and verify gzip copies before replacement. Local v2026.12.16.6. List verified backup groups and delete only the currently selected group after revalidation."
     }
   },
