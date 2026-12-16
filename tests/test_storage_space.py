@@ -81,12 +81,37 @@ class StorageSpaceTests(unittest.TestCase):
         second = self.backup(2)
         report = space.measure(self.db, self.root)
         selected = next(item for item in report['backups'] if item['label'].endswith(f'-{1:032x}'))
-        self.assertEqual(space.delete_backup(self.db, self.root, selected['id']), 1)
+        self.assertEqual(space.delete_backups(self.db, self.root, [selected['id']]), {'deleted': 1, 'files': 1})
         self.assertFalse(first.exists())
         self.assertTrue(second.exists())
         with self.assertRaises(FileNotFoundError):
-            space.delete_backup(self.db, self.root, selected['id'])
+            space.delete_backups(self.db, self.root, [selected['id']])
         self.assertTrue(second.exists())
+
+    def test_batch_delete_removes_all_selected_groups_and_validates_before_unlinking(self):
+        first = self.backup(1)
+        second = self.backup(2)
+        prefs = self.backup(1, self.folder / ('personal-preferences-' + first.name))
+        report = space.measure(self.db, self.root)
+        selected = [item['id'] for item in report['backups']]
+        self.assertEqual(len(selected), 2)
+        with self.assertRaises(FileNotFoundError):
+            space.delete_backups(self.db, self.root, [selected[0], 'f' * 24])
+        self.assertTrue(first.exists())
+        self.assertTrue(prefs.exists())
+        self.assertTrue(second.exists())
+        self.assertEqual(space.delete_backups(self.db, self.root, selected), {'deleted': 2, 'files': 3})
+        self.assertFalse(first.exists())
+        self.assertFalse(prefs.exists())
+        self.assertFalse(second.exists())
+
+    def test_batch_delete_rejects_duplicate_or_oversized_selection(self):
+        backup = self.backup(1)
+        backup_id = space.measure(self.db, self.root)['backups'][0]['id']
+        for ids in ([backup_id, backup_id], ['a' * 24] * 501, [[], 'a' * 24]):
+            with self.assertRaises(ValueError):
+                space.delete_backups(self.db, self.root, ids)
+        self.assertTrue(backup.exists())
 
     def test_delete_preserves_backup_when_any_group_member_changed(self):
         first = self.backup(1)
@@ -94,7 +119,7 @@ class StorageSpaceTests(unittest.TestCase):
         backup_id = report['backups'][0]['id']
         first.write_bytes(b'changed')
         with self.assertRaises(OSError):
-            space.delete_backup(self.db, self.root, backup_id)
+            space.delete_backups(self.db, self.root, [backup_id])
         self.assertTrue(first.exists())
 
     def test_history_cache_does_not_recreate_archived_before_images(self):

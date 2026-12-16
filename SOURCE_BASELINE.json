@@ -8,7 +8,7 @@
     "abnormal_events.py": "a06cb6c50e35cf678766863e4368eac40309d33f0a221aca91a548aa64a8755e",
     "abnormal_feed.py": "780f11c05cf2ac0f63ac256509d2f51b1c2fb6690bd5a05e4e6b57ee314dca72",
     "abnormal_quotes.py": "c264152f46ffd695edd283cd7be47bab7cc502df0ac0f739c9f9cc25308da6b2",
-    "app.py": "b66fd0629f3f66300b67c2614e424ba10ed112c34a9667c74198c427c9bff647",
+    "app.py": "a339ba28c466919133a3b90214510123e30b78fab4e57059a87a9587bf0b323d",
     "app_version.py": "91127e98eefa764c279d83cf6887280d3874bef2b0c4598cb80cb4eacff97537",
     "auction_history.py": "d07f67986681f586b75ec9a93bbaad30356752b662920e5e6c0aeb4288e3ecbd",
     "auction_one_price.py": "1f046ea166139b7997e57f5626d7382cd7a2ff5e8d30eec813b3170063dc6089",
@@ -59,7 +59,7 @@
     "seven_revisions.py": "8e282eb4fe44dfbab47ff080589b0a64c83ed4410eaa2408818770527cf2cb71",
     "shareholder_types.py": "b8f4621ec7e49143c5366baa0f67114bb0dd156f601e0f3d76ede21478e56d20",
     "shareholders.py": "4c396a03f25d061eadca9711932a94696a47e16bddb1a66a74086b65e643211e",
-    "storage_space.py": "61cc60ef5cc79a29791dfa484b007f592bb0b3a391e9db06bc8f50c919cbe055",
+    "storage_space.py": "c4760e3ade29c69e4ed88e03b6ab42be6722b18260971d7819e58932b3d54cc9",
     "subsidiaries.py": "23eacb6d2be339429512b88fdd96fa2ed5abca5c24ceeb1ba374b89a70488514",
     "suspension.py": "94b6a30bc118a7419240ccd0d973430e3cf13ded49332a0041249108ac6f493f",
     "suspension_history.py": "273e044cfd792843024d7928ab4bad9c5e390d11e7bce1ef059f0cdff399310d",
@@ -72,7 +72,7 @@
     "web/ECHARTS-LICENSE.txt": "634293835b43a6dd2094fa39182a3d9a6b9ca43b7fdb9ac354e8037af2a3093a",
     "web/abnormal.css": "b7bb1d75efefb0259b0f84cbb0aab71c468a54ee1c7310e4c7cebf1fec6c8bda",
     "web/abnormal.js": "5ea429ea2405dd067e16ade1ae1f2ec97357301f87ca4cb1828f26eadf47ee32",
-    "web/app.js": "c912dc4755995ba8bce7927a81e4f53d57498386471fb85ebb7993f29abc95e5",
+    "web/app.js": "7119021aeae3463546d15c4c145253b621755e74a86de9dd49beefd8c79f5db9",
     "web/boardui-home.css": "a3e8801e5811f477e5ca6b17aebd1653e499e6590b60887973a22fd57d14f0ea",
     "web/echarts.min.js": "baa8dfe7e1d9336b98e8986ba7e20ea15e7cdbea1ef42a59d59478632fa45a1d",
     "web/fonts/NotoSansSC-VF.woff2": "7fabc1ef45ba1bd4d8dea904f51f408cfb515cf56c5ad813836df34c01171159",
@@ -80,7 +80,7 @@
     "web/fonts/SOURCE.md": "59c7342b9060486786ac37f018f9f20d7f6cbf6763aaad1fe439086c02f7503c",
     "web/images/app-icon.png": "7041fb76e76b2b0fb20aa4f5c722d2dda320a5e2352cbae7c9c4cce21aa1fbdc",
     "web/images/title-companions.jpg": "c69048e24698593955967ee22f2982235ee2b0fec1df9c67940f27a34f79dc67",
-    "web/index.html": "2c49883987c42a1c9e3241cf0b59aba33fa6e872bec4f97d595d7502fab561e2",
+    "web/index.html": "7c207d372f85ab93f68724c73b43d9887ef199961a3c98849e51c670f2a5492b",
     "web/intraday-compare.css": "2b58e96b2684a799f6d4cd36198db788de3f59c80beb779826682d02b815ddf4",
     "web/intraday-compare.js": "f0c3984d98522940971b37170c729ef0840078cf2583350c0b6813282de31955",
     "web/personal-preferences.js": "98807772dac5a9389838382dc2387acf152b08a71bbb93bce72ff1d3a3c15852",
@@ -88,7 +88,7 @@
     "web/review.js": "36b4a316539743b62719c71eea7ebbccf52c77db88a9bc08d1c81ec441670551",
     "web/stock-card-charts.css": "a6cca30767b8894fe3879de699bfa94944ef6dfb3601d5e77f4df33787b3eb14",
     "web/stock-card-charts.js": "c38ce41a90c5539c026fbe7f97d5e3abca2dca69286ffe2677627e248a04020a",
-    "web/styles.css": "0cec849c96e9624a4923ec687b3aef41660b03c76f17de5abe99eb4de0cab19a",
+    "web/styles.css": "ba8d15a50c7fd27333aff39af6329d3df4356d35c7205a814b1b44ff8c052be0",
     "web/trading-calendar.css": "4b95bd9b921cc3c0f1478431b978246dc2c6e2c2e1f7b4ce6ab91ccd218cda40",
     "web/trading-calendar.js": "a17c9ee32c0470e7f292437d12237b2ee86ce764f34b714762c880e2196111fe",
     "web/ui-theme.js": "db1351c4abe7b71a84e7c9b3c7f8c44c2fb557ae0fba39c3735a8d39784377d4",
@@ -106,8 +106,8 @@
   "published_tags_included": true,
   "authorized_adaptations": {
     "app.py": {
-      "reason": "Preserve the existing date and archive APIs. Shared v2026.12.14: expose locally archived limit-up history and 20-session regional heat insights through the selected read-only archive. Shared v2026.12.14.6: serve the locally bundled ECharts runtime for offline chart rendering. Local v2026.12.15.2. Open the local archive read-only for regional trends. Local v2026.12.15.4. Allow explicit quote collection for confirmed cards on writable installations. Local v2026.12.15.5. Start and stop local disk accounting with the selected data directory. Local v2026.12.16.6. Permit local-only deletion of a selected, currently inventoried backup group.",
-      "source_sha256": "b66fd0629f3f66300b67c2614e424ba10ed112c34a9667c74198c427c9bff647"
+      "reason": "Preserve the existing date and archive APIs. Shared v2026.12.14: expose locally archived limit-up history and 20-session regional heat insights through the selected read-only archive. Shared v2026.12.14.6: serve the locally bundled ECharts runtime for offline chart rendering. Local v2026.12.15.2. Open the local archive read-only for regional trends. Local v2026.12.15.4. Allow explicit quote collection for confirmed cards on writable installations. Local v2026.12.15.5. Start and stop local disk accounting with the selected data directory. Local v2026.12.16.6. Permit local-only deletion of a selected, currently inventoried backup group. Local v2026.12.16.7. Expose local-only, explicitly selected batch deletion for revalidated backup groups.",
+      "source_sha256": "a339ba28c466919133a3b90214510123e30b78fab4e57059a87a9587bf0b323d"
     },
     "app_version.py": {
       "reason": "Private-edition adaptation: identify the installed local build as 私人版.",
@@ -199,7 +199,7 @@
     },
     "web/app.js": {
       "reason": "Shared v2026.12.15.1: render all returned regions in both ECharts series, default to the five most active regions, add quick active/top-five/all presets plus searchable custom selection, synchronize both charts and legends, retain inside zoom and bottom slider, annotate hover by date and region, keep keyboard navigation and dispose/resize both chart instances safely. Local v2026.12.15.2. Keep preset and manual filters across reloads, select the hovered series and day, and restore verified auction details. Break equal subgroup times by tag name. Local v2026.12.15.4. Show registered province, direction, time, amount, formula and retry on auction cards. Local v2026.12.15.5. Report storage and rotation progress; persist queries only in the native service cache.",
-      "source_sha256": "c912dc4755995ba8bce7927a81e4f53d57498386471fb85ebb7993f29abc95e5"
+      "source_sha256": "7119021aeae3463546d15c4c145253b621755e74a86de9dd49beefd8c79f5db9"
     },
     "web/boardui-home.css": {
       "reason": "Preserve the shared application baseline and published distribution formatting. Shared v2026.12.07.13. Use the application icon in the sidebar and preserve the full icon shape. Shared v2026.12.08.5: unify native dropdown controls across regional/industry filters, intraday tools and tag dialogs with semantic colors, single chevrons, compact sizing and visible keyboard focus; retain native selection and personal preferences.",
@@ -207,7 +207,7 @@
     },
     "web/index.html": {
       "reason": "Private-edition adaptation: remove announcement and inbox controls. Shared v2026.12.15.1: add the independent funds-trend tab, load the bundled ECharts runtime before the main application, and refresh versioned asset keys to the installed build. Local v2026.12.15.2. Restore the auction tab alongside broken-board details and update the asset keys. Local v2026.12.15.4. Refresh the auction card assets. Local v2026.12.15.5. Add local storage management in settings.",
-      "source_sha256": "2c49883987c42a1c9e3241cf0b59aba33fa6e872bec4f97d595d7502fab561e2"
+      "source_sha256": "7c207d372f85ab93f68724c73b43d9887ef199961a3c98849e51c670f2a5492b"
     },
     "web/stock-card-charts.css": {
       "reason": "Add the user-requested stock-card auction/minute chart preview and independent trading-day navigation (2026-12-05); retain explicit missing-auction evidence. Preserve the auction-history chart volume styling already committed in b00e5f7. Shared v2026.12.07.6. Style compact card charts, separate chart tabs, cursor readouts and responsive chart panels. Shared v2026.12.07.7. Include matched auction volume in the chart legend. Shared v2026.12.07.8. Remove the lunch-gap styling.",
@@ -219,7 +219,7 @@
     },
     "web/styles.css": {
       "reason": "Shared v2026.12.15.1: make the THS expansion affordance compact; style stacked regional charts, responsive detail panels, and a searchable quick-filter bar that stays within the mobile viewport. Local v2026.12.15.2. Style auction match details and coverage notes. Local v2026.12.15.4. Style responsive auction cards and expandable quote calculations. Local v2026.12.15.5. Style the four storage categories, backup policy and status.",
-      "source_sha256": "0cec849c96e9624a4923ec687b3aef41660b03c76f17de5abe99eb4de0cab19a"
+      "source_sha256": "ba8d15a50c7fd27333aff39af6329d3df4356d35c7205a814b1b44ff8c052be0"
     },
     "intraday_comparison.py": {
       "reason": " Shared v2026.12.07.2: user-requested dated historical minute and 09:25 actual-auction backfill with persistent local cache; preserve missing indicative auction fields and existing personal data."
@@ -280,31 +280,31 @@
       "reason": "Local v2026.12.15.2. Read the selected date’s validated 09:25 matches and coverage from the local cache. Local v2026.12.15.4. Batch read province and opening quotes, value the unmatched shares at the same snapshot price, and cache manual supplements separately."
     },
     "storage_space.py": {
-      "source_sha256": "61cc60ef5cc79a29791dfa484b007f592bb0b3a391e9db06bc8f50c919cbe055",
+      "source_sha256": "c4760e3ade29c69e4ed88e03b6ab42be6722b18260971d7819e58932b3d54cc9",
       "reason": "Local v2026.12.15.5. Measure local files, keep ten recent backup groups uncompressed and verify gzip copies before replacement. Local v2026.12.16.6. List verified backup groups and delete only the currently selected group after revalidation."
     }
   },
-  "migration_scope": "Local v2026.12.16. Add date-indexed whaisheng operation notes with visible source excerpts, reasoning, original links, and explicit missing/preview coverage caveats. Local v2026.12.16.2. Serve the curated operation-record script from the local application and advance asset cache keys. Local v2026.12.16.3. Separate auction-practice limit-up cards into first-board, second-board and subsequent board-height groups; rank by auction change within each group. Local v2026.12.16.4. Match the reference auction chart by placing matched-volume columns above unmatched-volume columns and scaling the two series independently across every stock-card chart. Local v2026.12.16.5. Draw matched auction volume downward from its upper baseline and unmatched volume upward from its lower baseline, shorten axis labels, and group auction one-price cards by board height. Local v2026.12.16.6. List recognized backups in storage settings and allow confirmed deletion of a selected group without touching active databases or arbitrary files.",
+  "migration_scope": "Local v2026.12.16. Add date-indexed whaisheng operation notes with visible source excerpts, reasoning, original links, and explicit missing/preview coverage caveats. Local v2026.12.16.2. Serve the curated operation-record script from the local application and advance asset cache keys. Local v2026.12.16.3. Separate auction-practice limit-up cards into first-board, second-board and subsequent board-height groups; rank by auction change within each group. Local v2026.12.16.4. Match the reference auction chart by placing matched-volume columns above unmatched-volume columns and scaling the two series independently across every stock-card chart. Local v2026.12.16.5. Draw matched auction volume downward from its upper baseline and unmatched volume upward from its lower baseline, shorten axis labels, and group auction one-price cards by board height. Local v2026.12.16.6. List recognized backups in storage settings and allow confirmed deletion of a selected group without touching active databases or arbitrary files. Local v2026.12.16.7. Allow selecting and confirming deletion of multiple recognized backup groups at once.",
   "integration": {
     "development_parent": "daf77d6b537bc471732970a0afab849493bb6385",
     "main_parent": "4265bfac0f52a8bdfb6a0aa8cb61895bf87327f0",
-    "version": "2026.12.16.6",
+    "version": "2026.12.16.7",
     "unpublished": true,
     "shareholder_defaults": "Preserve developer defaults and explicit personal selections."
   },
-  "version": "2026.12.16.6",
+  "version": "2026.12.16.7",
   "differences": {
     "web/app.js": {
-      "reason": "Local v2026.12.16.1. Extend date details with previous-trading-day auction practice, cached 09:25 ranking and auction-only stock cards; retain the whaisheng date record. Local v2026.12.16.3. Group practice cards by board height and rank within each group by auction change. Local v2026.12.16.5. Group auction one-price cards by first-board, second-board and subsequent board heights; sort unmatched amount within each group and preserve group-local live reordering. Local v2026.12.16.6. Add a local-only backup inventory and confirmed deletion of one validated backup group from storage settings.",
-      "source_sha256": "c912dc4755995ba8bce7927a81e4f53d57498386471fb85ebb7993f29abc95e5"
+      "reason": "Local v2026.12.16.1. Extend date details with previous-trading-day auction practice, cached 09:25 ranking and auction-only stock cards; retain the whaisheng date record. Local v2026.12.16.3. Group practice cards by board height and rank within each group by auction change. Local v2026.12.16.5. Group auction one-price cards by first-board, second-board and subsequent board heights; sort unmatched amount within each group and preserve group-local live reordering. Local v2026.12.16.6. Add a local-only backup inventory and confirmed deletion of one validated backup group from storage settings. Local v2026.12.16.7. Add select-all, selected-count and batch-delete interactions for backups.",
+      "source_sha256": "7119021aeae3463546d15c4c145253b621755e74a86de9dd49beefd8c79f5db9"
     },
     "web/index.html": {
-      "reason": "Local v2026.12.16.1. Place the auction-practice tab directly after auction one-price and expose its result count. Local v2026.12.16.2. Advance static-asset cache keys for the operation-record route fix. Local v2026.12.16.3. Advance static-asset cache keys for board-height grouping. Local v2026.12.16.4. Bump shared auction-chart cache key and version asset keys. Local v2026.12.16.5. Advance static-asset cache keys for auction volume orientation and board-height grouping. Local v2026.12.16.6. Advance static-asset cache keys and add storage backup management.",
-      "source_sha256": "2c49883987c42a1c9e3241cf0b59aba33fa6e872bec4f97d595d7502fab561e2"
+      "reason": "Local v2026.12.16.1. Place the auction-practice tab directly after auction one-price and expose its result count. Local v2026.12.16.2. Advance static-asset cache keys for the operation-record route fix. Local v2026.12.16.3. Advance static-asset cache keys for board-height grouping. Local v2026.12.16.4. Bump shared auction-chart cache key and version asset keys. Local v2026.12.16.5. Advance static-asset cache keys for auction volume orientation and board-height grouping. Local v2026.12.16.6. Advance static-asset cache keys and add storage backup management. Local v2026.12.16.7. Advance static-asset cache keys and add batch backup selection controls.",
+      "source_sha256": "7c207d372f85ab93f68724c73b43d9887ef199961a3c98849e51c670f2a5492b"
     },
     "web/styles.css": {
-      "reason": "Local v2026.12.16.1. Style the board-count and auction-change labels on practice cards. Local v2026.12.16.6. Style the selectable backup inventory and per-backup delete action.",
-      "source_sha256": "0cec849c96e9624a4923ec687b3aef41660b03c76f17de5abe99eb4de0cab19a"
+      "reason": "Local v2026.12.16.1. Style the board-count and auction-change labels on practice cards. Local v2026.12.16.6. Style the selectable backup inventory and per-backup delete action. Local v2026.12.16.7. Style batch-selection controls in backup management.",
+      "source_sha256": "ba8d15a50c7fd27333aff39af6329d3df4356d35c7205a814b1b44ff8c052be0"
     },
     "web/whaisheng-actions.js": {
       "reason": "Local v2026.12.16. Curate visible operation-related posts from the captured whaisheng reply index; preserve 298 source excerpts and original links, split explicitly dated reports, and disclose preview/coverage limits without inferring missing ticker or transaction dates.",

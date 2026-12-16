@@ -7,7 +7,7 @@
   <meta name="description" content="按交易日期查看 A 股涨跌停和板数，按股票检索连板档案。">
   <title>连板档案 · A 股复盘</title>
   <link rel="preload" href="/fonts/NotoSansSC-VF.woff2?v=20261017-1" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/styles.css?v=2026.12.16.6">
+  <link rel="stylesheet" href="/styles.css?v=2026.12.16.7">
   <link rel="stylesheet" href="/boardui-home.css?v=2026.12.09">
   <link rel="stylesheet" href="/intraday-compare.css?v=20261201-25">
   <link rel="stylesheet" href="/abnormal.css?v=2026.12.09">
@@ -18,10 +18,10 @@
   <script src="/personal-preferences.js?v=2026.12.09" defer></script>
   <script src="/abnormal.js?v=2026.12.09" defer></script>
   <link rel="stylesheet" href="/stock-card-charts.css?v=20261207.8">
-  <script src="/stock-card-charts.js?v=2026.12.16.6" defer></script>
+  <script src="/stock-card-charts.js?v=2026.12.16.7" defer></script>
   <script src="/echarts.min.js?v=2026.12.14.6" defer></script>
-  <script src="/whaisheng-actions.js?v=2026.12.16.6" defer></script>
-  <script src="/app.js?v=2026.12.16.6" defer></script>
+  <script src="/whaisheng-actions.js?v=2026.12.16.7" defer></script>
+  <script src="/app.js?v=2026.12.16.7" defer></script>
   <script src="/intraday-compare.js?v=2026.12.09" defer></script>
   <script src="/review.js?v=2026.12.10.4" defer></script>
 </head>
@@ -225,7 +225,8 @@
           <p id="space-backups"></p>
           <section class="space-backup-manager" aria-labelledby="space-backup-heading">
             <h3 id="space-backup-heading">备份管理</h3>
-            <p class="space-backup-help">可删除不再需要的备份；删除后无法恢复。自动保留最近 10 份未压缩备份的规则不变。</p>
+            <p class="space-backup-help">可勾选多份备份批量删除；删除后无法恢复。自动保留最近 10 份未压缩备份的规则不变。</p>
+            <div class="space-backup-actions"><label><input id="space-backup-select-all" type="checkbox">全选</label><span id="space-backup-selected-count">已选 0 份</span><button id="space-backup-delete-selected" type="button" class="button secondary small" disabled>删除所选</button></div>
             <ul id="space-backup-list" aria-live="polite"></ul>
           </section>
           <p id="space-status" role="status" aria-live="polite"></p>

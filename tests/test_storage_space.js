@@ -45,8 +45,8 @@ vm.runInContext(source.slice(source.indexOf('function storageBytes('), source.in
   assert.equal($('space-refresh').disabled, false);
   replies.push({deleted: 1, status: 'scanning'}, report);
   const deleteButton = {disabled: false};
-  await context.deleteStorageBackup('a'.repeat(24), deleteButton);
-  assert.deepEqual(JSON.parse(calls.at(-2).options.body), {delete_backup: 'a'.repeat(24)});
+  await context.deleteStorageBackups(['a'.repeat(24), 'b'.repeat(24)], deleteButton);
+  assert.deepEqual(JSON.parse(calls.at(-2).options.body), {delete_backups: ['a'.repeat(24), 'b'.repeat(24)]});
   assert.equal(Object.keys(calls.at(-1).options).length, 0);
   state.meta.capabilities.local_storage = false;
   await context.loadStorageSpace();

@@ -110,6 +110,22 @@ class LocalStorageTests(unittest.TestCase):
         self.assertTrue(self.server.storage_manager.idle.wait(5))
         self.assertEqual(self.request(route)[1]['sizes']['snapshots'], 10)
 
+    def test_storage_space_batch_delete_api_removes_selected_backup_groups(self):
+        from backup_db import snapshot
+        folder = self.source.parent / 'snapshots'
+        folder.mkdir()
+        first = snapshot(self.source, folder / ('before-2026.12.16.1-' + 'a' * 32 + '.sqlite3'))
+        second = snapshot(self.source, folder / ('before-2026.12.16.2-' + 'b' * 32 + '.sqlite3'))
+        self.assertTrue(self.server.storage_manager.idle.wait(5))
+        _, report = self.request('/api/settings/storage-space')
+        selected = [item['id'] for item in report['backups']]
+        self.assertEqual(len(selected), 2)
+        status, result = self.request('/api/settings/storage-space', {'delete_backups': selected})
+        self.assertEqual(status, 202, result)
+        self.assertEqual((result['deleted'], result['files']), (2, 2))
+        self.assertFalse(first.exists())
+        self.assertFalse(second.exists())
+
     def test_ebk_location_rejects_non_folder_and_external_changes(self):
         route = "/api/settings/industry-ebk"
         self.assertEqual(self.request(route, {"directory": "relative"})[0], 400)

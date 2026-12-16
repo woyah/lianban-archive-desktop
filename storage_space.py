@@ -267,30 +267,42 @@ def _compress(group, cancelled):
         return saved
 
 
-def delete_backup(archive, root, backup_id):
-    """Delete one explicitly selected, currently inventoried backup group only."""
-    if not isinstance(backup_id, str) or not re.fullmatch(r'[0-9a-f]{24}', backup_id):
-        raise ValueError('备份标识无效，请刷新列表后重试。')
+def delete_backups(archive, root, backup_ids):
+    """Delete explicitly selected, currently inventoried backup groups only."""
+    if (not isinstance(backup_ids, list) or not backup_ids or len(backup_ids) > 500
+            or any(not isinstance(item, str) or not re.fullmatch(r'[0-9a-f]{24}', item) for item in backup_ids)
+            or len(set(backup_ids)) != len(backup_ids)):
+        raise ValueError('备份选择无效，请刷新列表后重试。')
     report, _ = _inventory(archive, root, lambda: False)
     if report['unreadable']:
         raise OSError('备份列表统计不完整，请修复文件夹权限后重试。')
-    match = next((item for item in report.pop('_backup_entries', []) if item['id'] == backup_id), None)
-    if match is None:
-        raise FileNotFoundError('备份已变化或不存在，请刷新列表后重试。')
-    paths = sorted(match['files'], key=str)
+    inventory = report.pop('_backup_entries', [])
+    by_id = {item['id']: item for item in inventory}
+    selected = [by_id.get(backup_id) for backup_id in backup_ids]
+    if any(item is None for item in selected):
+        raise FileNotFoundError('部分备份已变化或不存在，请刷新列表后重试。')
     active = Path(archive).resolve()
-    for path in paths:
-        info = path.lstat()
-        expected = match['files'][path]
-        if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or path.resolve() != path
-                or path == active or any(path.name.endswith(suffix) for suffix in SIDECARS)
-                or not os.path.samestat(info, expected) or info.st_size != expected.st_size
-                or info.st_mtime_ns != expected.st_mtime_ns or info.st_ctime_ns != expected.st_ctime_ns):
-            raise OSError('备份文件不安全或已变化，未删除任何文件。')
-    # Validate every member before unlinking any; entries are recognized backup groups, never arbitrary files.
-    for path in paths:
-        path.unlink()
-    return len(paths)
+    groups = []
+    for entry in selected:
+        paths = sorted(entry['files'], key=str)
+        for path in paths:
+            info = path.lstat()
+            expected = entry['files'][path]
+            if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or path.resolve() != path
+                    or path == active or any(path.name.endswith(suffix) for suffix in SIDECARS)
+                    or not os.path.samestat(info, expected) or info.st_size != expected.st_size
+                    or info.st_mtime_ns != expected.st_mtime_ns or info.st_ctime_ns != expected.st_ctime_ns):
+                raise OSError('备份文件不安全或已变化，未删除任何文件。')
+        groups.append(paths)
+    # All requested members are recognized and revalidated before removing the first one.
+    deleted_groups = 0
+    deleted_files = 0
+    for paths in groups:
+        for path in paths:
+            path.unlink()
+            deleted_files += 1
+        deleted_groups += 1
+    return {'deleted': deleted_groups, 'files': deleted_files}
 
 
 def maintain(archive, root, *, cancelled=lambda: False, progress=None):
@@ -343,11 +355,11 @@ class StorageManager(Thread):
         with self.lock:
             return self.report.copy()
 
-    def delete_backup(self, backup_id):
+    def delete_backups(self, backup_ids):
         with self.operation_lock:
-            deleted = delete_backup(self.archive, self.root, backup_id)
+            result = delete_backups(self.archive, self.root, backup_ids)
             self.refresh()
-            return deleted
+            return result
 
     def refresh(self):
         with self.lock:

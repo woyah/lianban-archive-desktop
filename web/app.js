@@ -7009,9 +7009,10 @@ function renderStorageSpace(report) {
       const row = document.createElement("li");
       row.className = "space-backup-item";
       const modified = backup.modified ? new Date(backup.modified * 1000).toLocaleString("zh-CN", {hour12: false}) : "时间未知";
-      row.innerHTML = `<div class="space-backup-meta"><strong>${escapeHTML(backup.label)}</strong><span>${backup.compressed ? "已压缩" : "未压缩"} · ${storageBytes(backup.bytes)} · ${backup.file_count} 个文件 · ${modified}</span></div><button type="button" class="button secondary small space-backup-delete" data-delete-backup="${escapeHTML(backup.id)}">删除</button>`;
+      row.innerHTML = `<label class="space-backup-select"><input type="checkbox" data-backup-select="${escapeHTML(backup.id)}" aria-label="选择备份 ${escapeHTML(backup.label)}"></label><div class="space-backup-meta"><strong>${escapeHTML(backup.label)}</strong><span>${backup.compressed ? "已压缩" : "未压缩"} · ${storageBytes(backup.bytes)} · ${backup.file_count} 个文件 · ${modified}</span></div><button type="button" class="button secondary small space-backup-delete" data-delete-backup="${escapeHTML(backup.id)}">删除</button>`;
       return row;
     }));
+    updateStorageBackupSelection();
   }
   const message = $("space-status");
   message.classList.toggle("error", Boolean(unreadable || skipped));
@@ -7022,12 +7023,25 @@ function renderStorageSpace(report) {
   else message.textContent = "";
 }
 
-async function deleteStorageBackup(backupId, button) {
-  if (!/^[0-9a-f]{24}$/.test(backupId) || !window.confirm("确定删除这份备份吗？删除后无法恢复。")) return;
+function updateStorageBackupSelection() {
+  const checks = [...$("space-backup-list").querySelectorAll("[data-backup-select]")];
+  const selected = checks.filter(input => input.checked).length;
+  $("space-backup-selected-count").textContent = `已选 ${selected} 份`;
+  $("space-backup-delete-selected").disabled = selected === 0;
+  const all = $("space-backup-select-all");
+  all.checked = checks.length > 0 && selected === checks.length;
+  all.indeterminate = selected > 0 && selected < checks.length;
+  all.disabled = checks.length === 0;
+}
+
+async function deleteStorageBackups(backupIds, button) {
+  if (!backupIds.length || backupIds.length > 500 || backupIds.some(id => !/^[0-9a-f]{24}$/.test(id))) return;
+  const noun = backupIds.length === 1 ? "这份备份" : `这 ${backupIds.length} 份备份`;
+  if (!window.confirm(`确定删除${noun}吗？删除后无法恢复。`)) return;
   button.disabled = true;
   try {
     await request("/api/settings/storage-space", "storage-space", {
-      method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({delete_backup: backupId}),
+      method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({delete_backups: backupIds}),
     });
     await loadStorageSpace();
   } catch (error) {
@@ -7036,6 +7050,10 @@ async function deleteStorageBackup(backupId, button) {
     message.textContent = error.message;
     button.disabled = false;
   }
+}
+
+async function deleteStorageBackup(backupId, button) {
+  return deleteStorageBackups([backupId], button);
 }
 
 async function loadStorageSpace(refresh = false) {
@@ -7148,6 +7166,17 @@ $("space-refresh").addEventListener("click", () => loadStorageSpace(true));
 $("space-backup-list").addEventListener("click", event => {
   const button = event.target.closest("[data-delete-backup]");
   if (button) deleteStorageBackup(button.dataset.deleteBackup, button);
+});
+$("space-backup-list").addEventListener("change", event => {
+  if (event.target.matches("[data-backup-select]")) updateStorageBackupSelection();
+});
+$("space-backup-select-all").addEventListener("change", event => {
+  $("space-backup-list").querySelectorAll("[data-backup-select]").forEach(input => { input.checked = event.target.checked; });
+  updateStorageBackupSelection();
+});
+$("space-backup-delete-selected").addEventListener("click", event => {
+  const ids = [...$("space-backup-list").querySelectorAll("[data-backup-select]:checked")].map(input => input.dataset.backupSelect);
+  deleteStorageBackups(ids, event.currentTarget);
 });
 $("ebk-directory").addEventListener("click", () => loadDirectorySetting("ebk", true));
 $("retry-button").addEventListener("click", () => state.retry?.());
