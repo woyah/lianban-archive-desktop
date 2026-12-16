@@ -119,7 +119,7 @@ assert.match(cards, /aria-label="首板，2只"[\s\S]*aria-label="二板，1只"
 assert.match(cards, /二板/);
 assert.match(cards, /竞价涨幅/);
 const practiceStyles = fs.readFileSync(path.join(__dirname, "../web/styles.css"), "utf8");
-assert.match(practiceStyles, /#date-table-area \.auction-practice-tier>\.daily-ladder-tier-heading\{position:static;align-self:stretch\}/,
+assert.match(practiceStyles, /#date-table-area \.auction-practice-tier>\.daily-ladder-tier-heading\{position:sticky;align-self:start;top:calc\(var\(--query-sticky-bottom,0px\) \+ var\(--date-heading-height,0px\)\)\}/,
   "every practice tier keeps its own full-height left label instead of sticking over the others");
 
 (async () => {

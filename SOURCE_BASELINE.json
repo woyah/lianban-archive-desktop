@@ -88,7 +88,7 @@
     "web/review.js": "36b4a316539743b62719c71eea7ebbccf52c77db88a9bc08d1c81ec441670551",
     "web/stock-card-charts.css": "a6cca30767b8894fe3879de699bfa94944ef6dfb3601d5e77f4df33787b3eb14",
     "web/stock-card-charts.js": "c38ce41a90c5539c026fbe7f97d5e3abca2dca69286ffe2677627e248a04020a",
-    "web/styles.css": "715a95aaa777d659a61d959a4279b03e7ea832968bf2f911cc4d0081e1a585fd",
+    "web/styles.css": "3854c1b849b36987bbc5b2239ab72d4e63c9add5d36e4b5eb2fb4341a957fd3a",
     "web/trading-calendar.css": "4b95bd9b921cc3c0f1478431b978246dc2c6e2c2e1f7b4ce6ab91ccd218cda40",
     "web/trading-calendar.js": "a17c9ee32c0470e7f292437d12237b2ee86ce764f34b714762c880e2196111fe",
     "web/ui-theme.js": "db1351c4abe7b71a84e7c9b3c7f8c44c2fb557ae0fba39c3735a8d39784377d4",
@@ -303,8 +303,8 @@
       "source_sha256": "5de0bc98001f6af6941452cd3b5c9caadc4d69f25ee3827e1fd4a3b6e205c28a"
     },
     "web/styles.css": {
-      "reason": "Local v2026.12.16.1. Style the board-count and auction-change labels on practice cards. Local v2026.12.16.6. Style the selectable backup inventory and per-backup delete action. Local v2026.12.16.7. Style batch-selection controls in backup management. Local v2026.12.17.1. Hide the redundant board-height sidebar on auction one-price cards and keep every auction-practice tier label independently visible.",
-      "source_sha256": "715a95aaa777d659a61d959a4279b03e7ea832968bf2f911cc4d0081e1a585fd"
+      "reason": "Local v2026.12.16.1. Style the board-count and auction-change labels on practice cards. Local v2026.12.16.6. Style the selectable backup inventory and per-backup delete action. Local v2026.12.16.7. Style batch-selection controls in backup management. Local v2026.12.17.1. Hide the redundant board-height sidebar on auction one-price cards and keep each auction-practice tier label sticky within its own board group.",
+      "source_sha256": "3854c1b849b36987bbc5b2239ab72d4e63c9add5d36e4b5eb2fb4341a957fd3a"
     },
     "web/whaisheng-actions.js": {
       "reason": "Local v2026.12.16. Curate visible operation-related posts from the captured whaisheng reply index; preserve 298 source excerpts and original links, split explicitly dated reports, and disclose preview/coverage limits without inferring missing ticker or transaction dates.",
