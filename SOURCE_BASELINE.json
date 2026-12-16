@@ -284,23 +284,23 @@
       "reason": "Local v2026.12.15.5. Measure local files, keep ten recent backup groups uncompressed and verify gzip copies before replacement."
     }
   },
-  "migration_scope": "Local v2026.12.16. Add date-indexed whaisheng operation notes with visible source excerpts, reasoning, original links, and explicit missing/preview coverage caveats. Local v2026.12.16.2. Serve the curated operation-record script from the local application and advance asset cache keys.",
+  "migration_scope": "Local v2026.12.16. Add date-indexed whaisheng operation notes with visible source excerpts, reasoning, original links, and explicit missing/preview coverage caveats. Local v2026.12.16.2. Serve the curated operation-record script from the local application and advance asset cache keys. Local v2026.12.16.3. Separate auction-practice limit-up cards into first-board, second-board and subsequent board-height groups; rank by auction change within each group.",
   "integration": {
     "development_parent": "daf77d6b537bc471732970a0afab849493bb6385",
     "main_parent": "4265bfac0f52a8bdfb6a0aa8cb61895bf87327f0",
-    "version": "2026.12.16.2",
+    "version": "2026.12.16.3",
     "unpublished": true,
     "shareholder_defaults": "Preserve developer defaults and explicit personal selections."
   },
-  "version": "2026.12.16.2",
+  "version": "2026.12.16.3",
   "differences": {
     "web/app.js": {
-      "reason": "Local v2026.12.16.1. Extend date details with previous-trading-day auction practice, cached 09:25 ranking and auction-only stock cards; retain the whaisheng date record.",
-      "source_sha256": "2183ab0e99bd66bfee2312c46f0a93bc39522e3b22cbf99bdd759762d38a0e7d"
+      "reason": "Local v2026.12.16.1. Extend date details with previous-trading-day auction practice, cached 09:25 ranking and auction-only stock cards; retain the whaisheng date record. Local v2026.12.16.3. Group practice cards by board height and rank within each group by auction change.",
+      "source_sha256": "448e5c65d5f9f0385000d6322bbb5fdd2074bbc98fa304eb9d01710fcd99d4f1"
     },
     "web/index.html": {
-      "reason": "Local v2026.12.16.1. Place the auction-practice tab directly after auction one-price and expose its result count. Local v2026.12.16.2. Advance static-asset cache keys for the operation-record route fix.",
-      "source_sha256": "196a86db3f1f147701a66043c37286dd86511a15eb6214286982518958844b15"
+      "reason": "Local v2026.12.16.1. Place the auction-practice tab directly after auction one-price and expose its result count. Local v2026.12.16.2. Advance static-asset cache keys for the operation-record route fix. Local v2026.12.16.3. Advance static-asset cache keys for board-height grouping.",
+      "source_sha256": "0fcf21060b3dcd45ff1f5115e05dd094ee960dc4b8e2257522b4ab5b6607a839"
     },
     "web/styles.css": {
       "reason": "Local v2026.12.16.1. Style the board-count and auction-change labels on practice cards.",

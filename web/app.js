@@ -1990,6 +1990,26 @@ function sortAuctionPracticeRows(rows, rates) {
     }).map(entry => entry.row);
 }
 
+function groupAuctionPracticeRows(rows, rates) {
+  const groups = new Map();
+  for (const row of rows || []) {
+    const value = Number(row?.boards);
+    const boards = Number.isInteger(value) && value > 0 ? value : 0;
+    if (!groups.has(boards)) groups.set(boards, []);
+    groups.get(boards).push(row);
+  }
+  return [...groups.entries()].sort(([left], [right]) => {
+    if (!left) return 1;
+    if (!right) return -1;
+    return left - right;
+  }).map(([boards, stocks]) => ({boards, stocks: sortAuctionPracticeRows(stocks, rates)}));
+}
+
+function auctionPracticeBoardLabel(boards) {
+  const names = ["", "首板", "二板", "三板", "四板", "五板", "六板", "七板", "八板", "九板", "十板"];
+  return names[boards] || `${numberValue(boards)}板`;
+}
+
 function auctionPracticeSourceRows(data) {
   const byCode = new Map();
   for (const row of [...(data?.rows || []), ...(data?.suspended_rows || [])]) {
@@ -1999,18 +2019,21 @@ function auctionPracticeSourceRows(data) {
 }
 
 function renderAuctionPracticeRows(rows, day, rates) {
-  const cards = sortAuctionPracticeRows(rows, rates).map(row => {
-    const rate = auctionPracticeRate(rates, row.code);
-    const boards = Number(row.boards);
-    const boardLabel = row.suspended ? `停牌前 ${Number.isFinite(boards) && boards > 0 ? `${boards}板` : "板数待核实"}`
-      : boards > 1 ? `${numberValue(boards)}板` : boards === 1 ? "首板" : "板数待核实";
-    const rateLabel = rate == null ? "暂无竞价数据" : `${rate > 0 ? "+" : ""}${rate.toFixed(2)}%`;
-    const rateClass = rate == null ? "" : rate > 0 ? "up" : rate < 0 ? "down" : "flat";
-    const detail = `<div class="auction-practice-detail"><strong>${escapeHTML(boardLabel)}</strong><span>竞价涨幅 <b class="${rateClass}">${escapeHTML(rateLabel)}</b></span></div>`;
-    return renderStockCard({...row, archived: true}, {detailDate: day, highlightLatest: false, ladder: true,
-      showLimitUpHistory: true, leaderDetail: detail});
+  const sections = groupAuctionPracticeRows(rows, rates).map(({boards, stocks}) => {
+    const label = boards > 0 ? auctionPracticeBoardLabel(boards) : "板数待核实";
+    const cards = stocks.map(row => {
+      const rate = auctionPracticeRate(rates, row.code);
+      const rowBoards = Number(row.boards);
+      const boardLabel = row.suspended ? `停牌前 ${Number.isFinite(rowBoards) && rowBoards > 0 ? auctionPracticeBoardLabel(rowBoards) : "板数待核实"}` : label;
+      const rateLabel = rate == null ? "暂无竞价数据" : `${rate > 0 ? "+" : ""}${rate.toFixed(2)}%`;
+      const rateClass = rate == null ? "" : rate > 0 ? "up" : rate < 0 ? "down" : "flat";
+      const detail = `<div class="auction-practice-detail"><strong>${escapeHTML(boardLabel)}</strong><span>竞价涨幅 <b class="${rateClass}">${escapeHTML(rateLabel)}</b></span></div>`;
+      return renderStockCard({...row, archived: true}, {detailDate: day, highlightLatest: false, ladder: true,
+        showLimitUpHistory: true, leaderDetail: detail});
+    }).join("");
+    return `<section class="daily-ladder-tier auction-practice-tier" data-board-height="${boards}" aria-label="${escapeHTML(label)}，${stocks.length}只"><header class="daily-ladder-tier-heading"><strong>${escapeHTML(label)}</strong><span>${numberValue(stocks.length)} 只 · 组内按竞价涨幅从高到低</span></header><ul class="daily-ladder-stocks">${cards}</ul></section>`;
   }).join("");
-  return `<div class="daily-ladder"><div class="daily-ladder-summary"><span>${escapeHTML(day)} · 上一交易日涨停明细 · <strong>${numberValue(rows.length)}</strong> 只 · 按竞价涨幅从高到低排序</span><span>未获取到竞价数据的股票排在末尾</span></div><ul class="daily-ladder-stocks">${cards}</ul></div>`;
+  return `<div class="daily-ladder"><div class="daily-ladder-summary"><span>${escapeHTML(day)} · 上一交易日涨停明细 · <strong>${numberValue(rows.length)}</strong> 只 · 按连板数分组</span><span>各组内按竞价涨幅降序；无数据排在组末</span></div>${sections}</div>`;
 }
 
 async function loadDateAuctionPractice() {

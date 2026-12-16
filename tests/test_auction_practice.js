@@ -110,10 +110,13 @@ assert.deepEqual([...ordered.map(row => row.code)], ["600002", "600001", "600003
   "sorts by unrounded auction rate descending with missing rates last and stable ties");
 const cards = context.renderAuctionPracticeRows([
   {code: "600001", boards: 2}, {code: "600002", boards: 1}, {code: "600003", boards: 4},
-], "2026-12-11", rates);
-assert.deepEqual([...cards.matchAll(/data-code="(\d+)"/g)].map(match => match[1]), ["600001", "600002", "600003"],
-  "practice cards retain provided row order after sorting and include board/auction labels");
-assert.match(cards, /2板/);
+  {code: "600004", boards: 1}, {code: "600005", boards: 0},
+], "2026-12-11", {...rates, "600004": 9.2, "600005": 6.4});
+assert.deepEqual([...cards.matchAll(/data-code="(\d+)"/g)].map(match => match[1]), ["600004", "600002", "600001", "600003", "600005"],
+  "practice cards are grouped by board height and ranked by auction rate within each group");
+assert.match(cards, /aria-label="首板，2只"[\s\S]*aria-label="二板，1只"[\s\S]*aria-label="四板，1只"[\s\S]*aria-label="板数待核实，1只"/,
+  "practice renders distinct first-board, second-board and unverified-board sections");
+assert.match(cards, /二板/);
 assert.match(cards, /竞价涨幅/);
 
 (async () => {
@@ -145,8 +148,8 @@ assert.match(cards, /竞价涨幅/);
   assert.ok(renders.length >= 2, "loading and completed states request a re-render");
   context.renderDateAuctionPractice();
   const rendered = element("date-table-area").innerHTML;
-  assert.deepEqual([...rendered.matchAll(/data-code="(\d+)"/g)].map(match => match[1]), ["600001", "600002", "600003"],
-    "rendered rows are ordered by fetched auction change");
+  assert.deepEqual([...rendered.matchAll(/data-code="(\d+)"/g)].map(match => match[1]), ["600002", "600001", "600003"],
+    "rendered rows are separated by board height and ordered by auction change within each group");
   assert.equal(element("date-result-count-auction-practice").textContent, "3");
   assert.equal(mountedCharts[0][1], "2026-12-11", "charts use the previous session");
   assert.equal(mountedCharts[0][6].auctionOnly, true, "practice cards mount in auction-only mode");
