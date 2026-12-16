@@ -84,6 +84,15 @@ for (const [code, names] of Object.entries({
 const original = JSON.stringify(rows);
 const codes = html => [...html.matchAll(/data-card-code="([^"]+)"/g)].map(match => match[1]);
 const selectedCodes = filters => Array.from(context.dailyLadderRows(rows, filters), row => row.code);
+const filterHTML = context.renderDailyLadderFilters(rows);
+const optionCounts = kind => {
+  const select = filterHTML.match(new RegExp(`<select id="daily-ladder-filter-${kind}"[^>]*>([\\s\\S]*?)</select>`))?.[1] || "";
+  return [...select.matchAll(/<option value="[^"]*"[^>]*>[^<]*（(\d+)）<\/option>/g)].map(match => Number(match[1]));
+};
+assert.deepEqual(optionCounts("industry"), [...optionCounts("industry")].sort((a, b) => b - a),
+  "THS industry/concept choices rank by descending limit-up stock count");
+assert.deepEqual(optionCounts("region"), [...optionCounts("region")].sort((a, b) => b - a),
+  "region choices rank by descending limit-up stock count");
 const html = context.renderDailyLadder(rows, {suspendedRows: [suspended, rows[0]]});
 assert.deepEqual(codes(html), ["000001", "000006", "000005", "000002", "000004", "000003"],
   "descending board heights, then first seal time and code; each stock appears once including suspended stocks");

@@ -3291,7 +3291,7 @@ function renderDailyLadderFilters(rows) {
   const select = (kind, label, counts) => {
     const value = selected[kind] || "";
     if (value && !counts.has(value)) counts.set(value, 0);
-    const options = [...counts].sort((a, b) => (kind === "industry" ? compareTags(a[0], b[0]) : 0) || a[0].localeCompare(b[0], "zh-CN"));
+    const options = [...counts].sort((a, b) => b[1] - a[1] || (kind === "industry" ? compareTags(a[0], b[0]) : 0) || a[0].localeCompare(b[0], "zh-CN"));
     return `<label for="daily-ladder-filter-${kind}"><span>${label}</span><select id="daily-ladder-filter-${kind}" data-ladder-filter="${kind}" aria-controls="daily-ladder-results"><option value="">全部${label}</option>${options.map(([name, count]) => `<option value="${escapeHTML(name)}"${name === value ? " selected" : ""}>${escapeHTML(name)}${count ? `（${count}）` : "（当日无记录）"}</option>`).join("")}</select></label>`;
   };
   const groupedSelect = (kind, label, grouping) => {
