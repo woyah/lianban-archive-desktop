@@ -118,6 +118,9 @@ assert.match(cards, /aria-label="首板，2只"[\s\S]*aria-label="二板，1只"
   "practice renders distinct first-board, second-board and unverified-board sections");
 assert.match(cards, /二板/);
 assert.match(cards, /竞价涨幅/);
+const practiceStyles = fs.readFileSync(path.join(__dirname, "../web/styles.css"), "utf8");
+assert.match(practiceStyles, /#date-table-area \.auction-practice-tier>\.daily-ladder-tier-heading\{position:static;align-self:stretch\}/,
+  "every practice tier keeps its own full-height left label instead of sticking over the others");
 
 (async () => {
   const loadedRates = await cachedAuctionRates;
