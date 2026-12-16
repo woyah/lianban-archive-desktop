@@ -284,23 +284,23 @@
       "reason": "Local v2026.12.15.5. Measure local files, keep ten recent backup groups uncompressed and verify gzip copies before replacement."
     }
   },
-  "migration_scope": "Local v2026.12.16. Add date-indexed whaisheng operation notes with visible source excerpts, reasoning, original links, and explicit missing/preview coverage caveats. Local v2026.12.16.2. Serve the curated operation-record script from the local application and advance asset cache keys. Local v2026.12.16.3. Separate auction-practice limit-up cards into first-board, second-board and subsequent board-height groups; rank by auction change within each group.",
+  "migration_scope": "Local v2026.12.16. Add date-indexed whaisheng operation notes with visible source excerpts, reasoning, original links, and explicit missing/preview coverage caveats. Local v2026.12.16.2. Serve the curated operation-record script from the local application and advance asset cache keys. Local v2026.12.16.3. Separate auction-practice limit-up cards into first-board, second-board and subsequent board-height groups; rank by auction change within each group. Local v2026.12.16.4. Match the reference auction chart by placing matched-volume columns above unmatched-volume columns and scaling the two series independently across every stock-card chart.",
   "integration": {
     "development_parent": "daf77d6b537bc471732970a0afab849493bb6385",
     "main_parent": "4265bfac0f52a8bdfb6a0aa8cb61895bf87327f0",
-    "version": "2026.12.16.3",
+    "version": "2026.12.16.4",
     "unpublished": true,
     "shareholder_defaults": "Preserve developer defaults and explicit personal selections."
   },
-  "version": "2026.12.16.3",
+  "version": "2026.12.16.4",
   "differences": {
     "web/app.js": {
       "reason": "Local v2026.12.16.1. Extend date details with previous-trading-day auction practice, cached 09:25 ranking and auction-only stock cards; retain the whaisheng date record. Local v2026.12.16.3. Group practice cards by board height and rank within each group by auction change.",
       "source_sha256": "448e5c65d5f9f0385000d6322bbb5fdd2074bbc98fa304eb9d01710fcd99d4f1"
     },
     "web/index.html": {
-      "reason": "Local v2026.12.16.1. Place the auction-practice tab directly after auction one-price and expose its result count. Local v2026.12.16.2. Advance static-asset cache keys for the operation-record route fix. Local v2026.12.16.3. Advance static-asset cache keys for board-height grouping.",
-      "source_sha256": "0fcf21060b3dcd45ff1f5115e05dd094ee960dc4b8e2257522b4ab5b6607a839"
+      "reason": "Local v2026.12.16.1. Place the auction-practice tab directly after auction one-price and expose its result count. Local v2026.12.16.2. Advance static-asset cache keys for the operation-record route fix. Local v2026.12.16.3. Advance static-asset cache keys for board-height grouping. Local v2026.12.16.4. Bump shared auction-chart cache key and version asset keys.",
+      "source_sha256": "e3335e7eca349c6ece6bd20aafc8080093c4b2cadd15eb491d3dcaf3dcd6c575"
     },
     "web/styles.css": {
       "reason": "Local v2026.12.16.1. Style the board-count and auction-change labels on practice cards.",
@@ -311,12 +311,12 @@
       "source_sha256": "aab4e0c639ddbc5b4c8f5e2743abcfc164eafd84b378be5bb01cbc837493b821"
     },
     "web/stock-card-charts.js": {
-      "reason": "Local v2026.12.16.1. Compute opening auction change, reuse bounded read-only cache requests for ranking, and constrain practice previews and dialogs to the auction session.",
-      "source_sha256": "e966c88ff499329148a32980c6e0dc81ac8bc7d554415d82cf373c6af70a0b9e"
+      "reason": "Local v2026.12.16.4. Place matched-volume columns in the upper auction band and unmatched-volume columns below, with independent scales and correct per-series labels across shared chart entry points.",
+      "source_sha256": "7724dd8374fe343e87db0632df891d692fca0d6c6b95569b8d48f01bb5fde2e0"
     },
     "docs/STOCK-CARD-CHARTS.md": {
-      "reason": "Local v2026.12.16.1. Document previous-session auction ranking, calculation fallback and auction-only chart behavior.",
-      "source_sha256": "54cac19bf0a1d628a9d988f82461ca7427ffe989b88baf0d6189135c27ce7c60"
+      "reason": "Local v2026.12.16.1. Document previous-session auction ranking, calculation fallback and auction-only chart behavior. Local v2026.12.16.4. Document the matched/unmatched volume layout and independent scales.",
+      "source_sha256": "25dc5270433c4bf3c31d78cf223378c4a734c66717297733909cbd12338a1e01"
     },
     "app.py": {
       "reason": "Local v2026.12.16.2. Whitelist the bundled whaisheng-actions.js asset so the local operation-record tab can render its curated records.",

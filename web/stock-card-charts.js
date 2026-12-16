@@ -168,8 +168,8 @@
     };
 
     const middle = auctionX("09:20"), center = (split + left) / 2;
-    const auctionMax = indicative.reduce((max, point) => Math.max(max, point.matched_volume || 0, point.unmatched_volume || 0),
-      actual?.volume || 0);
+    const matchedMax = indicative.reduce((max, point) => Math.max(max, point.matched_volume || 0), actual?.volume || 0);
+    const unmatchedMax = indicative.reduce((max, point) => Math.max(max, point.unmatched_volume || 0), 0);
     const unmatchedAvailable = hasUnmatchedVolume(samples);
     const auctionBarWidth = Math.min(compact ? 1.25 : 4, Math.max(.85, (auctionEnd - left) / 200));
     const lastIndicative = indicative.at(-1);
@@ -185,13 +185,13 @@
         ${pricePath(auctionPrices, point => point === actual ? actualX : auctionX(point.time), y, "price", "card-chart-auction-line")}
         ${showAuctionEmpty && !indicative.length ? empty(center, (priceTop + priceBottom) / 2 + (actual ? 12 : 0), "竞价过程暂无数据") : ""}
         ${indicative.map(point => `
-          ${bar(auctionX(point.time), auctionBarWidth, volumeBottom, bandMiddle + 3, point.matched_volume, auctionMax, "card-chart-match-volume", `${escape(point.time)} 匹配量`)}
-          ${bar(auctionX(point.time), auctionBarWidth, bandMiddle, volumeTop + 3, point.unmatched_volume, auctionMax, `card-chart-unmatched-${point.unmatched_side === "sell" ? "sell" : "buy"}`, `${escape(point.time)} ${unmatchedLabel(point)}`)}`).join("")}
-        ${actual ? bar(actualX, actualBarWidth, volumeBottom, bandMiddle + 3, actual.volume, auctionMax, "card-chart-actual-volume", "09:25 撮合量") : ""}
-        ${showAuctionEmpty && !unmatchedAvailable ? empty(center, (volumeTop + bandMiddle) / 2 + 2, "未匹配量暂无数据") : ""}
-        ${compact || !auctionLabels ? "" : `<text x="${left + 8}" y="${volumeTop + 14}" class="card-chart-band-label">未匹配量 / 手</text>
-          <text x="${left + 8}" y="${bandMiddle + 14}" class="card-chart-band-label">匹配量 / 手</text>${unmatchedAvailable && auctionMax ? `<text class="card-chart-volume-label" x="${split - 6}" y="${volumeTop + 14}" text-anchor="end">${lots(auctionMax)}</text>` : ""}
-          ${auctionMax ? `<text class="card-chart-volume-label" x="${split - 6}" y="${bandMiddle + 14}" text-anchor="end">${lots(auctionMax)}</text>` : ""}`}
+          ${bar(auctionX(point.time), auctionBarWidth, bandMiddle, volumeTop + 3, point.matched_volume, matchedMax, "card-chart-match-volume", `${escape(point.time)} 匹配量`)}
+          ${bar(auctionX(point.time), auctionBarWidth, volumeBottom, bandMiddle + 3, point.unmatched_volume, unmatchedMax, `card-chart-unmatched-${point.unmatched_side === "sell" ? "sell" : "buy"}`, `${escape(point.time)} ${unmatchedLabel(point)}`)}`).join("")}
+        ${actual ? bar(actualX, actualBarWidth, bandMiddle, volumeTop + 3, actual.volume, matchedMax, "card-chart-actual-volume", "09:25 撮合量") : ""}
+        ${showAuctionEmpty && !unmatchedAvailable ? empty(center, (bandMiddle + volumeBottom) / 2 + 2, "未匹配量暂无数据") : ""}
+        ${compact || !auctionLabels ? "" : `<text x="${left + 8}" y="${volumeTop + 14}" class="card-chart-band-label">匹配量 / 手</text>
+          <text x="${left + 8}" y="${bandMiddle + 14}" class="card-chart-band-label">未匹配量 / 手</text>${matchedMax ? `<text class="card-chart-volume-label" x="${split - 6}" y="${volumeTop + 14}" text-anchor="end">${lots(matchedMax)}</text>` : ""}
+          ${unmatchedAvailable && unmatchedMax ? `<text class="card-chart-volume-label" x="${split - 6}" y="${bandMiddle + 14}" text-anchor="end">${lots(unmatchedMax)}</text>` : ""}`}
         ${tick(left, "09:15", "start")}${compact || auctionLabels ? tick(middle, "09:20") : ""}
         ${staggerAuctionTick ? tick(split, "09:25", "middle", 14) : tick(combined ? split - 4 : split, "09:25", combined ? "end" : "middle")}`;
 
