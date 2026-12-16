@@ -503,7 +503,8 @@ class Handler(SimpleHTTPRequestHandler):
             if parsed.path in ("/", "/index.html", "/styles.css", "/boardui-home.css", "/ui-theme.js", "/app.js",
                                "/intraday-compare.css", "/intraday-compare.js", "/abnormal.css", "/abnormal.js",
                                "/stock-card-charts.js", "/stock-card-charts.css", "/echarts.min.js",
-                               "/trading-calendar.css", "/trading-calendar.js", "/personal-preferences.js", "/review.css", "/review.js", "/favicon.ico") or parsed.path in FONT_ASSETS | IMAGE_ASSETS:
+                               "/trading-calendar.css", "/trading-calendar.js", "/personal-preferences.js", "/review.css", "/review.js",
+                               "/whaisheng-actions.js", "/favicon.ico") or parsed.path in FONT_ASSETS | IMAGE_ASSETS:
                 return super().do_GET()
             return self.reply({"error": "页面不存在"}, 404)
         try:

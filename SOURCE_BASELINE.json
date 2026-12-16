@@ -8,7 +8,7 @@
     "abnormal_events.py": "a06cb6c50e35cf678766863e4368eac40309d33f0a221aca91a548aa64a8755e",
     "abnormal_feed.py": "780f11c05cf2ac0f63ac256509d2f51b1c2fb6690bd5a05e4e6b57ee314dca72",
     "abnormal_quotes.py": "c264152f46ffd695edd283cd7be47bab7cc502df0ac0f739c9f9cc25308da6b2",
-    "app.py": "9a9f37d94cd6c946c2970af25384bb237e87b27f0d74d09c77e247d592857b41",
+    "app.py": "950c6c672fc95d32f3935673ef9ea7af45aabb124c3b4b45ca32a807234e75ca",
     "app_version.py": "91127e98eefa764c279d83cf6887280d3874bef2b0c4598cb80cb4eacff97537",
     "auction_history.py": "d07f67986681f586b75ec9a93bbaad30356752b662920e5e6c0aeb4288e3ecbd",
     "auction_one_price.py": "1f046ea166139b7997e57f5626d7382cd7a2ff5e8d30eec813b3170063dc6089",
@@ -80,7 +80,7 @@
     "web/fonts/SOURCE.md": "59c7342b9060486786ac37f018f9f20d7f6cbf6763aaad1fe439086c02f7503c",
     "web/images/app-icon.png": "7041fb76e76b2b0fb20aa4f5c722d2dda320a5e2352cbae7c9c4cce21aa1fbdc",
     "web/images/title-companions.jpg": "c69048e24698593955967ee22f2982235ee2b0fec1df9c67940f27a34f79dc67",
-    "web/index.html": "e4393942287b8b7c3bfbf2c84af7dfb797dcded30ae1025278999f6718b43cd2",
+    "web/index.html": "196a86db3f1f147701a66043c37286dd86511a15eb6214286982518958844b15",
     "web/intraday-compare.css": "2b58e96b2684a799f6d4cd36198db788de3f59c80beb779826682d02b815ddf4",
     "web/intraday-compare.js": "f0c3984d98522940971b37170c729ef0840078cf2583350c0b6813282de31955",
     "web/personal-preferences.js": "98807772dac5a9389838382dc2387acf152b08a71bbb93bce72ff1d3a3c15852",
@@ -284,23 +284,23 @@
       "reason": "Local v2026.12.15.5. Measure local files, keep ten recent backup groups uncompressed and verify gzip copies before replacement."
     }
   },
-  "migration_scope": "Local v2026.12.16. Add date-indexed whaisheng operation notes with visible source excerpts, reasoning, original links, and explicit missing/preview coverage caveats.",
+  "migration_scope": "Local v2026.12.16. Add date-indexed whaisheng operation notes with visible source excerpts, reasoning, original links, and explicit missing/preview coverage caveats. Local v2026.12.16.2. Serve the curated operation-record script from the local application and advance asset cache keys.",
   "integration": {
     "development_parent": "daf77d6b537bc471732970a0afab849493bb6385",
     "main_parent": "4265bfac0f52a8bdfb6a0aa8cb61895bf87327f0",
-    "version": "2026.12.16.1",
+    "version": "2026.12.16.2",
     "unpublished": true,
     "shareholder_defaults": "Preserve developer defaults and explicit personal selections."
   },
-  "version": "2026.12.16.1",
+  "version": "2026.12.16.2",
   "differences": {
     "web/app.js": {
       "reason": "Local v2026.12.16.1. Extend date details with previous-trading-day auction practice, cached 09:25 ranking and auction-only stock cards; retain the whaisheng date record.",
       "source_sha256": "2183ab0e99bd66bfee2312c46f0a93bc39522e3b22cbf99bdd759762d38a0e7d"
     },
     "web/index.html": {
-      "reason": "Local v2026.12.16.1. Place the auction-practice tab directly after auction one-price and expose its result count.",
-      "source_sha256": "e4393942287b8b7c3bfbf2c84af7dfb797dcded30ae1025278999f6718b43cd2"
+      "reason": "Local v2026.12.16.1. Place the auction-practice tab directly after auction one-price and expose its result count. Local v2026.12.16.2. Advance static-asset cache keys for the operation-record route fix.",
+      "source_sha256": "196a86db3f1f147701a66043c37286dd86511a15eb6214286982518958844b15"
     },
     "web/styles.css": {
       "reason": "Local v2026.12.16.1. Style the board-count and auction-change labels on practice cards.",
@@ -317,6 +317,10 @@
     "docs/STOCK-CARD-CHARTS.md": {
       "reason": "Local v2026.12.16.1. Document previous-session auction ranking, calculation fallback and auction-only chart behavior.",
       "source_sha256": "54cac19bf0a1d628a9d988f82461ca7427ffe989b88baf0d6189135c27ce7c60"
+    },
+    "app.py": {
+      "reason": "Local v2026.12.16.2. Whitelist the bundled whaisheng-actions.js asset so the local operation-record tab can render its curated records.",
+      "source_sha256": "950c6c672fc95d32f3935673ef9ea7af45aabb124c3b4b45ca32a807234e75ca"
     }
   }
 }
