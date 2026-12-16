@@ -1,5 +1,5 @@
 {
-  "id": "362209ecb9a6748d",
+  "id": "f53b9f790c369cb2",
   "runtime": "vendor/python-3.13.16-embed-amd64.zip",
   "wheels": [
     "vendor/wheels/baostock-0.9.2-py3-none-any.whl",
@@ -34,7 +34,7 @@
   "seed": "resources/archive-seed.sqlite3.gz",
   "seed_database_sha256": "cd5a17441e5e40a82d32fb8e46021f5d338ea0c2ebfff54c6a4ac6b55b167708",
   "sha256": {
-    "SOURCE_BASELINE.json": "ab0caa4a2623a387e2183127e0213c2ded9efbd0187651318f4302fa2b57be32",
+    "SOURCE_BASELINE.json": "357baeee0289afd21b3d7fd74d0f594743d23948ad642b2f9f89700b0d0cd620",
     "VERSION.json": "23378343a8a3318cde2e8ce3ffb5c15dbfd36ac02e649d9f84a00e7fb67a68eb",
     "abnormal.py": "3ec21b34561d79e952d20655e8caee0125e36ad79821ce8789f8b02819bd193f",
     "abnormal_daily.py": "62d600e4bf46f5b1fb6ff2bcfa0efc50b778d93129c663c2b2008c9c436cf16e",
