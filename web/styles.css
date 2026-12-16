@@ -948,7 +948,6 @@
 .daily-ladder-summary>span:last-child,.daily-ladder-total{font-size:11px;color:var(--muted)}
 .daily-ladder-tier{display:grid;grid-template-columns:110px minmax(0,1fr);border-block-start:1px solid var(--line)}
 .auction-one-price-tier{grid-template-columns:minmax(0,1fr)}
-.auction-one-price-tier>.daily-ladder-tier-heading{display:none}
 #date-table-area .auction-practice-tier>.daily-ladder-tier-heading{position:sticky;align-self:start;top:calc(var(--query-sticky-bottom,0px) + var(--date-heading-height,0px))}
 .daily-ladder-tier-heading{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:20px 18px;border-inline-end:1px solid var(--line);background:var(--surface)}
 .daily-ladder-tier-heading h4{margin:0;font-size:22px;line-height:1.35;font-weight:650;white-space:nowrap;color:var(--ink)}

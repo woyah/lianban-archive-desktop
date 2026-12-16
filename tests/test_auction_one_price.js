@@ -102,11 +102,10 @@ const boardGroups = context.renderAuctionOnePrice({status: "complete", rows: [
 ]}, "2026-12-10");
 assert.match(boardGroups, /data-board-height="1"[\s\S]*首板[\s\S]*data-board-height="2"[\s\S]*二板[\s\S]*板数待确认/,
   "auction one-price view groups cards by first-board, second-board and unknown board height");
-assert.match(boardGroups, /auction-one-price-tier[^>]*>[\s\S]*?class="daily-ladder-tier-heading sr-only"/,
-  "board grouping remains accessible without a visible left-side board label");
+assert.doesNotMatch(boardGroups, /daily-ladder-tier-heading/,
+  "auction one-price cards omit the board-height sidebar entirely");
 const styles = fs.readFileSync(path.join(__dirname, "../web/styles.css"), "utf8");
 assert.match(styles, /\.auction-one-price-tier\{grid-template-columns:minmax\(0,1fr\)\}/);
-assert.match(styles, /\.auction-one-price-tier>\.daily-ladder-tier-heading\{display:none\}/);
 assert.deepEqual([...boardGroups.matchAll(/data-code="(\d+)"/g)].map(match => match[1]), ["600012", "600011", "600013", "600014"],
   "auction one-price cards rank by unmatched amount inside each board group");
 
