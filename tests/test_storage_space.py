@@ -66,6 +66,7 @@ class StorageSpaceTests(unittest.TestCase):
         self.backup(11, self.folder / 'intraday-before-sample-20261215-101010.sqlite3')
         result = space.maintain(self.db, self.root)
         self.assertEqual((result['plain'], result['compressed'], result['skipped']), (10, 2, 0))
+        self.assertEqual(sum(not item['compressed'] for item in result['backups']), 10)
         self.assertGreater(result['saved'], 0)
         for path in [*files[:2], prefs[0]]:
             self.assertFalse(path.exists())
@@ -74,6 +75,27 @@ class StorageSpaceTests(unittest.TestCase):
         for path in [*files[2:], prefs[1], self.db]:
             self.assertEqual(path.read_bytes(), self.original)
         self.assertEqual(space.maintain(self.db, self.root)['saved'], 0)
+
+    def test_delete_removes_only_selected_verified_backup_and_rejects_stale_id(self):
+        first = self.backup(1)
+        second = self.backup(2)
+        report = space.measure(self.db, self.root)
+        selected = next(item for item in report['backups'] if item['label'].endswith(f'-{1:032x}'))
+        self.assertEqual(space.delete_backup(self.db, self.root, selected['id']), 1)
+        self.assertFalse(first.exists())
+        self.assertTrue(second.exists())
+        with self.assertRaises(FileNotFoundError):
+            space.delete_backup(self.db, self.root, selected['id'])
+        self.assertTrue(second.exists())
+
+    def test_delete_preserves_backup_when_any_group_member_changed(self):
+        first = self.backup(1)
+        report = space.measure(self.db, self.root)
+        backup_id = report['backups'][0]['id']
+        first.write_bytes(b'changed')
+        with self.assertRaises(OSError):
+            space.delete_backup(self.db, self.root, backup_id)
+        self.assertTrue(first.exists())
 
     def test_history_cache_does_not_recreate_archived_before_images(self):
         before = self.data / 'history-cache/2025-01-01_2026-01-01/before'

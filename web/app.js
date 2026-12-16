@@ -7004,6 +7004,14 @@ function renderStorageSpace(report) {
     $("space-backups").textContent = `未压缩 ${plain} 份 · 已压缩 ${compressed} 份` +
       (saved ? ` · 本次运行节省 ${storageBytes(saved)}` : "");
     $("space-time").textContent = updated ? `更新于 ${new Date(updated * 1000).toLocaleTimeString("zh-CN", {hour12: false})}` : "";
+    const list = $("space-backup-list");
+    list.replaceChildren(...(report.backups || []).map(backup => {
+      const row = document.createElement("li");
+      row.className = "space-backup-item";
+      const modified = backup.modified ? new Date(backup.modified * 1000).toLocaleString("zh-CN", {hour12: false}) : "时间未知";
+      row.innerHTML = `<div class="space-backup-meta"><strong>${escapeHTML(backup.label)}</strong><span>${backup.compressed ? "已压缩" : "未压缩"} · ${storageBytes(backup.bytes)} · ${backup.file_count} 个文件 · ${modified}</span></div><button type="button" class="button secondary small space-backup-delete" data-delete-backup="${escapeHTML(backup.id)}">删除</button>`;
+      return row;
+    }));
   }
   const message = $("space-status");
   message.classList.toggle("error", Boolean(unreadable || skipped));
@@ -7012,6 +7020,22 @@ function renderStorageSpace(report) {
   else if (unreadable) message.textContent = `有 ${unreadable} 处无法读取，统计不完整，已暂停压缩。`;
   else if (skipped) message.textContent = `跳过 ${skipped} 份备份，原件已保留。请检查文件占用、同名压缩包或磁盘空间。`;
   else message.textContent = "";
+}
+
+async function deleteStorageBackup(backupId, button) {
+  if (!/^[0-9a-f]{24}$/.test(backupId) || !window.confirm("确定删除这份备份吗？删除后无法恢复。")) return;
+  button.disabled = true;
+  try {
+    await request("/api/settings/storage-space", "storage-space", {
+      method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({delete_backup: backupId}),
+    });
+    await loadStorageSpace();
+  } catch (error) {
+    const message = $("space-status");
+    message.classList.add("error");
+    message.textContent = error.message;
+    button.disabled = false;
+  }
 }
 
 async function loadStorageSpace(refresh = false) {
@@ -7121,6 +7145,10 @@ $("nav-settings").addEventListener("click", () => {
 });
 $("storage-directory").addEventListener("click", () => loadDirectorySetting("storage", true));
 $("space-refresh").addEventListener("click", () => loadStorageSpace(true));
+$("space-backup-list").addEventListener("click", event => {
+  const button = event.target.closest("[data-delete-backup]");
+  if (button) deleteStorageBackup(button.dataset.deleteBackup, button);
+});
 $("ebk-directory").addEventListener("click", () => loadDirectorySetting("ebk", true));
 $("retry-button").addEventListener("click", () => state.retry?.());
 $("trade-date").addEventListener("change", changeQueryDate);

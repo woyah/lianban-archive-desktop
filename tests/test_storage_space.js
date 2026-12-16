@@ -5,11 +5,13 @@ const vm = require('node:vm');
 const source = fs.readFileSync(require('node:path').join(__dirname, '../web/app.js'), 'utf8');
 const bars = Array.from({length: 4}, () => ({style: {}}));
 const elements = {};
-const $ = id => elements[id] ||= {classList: {toggle() {}, remove() {}, add() {}}, querySelectorAll: () => bars};
+const $ = id => elements[id] ||= {classList: {toggle() {}, remove() {}, add() {}}, querySelectorAll: () => bars, replaceChildren(...items) { this.children = items; }, addEventListener() {}};
+const created = [];
+const document = {createElement() { const node = {className: '', innerHTML: ''}; created.push(node); return node; }};
 const state = {tab: 'settings', meta: {capabilities: {local_storage: true}}};
 const calls = [];
 const replies = [];
-const context = vm.createContext({$, state, setTimeout: fn => fn(), request: async (path, channel, options) => {
+const context = vm.createContext({$, state, document, escapeHTML: value => String(value), window: {confirm: () => true}, setTimeout: fn => fn(), request: async (path, channel, options) => {
   calls.push({path, options});
   const result = replies.shift();
   if (result instanceof Error) throw result;
@@ -19,7 +21,8 @@ vm.runInContext(source.slice(source.indexOf('function storageBytes('), source.in
 (async () => {
   const GiB = 1024 ** 3;
   const report = {sizes: {database: GiB, snapshots: 5 * GiB, cache: 2 * GiB, builds: 0},
-    total: 8 * GiB, plain: 10, compressed: 23, saved: GiB, updated: 1797280200, status: 'ready'};
+    total: 8 * GiB, plain: 10, compressed: 23, saved: GiB, updated: 1797280200, status: 'ready',
+    backups: [{id: 'a'.repeat(24), label: 'backup-1', bytes: 1024, compressed: false}]};
   replies.push({status: 'scanning'}, {...report, status: 'compressing'}, report);
   await context.loadStorageSpace(true);
   assert.equal(calls.length, 3);
@@ -29,6 +32,8 @@ vm.runInContext(source.slice(source.indexOf('function storageBytes('), source.in
   assert.deepEqual(bars.map(bar => bar.style.width), ['12.5%', '62.5%', '25%', '0%']);
   assert.equal($('space-total').textContent, '8 GiB');
   assert.equal($('space-builds').textContent, '0 B');
+  assert.equal($('space-backup-list').children.length, 1);
+  assert.match(created[0].innerHTML, /backup-1.*未压缩/);
   assert.match($('space-backups').textContent, /未压缩 10 份.*已压缩 23 份.*节省 1 GiB/);
   context.renderStorageSpace({...report, skipped: 1});
   assert.match($('space-status').textContent, /跳过 1 份/);
@@ -38,8 +43,13 @@ vm.runInContext(source.slice(source.indexOf('function storageBytes('), source.in
   await context.loadStorageSpace();
   assert.equal($('space-status').textContent, '测试读取失败');
   assert.equal($('space-refresh').disabled, false);
+  replies.push({deleted: 1, status: 'scanning'}, report);
+  const deleteButton = {disabled: false};
+  await context.deleteStorageBackup('a'.repeat(24), deleteButton);
+  assert.deepEqual(JSON.parse(calls.at(-2).options.body), {delete_backup: 'a'.repeat(24)});
+  assert.equal(Object.keys(calls.at(-1).options).length, 0);
   state.meta.capabilities.local_storage = false;
   await context.loadStorageSpace();
-  assert.equal(calls.length, 4);
-  console.log('Storage reports: sizes, polling, refresh, errors and local-only access passed.');
+  assert.equal(calls.length, 6);
+  console.log('Storage reports and backup list rendering passed.');
 })().catch(error => { console.error(error); process.exitCode = 1; });

@@ -757,10 +757,13 @@ class LocalHandler(Handler):
             if not isinstance(data, dict):
                 raise ValueError("设置格式无效。")
             if space:
-                if set(data) != {"refresh"} or data["refresh"] is not True:
-                    raise ValueError("仅支持刷新存储统计。")
-                self.server.storage_manager.refresh()
-                return self.reply(self.server.storage_manager.status(), 202)
+                if set(data) == {"refresh"} and data["refresh"] is True:
+                    self.server.storage_manager.refresh()
+                    return self.reply(self.server.storage_manager.status(), 202)
+                if set(data) == {"delete_backup"}:
+                    deleted = self.server.storage_manager.delete_backup(data["delete_backup"])
+                    return self.reply({"deleted": deleted, "status": "scanning"}, 202)
+                raise ValueError("仅支持刷新统计或删除选中的备份。")
             if personal:
                 if data.get("storage_id") != storage_id:
                     return self.reply({"error": "数据目录已切换，请重新读取个人设置。"}, 409)

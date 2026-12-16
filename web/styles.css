@@ -1146,3 +1146,14 @@ body.boardui-preview .daily-ladder .daily-ladder-stock.is-ladder-highlighted{bor
 .whaisheng-empty strong{display:block;color:var(--ink);font-size:15px;font-weight:600}
 .whaisheng-empty p{margin-top:6px;font-size:12px}
 @media(max-width:640px){.whaisheng-action-list{gap:9px;padding:12px}.whaisheng-action-card{padding:13px}.whaisheng-action-card blockquote{font-size:12px}.whaisheng-action-meta time{font-size:10px}}
+
+.space-backup-manager { margin-top:14px; border-top:1px solid var(--color-separator-border); padding-top:12px; }
+.space-backup-manager h3 { margin:0; color:var(--color-text-primary); font-size:14px; font-weight:600; }
+.space-backup-manager .space-backup-help { color:var(--color-text-secondary); font-size:12px; }
+#space-backup-list { display:grid; gap:6px; list-style:none; margin:8px 0 0; padding:0; }
+.space-backup-item { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 10px; border:1px solid var(--color-separator-border); border-radius:7px; min-width:0; }
+.space-backup-meta { min-width:0; overflow-wrap:anywhere; }
+.space-backup-meta strong { color:var(--color-text-primary); font-size:12px; font-weight:550; }
+.space-backup-meta span { margin-inline-start:8px; white-space:nowrap; font-size:11px; }
+.space-backup-delete { flex:none; color:var(--red-dark, #b84b32); }
+#space-backup-list:empty::after { content:"没有可管理的备份"; color:var(--color-text-secondary); font-size:12px; }

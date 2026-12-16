@@ -158,15 +158,32 @@ def _inventory(archive, root, cancelled):
         visit(base / 'downloads', 'builds')
         visit(base / '旧版本归档.noindex', 'builds')
 
-    plain = [group for group in groups.values() if any(p.suffix == '.sqlite3' for p in group)]
-    plain.sort(key=lambda group: (max(s.st_mtime_ns for p, s in group.items() if p.suffix == '.sqlite3'),
-                                  min(map(str, group))), reverse=True)
-    return dict(sizes=sizes, total=sum(sizes.values()), plain=len(plain), compressed=len(groups)-len(plain),
-                keep=KEEP, unreadable=unreadable, saved=0, skipped=0), plain[KEEP:]
+    entries = []
+    for (start, label), members in groups.items():
+        files = sorted(members, key=str)
+        plain_members = [info for path, info in members.items() if path.suffix == '.sqlite3']
+        newest = max(info.st_mtime_ns for info in (plain_members or list(members.values())))
+        identity = hashlib.sha256('\0'.join(
+            f'{path}:{info.st_dev}:{info.st_ino}:{info.st_size}:{info.st_mtime_ns}'
+            for path in files for info in (members[path],)
+        ).encode()).hexdigest()[:24]
+        entries.append({'id': identity, 'label': label, 'files': members, 'file_count': len(files),
+                        'bytes': sum(x.st_size for x in members.values()), 'modified': newest,
+                        'compressed': not any(path.suffix == '.sqlite3' for path in files)})
+    entries.sort(key=lambda item: (item['modified'], item['label']), reverse=True)
+    plain = [entry for entry in entries if not entry['compressed']]
+    backups = [{key: value for key, value in entry.items() if key not in ('files',)} |
+               {'modified': entry['modified'] // 1_000_000_000} for entry in entries]
+    return dict(sizes=sizes, total=sum(sizes.values()), plain=len(plain), compressed=len(entries)-len(plain),
+                backups=backups, _backup_entries=entries, keep=KEEP, unreadable=unreadable, saved=0, skipped=0), [
+                    {path: info for path, info in entry['files'].items()} for entry in plain[KEEP:]
+                ]
 
 
 def measure(archive, root):
-    return _inventory(archive, root, lambda: False)[0]
+    report, _ = _inventory(archive, root, lambda: False)
+    report.pop('_backup_entries', None)
+    return report
 
 
 def _unchanged(path, expected):
@@ -250,8 +267,35 @@ def _compress(group, cancelled):
         return saved
 
 
+def delete_backup(archive, root, backup_id):
+    """Delete one explicitly selected, currently inventoried backup group only."""
+    if not isinstance(backup_id, str) or not re.fullmatch(r'[0-9a-f]{24}', backup_id):
+        raise ValueError('备份标识无效，请刷新列表后重试。')
+    report, _ = _inventory(archive, root, lambda: False)
+    if report['unreadable']:
+        raise OSError('备份列表统计不完整，请修复文件夹权限后重试。')
+    match = next((item for item in report.pop('_backup_entries', []) if item['id'] == backup_id), None)
+    if match is None:
+        raise FileNotFoundError('备份已变化或不存在，请刷新列表后重试。')
+    paths = sorted(match['files'], key=str)
+    active = Path(archive).resolve()
+    for path in paths:
+        info = path.lstat()
+        expected = match['files'][path]
+        if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or path.resolve() != path
+                or path == active or any(path.name.endswith(suffix) for suffix in SIDECARS)
+                or not os.path.samestat(info, expected) or info.st_size != expected.st_size
+                or info.st_mtime_ns != expected.st_mtime_ns or info.st_ctime_ns != expected.st_ctime_ns):
+            raise OSError('备份文件不安全或已变化，未删除任何文件。')
+    # Validate every member before unlinking any; entries are recognized backup groups, never arbitrary files.
+    for path in paths:
+        path.unlink()
+    return len(paths)
+
+
 def maintain(archive, root, *, cancelled=lambda: False, progress=None):
     result, older = _inventory(archive, root, cancelled)
+    result.pop('_backup_entries', None)
     if result['unreadable']:
         return result  # Incomplete inventory: do not guess the ten newest groups.
     for group in reversed(older):
@@ -271,7 +315,11 @@ def maintain(archive, root, *, cancelled=lambda: False, progress=None):
             result['saved'] += saved
             result['plain'] -= 1
             result['compressed'] += 1
-    return result
+    current, _ = _inventory(archive, root, cancelled)
+    current.pop('_backup_entries', None)
+    current['saved'] = result['saved']
+    current['skipped'] = result['skipped']
+    return current
 
 
 class StorageManager(Thread):
@@ -282,6 +330,7 @@ class StorageManager(Thread):
         self.archive, self.root = archive, root
         self.cancelled, self.pending, self.idle = Event(), Event(), Event()
         self.lock = Lock()
+        self.operation_lock = Lock()
         self.report = {'status': 'scanning'}
         self.pending.set()
 
@@ -293,6 +342,12 @@ class StorageManager(Thread):
     def status(self):
         with self.lock:
             return self.report.copy()
+
+    def delete_backup(self, backup_id):
+        with self.operation_lock:
+            deleted = delete_backup(self.archive, self.root, backup_id)
+            self.refresh()
+            return deleted
 
     def refresh(self):
         with self.lock:
@@ -318,7 +373,8 @@ class StorageManager(Thread):
                 self.idle.clear()
                 self.report = {**self.report, 'status': 'scanning'}
             try:
-                info = maintain(self.archive, self.root, cancelled=self.cancelled.is_set, progress=progress)
+                with self.operation_lock:
+                    info = maintain(self.archive, self.root, cancelled=self.cancelled.is_set, progress=progress)
                 saved += info['saved']
                 report = {**info, 'status': 'ready', 'saved': saved, 'updated': int(time())}
             except InterruptedError:
