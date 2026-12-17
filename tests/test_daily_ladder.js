@@ -24,6 +24,22 @@ assert.match(trendHTML, /data-flow-region-search/);
 assert.match(trendHTML, /data-flow-region-choice value="上海"/);
 assert.equal(typeof context.regionalTrendOption, "function", "regional chart configuration can be tested independently");
 assert.equal(typeof context.regionalTrendInitialSelection, "function", "the initial regional chart selection is testable");
+assert.equal(typeof context.regionalTrendYAxisMax, "function", "the regional chart scale can be recalculated for a visible date range");
+assert.ok(source.includes('chart.on("datazoom", updateYAxisScale);'), "zooming recomputes the chart y-axis range");
+assert.ok(source.includes('chart.setOption({yAxis: {max}});'), "the recalculated range is applied to the live chart");
+assert.ok(source.includes('item.updateYAxisScale();'), "changing selected regions also recalculates the y-axis");
+assert.deepEqual({...context.regionalTrendZoomRange({batch: [{start: 50, end: 100}]})}, {start: 50, end: 100},
+  "the chart reads the active zoom window from ECharts datazoom events");
+const zoomScaleInsights = {days: ["d1", "d2", "d3", "d4"], regions: [
+  {name: "甲", counts: [85, 4, 10, 18], heights: [8, 2, 3, 4]},
+  {name: "乙", counts: [40, 60, 70, 80], heights: [4, 5, 6, 7]},
+]};
+const fullRangeMax = context.regionalTrendYAxisMax(zoomScaleInsights, "counts", ["甲"]);
+const zoomedRangeMax = context.regionalTrendYAxisMax(zoomScaleInsights, "counts", ["甲"], 50, 100);
+assert.equal(zoomedRangeMax, 20, "a zoomed peak of 18 scales the y-axis to 20 instead of retaining the full-range height");
+assert.ok(zoomedRangeMax < fullRangeMax, "zooming recalculates the y-axis from the selected regions and visible dates");
+assert.equal(context.regionalTrendYAxisMax(zoomScaleInsights, "heights", ["乙"], 50, 100), 8,
+  "the board-height chart gets an independent scale from its visible selected data");
 const sampleRegions = Array.from({length: 34}, (_, index) => ({name: `地区${index + 1}`, counts: [index, index + 1],
   heights: [index % 3, index % 3 + 1], hot: [[], [{name: "机器人<概念>", category: "concept", count: 3}]]}));
 const trendOption = context.regionalTrendOption({days: ["2026-12-03", "2026-12-04"], regions: sampleRegions}, "counts");
@@ -49,6 +65,8 @@ assert.deepEqual([...context.regionalTrendInitialSelection(selectionRegions, ["�
   ["乙", "戊"], "an explicit custom region selection remains available");
 const topNames = ["地区34", "地区33", "地区32", "地区31", "地区30"];
 const topOption = context.regionalTrendOption({days: ["2026-12-04"], regions: sampleRegions}, "counts", topNames);
+assert.equal(topOption.yAxis.max, context.regionalTrendYAxisMax({days: ["2026-12-04"], regions: sampleRegions}, "counts", topNames),
+  "the initial y-axis honors the selected region set");
 assert.equal(topOption.series.length, sampleRegions.length, "filtering retains full data for re-selection");
 assert.deepEqual(Array.from(topOption.legend.data), [...topNames].reverse(), "the legend only shows selected regions in stable data order");
 assert.equal(topOption.legend.selected["地区34"], true);
@@ -64,6 +82,21 @@ const fiveRegionTooltip = trendOption.tooltip.formatter(Array.from({length: 6}, 
 })));
 for (let index = 1; index <= 5; index++) assert.ok(fiveRegionTooltip.includes(`地区${index}`), `tooltip shows top-five entry ${index}`);
 assert.ok(!fiveRegionTooltip.includes("地区6"), "tooltip limits visible region leaders to five");
+assert.equal((fiveRegionTooltip.match(/class="regional-flow-tooltip-region"/g) || []).length, 5,
+  "tooltip renders five complete region entries");
+const tooltipWithQuietRegions = trendOption.tooltip.formatter([
+  {seriesName: "甲", seriesIndex: 0, value: 9, dataIndex: 1},
+  {seriesName: "乙", seriesIndex: 1, value: 7, dataIndex: 1},
+  {seriesName: "丙", seriesIndex: 2, value: 3, dataIndex: 1},
+  {seriesName: "丁", seriesIndex: 3, value: 0, dataIndex: 1},
+  {seriesName: "戊", seriesIndex: 4, value: 0, dataIndex: 1},
+]);
+assert.equal((tooltipWithQuietRegions.match(/class="regional-flow-tooltip-region"/g) || []).length, 5,
+  "tooltip keeps the selected top five visible even when some regions have zero for that day");
+const tooltipStyles = fs.readFileSync(path.join(__dirname, "../web/styles.css"), "utf8");
+const tooltipRule = tooltipStyles.match(/\.regional-flow-tooltip\{([^}]*)\}/)?.[1] || "";
+assert.match(tooltipRule, /max-height:min\(420px,calc\(100vh - 24px\)\)/,
+  "tooltip height follows the available native window space instead of clipping at 240px");
 const heightOption = context.regionalTrendOption({days: ["2026-12-03", "2026-12-04"], regions: sampleRegions}, "heights");
 assert.equal(heightOption.series.length, sampleRegions.length, "the regional ladder chart also includes every region");
 assert.deepEqual(Array.from(heightOption.series[0].data), [0, 1]);

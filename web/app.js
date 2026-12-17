@@ -3329,6 +3329,41 @@ function regionalTrendFilterHTML(insights) {
   return `<div class="regional-flow-filter" aria-label="地域筛选"><div class="regional-flow-filter-main"><span class="regional-flow-filter-label">快速筛选</span><div class="regional-flow-presets" role="group" aria-label="地域快捷筛选"><button type="button" class="regional-flow-preset" data-flow-preset="all" aria-pressed="false">全部 <small>${sets.all.length}</small></button><button type="button" class="regional-flow-preset" data-flow-preset="active" aria-pressed="false">有涨停 <small>${sets.active.length}</small></button><button type="button" class="regional-flow-preset" data-flow-preset="top" aria-pressed="true" title="按 20 日累计涨停家数排序">涨停前 ${topCount}</button></div><span class="regional-flow-selection" data-flow-selection-status aria-live="polite">默认展示涨停前 ${topCount} 个地域</span></div><details class="regional-flow-region-picker" data-flow-region-picker><summary><span>自选地域</span><b data-flow-region-count>${topCount} / ${sets.all.length} 个</b></summary><div class="regional-flow-region-menu"><label class="regional-flow-region-search"><span class="sr-only">搜索地域</span><input type="search" data-flow-region-search placeholder="输入省份或地区" autocomplete="off"></label><div class="regional-flow-region-actions"><button type="button" class="button secondary small" data-flow-select-visible>选中搜索结果</button><button type="button" class="button secondary small" data-flow-clear-regions>清空</button></div><div class="regional-flow-region-list" data-flow-region-list>${options || '<span class="regional-flow-region-empty">暂无地域数据</span>'}</div></div></details></div>`;
 }
 
+function regionalTrendZoomRange(event) {
+  const updates = Array.isArray(event?.batch) ? event.batch : [event];
+  const update = updates.find(item => item && item.start != null && item.end != null
+    && Number.isFinite(Number(item.start)) && Number.isFinite(Number(item.end)));
+  return update ? {start: Number(update.start), end: Number(update.end)} : null;
+}
+
+function regionalTrendYAxisMax(insights, metric = "counts", selectedNames = null, startPercent = 0, endPercent = 100) {
+  const days = insights.days || [];
+  if (!days.length) return 1;
+  const regions = insights.regions || [];
+  const selected = selectedNames == null ? null : new Set(selectedNames);
+  let start = Math.min(100, Math.max(0, Number(startPercent) || 0));
+  let end = Math.min(100, Math.max(0, Number(endPercent) || 0));
+  if (end < start) [start, end] = [end, start];
+  const firstIndex = Math.floor((days.length - 1) * start / 100);
+  const lastIndex = Math.ceil((days.length - 1) * end / 100);
+  let peak = 0;
+  for (const region of regions) {
+    if (selected && !selected.has(region.name)) continue;
+    const values = region[metric] || [];
+    for (let index = firstIndex; index <= lastIndex; index++) {
+      const value = Number(values[index]);
+      if (Number.isFinite(value)) peak = Math.max(peak, value);
+    }
+  }
+  if (peak <= 1) return 1;
+  const rawInterval = peak / 4;
+  const magnitude = 10 ** Math.floor(Math.log10(rawInterval));
+  const ratio = rawInterval / magnitude;
+  const niceRatio = ratio <= 1 ? 1 : ratio <= 2 ? 2 : ratio <= 2.5 ? 2.5 : ratio <= 5 ? 5 : 10;
+  const interval = Math.max(1, niceRatio * magnitude);
+  return Math.ceil(peak / interval) * interval;
+}
+
 function regionalTrendOption(insights, metric = "counts", selectedNames = null) {
   const days = insights.days || [], regions = [...(insights.regions || [])];
   const selected = selectedNames == null ? new Set(regions.map(row => row.name)) : new Set(selectedNames);
@@ -3355,17 +3390,18 @@ function regionalTrendOption(insights, metric = "counts", selectedNames = null) 
         const points = (Array.isArray(items) ? items : [items]).filter(Boolean);
         const index = Number(points[0]?.dataIndex);
         const day = days[index] || "";
-        const active = points.map(item => ({item, regionIndex: Number(item.seriesIndex), row: regions[Number(item.seriesIndex)] || {},
-          value: Number(item.value ?? item.data) || 0})).filter(entry => entry.value > 0)
+        const ranked = points.map(item => ({item, regionIndex: Number(item.seriesIndex), row: regions[Number(item.seriesIndex)] || {},
+          value: Number(item.value ?? item.data) || 0}))
           .sort((left, right) => right.value - left.value || left.regionIndex - right.regionIndex);
-        const visible = active.slice(0, 5);
+        const active = ranked.filter(entry => entry.value > 0);
+        const visible = ranked.slice(0, 5);
         const lines = visible.length ? visible.map(({item, regionIndex, row, value}) => {
           const measure = heightMetric ? `${numberValue(value)} 板` : `${numberValue(value)} 只涨停`;
           const hot = (row.hot?.[index] || []).slice(0, 1);
           const labels = hot.length ? hot.map(entry => `<span class="regional-flow-tooltip-hot">${escapeHTML(entry.name)} <small>${entry.category === "concept" ? "概念" : "行业"} · ${numberValue(entry.count)} 只</small></span>`).join("") : '<span class="regional-flow-tooltip-empty">暂无集中同花顺概念／行业</span>';
           return `<div class="regional-flow-tooltip-region"><span><i style="display:inline-block;width:10px;height:10px;margin-right:4px;border-radius:50%;background:${escapeHTML(item.color || regionalTrendColor(regionIndex))}"></i><b>${escapeHTML(item.seriesName || row.name || "地区")}</b><strong>${measure}</strong></span>${labels}</div>`;
         }).join("") : '<div class="regional-flow-tooltip-empty">当日各地域无涨停记录</div>';
-        const more = active.length > visible.length ? `<div class="regional-flow-tooltip-more">另有 ${active.length - visible.length} 个活跃地域，右侧详情显示当前悬停地域</div>` : "";
+        const more = ranked.length > visible.length ? `<div class="regional-flow-tooltip-more">另有 ${ranked.length - visible.length} 个地域未显示，右侧详情显示当前悬停地域</div>` : "";
         return `<div class="regional-flow-tooltip-day">${escapeHTML(day)} · ${heightMetric ? "地域最高连板数" : "地域涨停家数"}${active.length ? ` · ${active.length} 个活跃地域` : ""}</div>${lines}${more}`;
       }},
     xAxis: {type: "category", boundaryGap: false, data: days,
@@ -3373,7 +3409,7 @@ function regionalTrendOption(insights, metric = "counts", selectedNames = null) 
       axisLabel: {color: "#7f8898", fontSize: 10, margin: 12, hideOverlap: true,
         formatter(value, index) { const stride = Math.max(1, Math.ceil(days.length / 6)); return index === 0 || index === days.length - 1 || index % stride === 0 ? String(value).slice(5) : ""; }},
       splitLine: {show: false}},
-    yAxis: {type: "value", min: 0, minInterval: 1, splitNumber: 4, name: unit, nameTextStyle: {color: "#9098a5", fontSize: 10, padding: [0, 5, 0, 0]},
+    yAxis: {type: "value", min: 0, max: regionalTrendYAxisMax(insights, field, selected), minInterval: 1, splitNumber: 4, name: unit, nameTextStyle: {color: "#9098a5", fontSize: 10, padding: [0, 5, 0, 0]},
       axisLine: {show: false}, axisTick: {show: false}, axisLabel: {color: "#7f8898", fontSize: 10},
       splitLine: {lineStyle: {color: "#e8ebf0", type: "dashed"}}},
     series: regions.map((row, index) => ({name: row.name, type: "line", smooth: false, triggerLineEvent: true, step: heightMetric ? "end" : false,
@@ -3465,6 +3501,7 @@ function updateRegionalTrendSelection(mounted, names, preset = null) {
   const legendData = mounted.regions.filter(row => mounted.selected.has(row.name)).map(row => row.name);
   for (const item of mounted.charts) {
     item.chart.setOption({legend: {data: legendData, selected: selection}});
+    item.updateYAxisScale();
     item.show();
   }
   updateRegionalTrendFilterUI(mounted);
@@ -3529,6 +3566,13 @@ function mountRegionalTrend(area, insights) {
     option.tooltip.borderColor = style.getPropertyValue("--line").trim() || "#e3e7ee";
     option.tooltip.textStyle = {color: style.getPropertyValue("--ink").trim() || "#282d38", fontFamily: option.textStyle.fontFamily};
     chart.setOption(option);
+    let zoomRange = {start: 0, end: 100};
+    const updateYAxisScale = event => {
+      zoomRange = regionalTrendZoomRange(event) || zoomRange;
+      const max = regionalTrendYAxisMax(insights, metric, mounted.selected, zoomRange.start, zoomRange.end);
+      chart.setOption({yAxis: {max}});
+    };
+    chart.on("datazoom", updateYAxisScale);
     const detail = area.querySelector(`[data-flow-detail="${metric}"]`);
     const firstSelectedRegion = () => regions.findIndex(row => mounted.selected.has(row.name));
     let currentDay, currentRegion;
@@ -3606,7 +3650,7 @@ function mountRegionalTrend(area, insights) {
       if (tooltip) tooltip.style.display = "none";
     });
     observer?.observe(plot);
-    mountedCharts.push({chart, plot, observer, onKeydown, onPointerMove, show});
+    mountedCharts.push({chart, plot, observer, onKeydown, onPointerMove, show, updateYAxisScale});
   }
   regionalTrendCharts.set(area, mounted);
   mountRegionalTrendFilters(area, insights, mounted);
