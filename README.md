@@ -53,7 +53,7 @@ Mac 默认安装原生独立窗口 DMG，并在应用自己的窗口中打开，
 
 独立窗口版使用 macOS 自带 WebKit，在“连板档案”自己的窗口中显示界面，带 Dock 图标、菜单栏及文件导入导出。双击应用启动本机服务；使用菜单“退出连板档案”时关闭本应用的服务。
 
-在 Mac 源码工作区运行 `python3 tools/build_macos_app.py arm64 --app-only` 构建应用，验收后运行 `python3 tools/build_macos_app.py arm64 --package-only` 生成 DMG。构建需要 Xcode Command Line Tools；安装包自带 Python 和业务依赖，使用者无需开发环境。产物位于 `dist/macos/`，公开 Release 的可用格式以实际发布附件为准。
+本机 `my-dev` 工作区测试安装（包含未提交源码）、旧版归档、个人数据保护和启动台旧入口处理，按[本机安装操作手册](docs/MACOS-LOCAL-INSTALL.md)逐步执行。构建应用使用 `python3 tools/build_macos_app.py arm64 --app-only`；制作可分发 DMG 使用 `--package-only`，并按手册核对安装介质。工作区预览版不代表公开 Release。
 
 ## 历史数据与个人记录
 
