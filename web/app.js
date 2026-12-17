@@ -3307,6 +3307,20 @@ function regionalTrendRegionSets(regions = []) {
   return {all, active, top};
 }
 
+function regionalTrendInitialSelection(regions, saved, current = null) {
+  const presets = regionalTrendRegionSets(regions);
+  if (Array.isArray(current)) {
+    return {preset: null, selected: new Set(presets.all.filter(name => current.includes(name)))};
+  }
+  if (current) {
+    return {preset: current, selected: new Set(presets[current] || presets.top)};
+  }
+  if (Array.isArray(saved)) {
+    return {preset: null, selected: new Set(presets.all.filter(name => saved.includes(name)))};
+  }
+  return {preset: "top", selected: new Set(presets.top)};
+}
+
 function regionalTrendFilterHTML(insights) {
   const regions = insights.regions || [];
   const sets = regionalTrendRegionSets(regions);
@@ -3344,7 +3358,7 @@ function regionalTrendOption(insights, metric = "counts", selectedNames = null) 
         const active = points.map(item => ({item, regionIndex: Number(item.seriesIndex), row: regions[Number(item.seriesIndex)] || {},
           value: Number(item.value ?? item.data) || 0})).filter(entry => entry.value > 0)
           .sort((left, right) => right.value - left.value || left.regionIndex - right.regionIndex);
-        const visible = active.slice(0, 3);
+        const visible = active.slice(0, 5);
         const lines = visible.length ? visible.map(({item, regionIndex, row, value}) => {
           const measure = heightMetric ? `${numberValue(value)} 板` : `${numberValue(value)} 只涨停`;
           const hot = (row.hot?.[index] || []).slice(0, 1);
@@ -3497,9 +3511,8 @@ function mountRegionalTrend(area, insights) {
   const mountedCharts = [];
   const regions = [...(insights.regions || [])];
   const presets = regionalTrendRegionSets(regions);
-  const saved = state.regionalTrendSelection ?? savedRegionalTrendSelection();
-  const preset = Array.isArray(saved) ? null : saved || "top";
-  const selected = new Set(preset ? presets[preset] : presets.all.filter(name => saved.includes(name)));
+  const initial = regionalTrendInitialSelection(regions, savedRegionalTrendSelection(), state.regionalTrendSelection);
+  const {preset, selected} = initial;
   const mounted = {area, insights, regions, presets, preset, selected, charts: mountedCharts};
   for (const plot of plots) {
     const metric = plot.dataset.regionalMetric === "heights" ? "heights" : "counts";

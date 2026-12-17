@@ -23,6 +23,7 @@ assert.match(trendHTML, /data-flow-preset="top"/);
 assert.match(trendHTML, /data-flow-region-search/);
 assert.match(trendHTML, /data-flow-region-choice value="上海"/);
 assert.equal(typeof context.regionalTrendOption, "function", "regional chart configuration can be tested independently");
+assert.equal(typeof context.regionalTrendInitialSelection, "function", "the initial regional chart selection is testable");
 const sampleRegions = Array.from({length: 34}, (_, index) => ({name: `地区${index + 1}`, counts: [index, index + 1],
   heights: [index % 3, index % 3 + 1], hot: [[], [{name: "机器人<概念>", category: "concept", count: 3}]]}));
 const trendOption = context.regionalTrendOption({days: ["2026-12-03", "2026-12-04"], regions: sampleRegions}, "counts");
@@ -37,6 +38,15 @@ const presetRegions = context.regionalTrendRegionSets([
 ]);
 assert.deepEqual(Array.from(presetRegions.active), ["甲", "丙", "丁", "戊", "己"], "active preset omits regions with no limit-ups");
 assert.deepEqual(Array.from(presetRegions.top), ["丙", "甲", "戊", "丁", "己"], "top five sort by 20-day limit-up total, then peak ladder height");
+const selectionRegions = [
+  {name: "甲", counts: [1, 3], heights: [1, 2]}, {name: "乙", counts: [0, 0], heights: [0, 0]},
+  {name: "丙", counts: [2, 2], heights: [2, 3]}, {name: "丁", counts: [1, 1], heights: [1, 1]},
+  {name: "戊", counts: [3, 0], heights: [3, 2]}, {name: "己", counts: [1, 0], heights: [1, 1]},
+];
+assert.deepEqual([...context.regionalTrendInitialSelection(selectionRegions, "active").selected],
+  ["丙", "甲", "戊", "丁", "己"], "a previously saved broad preset defaults to the top five on a fresh view");
+assert.deepEqual([...context.regionalTrendInitialSelection(selectionRegions, ["乙", "戊"]).selected],
+  ["乙", "戊"], "an explicit custom region selection remains available");
 const topNames = ["地区34", "地区33", "地区32", "地区31", "地区30"];
 const topOption = context.regionalTrendOption({days: ["2026-12-04"], regions: sampleRegions}, "counts", topNames);
 assert.equal(topOption.series.length, sampleRegions.length, "filtering retains full data for re-selection");
@@ -48,6 +58,12 @@ assert.ok(trendOption.dataZoom.some(item => item.type === "slider" && item.xAxis
 const countTooltip = trendOption.tooltip.formatter({seriesName: "上海", seriesIndex: 0, value: 4, dataIndex: 1, color: "#4777b8"});
 assert.match(countTooltip, /机器人&lt;概念&gt;/, "the ECharts tooltip annotates the most active THS sector safely");
 assert.match(countTooltip, /概念 · 3 只/);
+const fiveRegionTooltip = trendOption.tooltip.formatter(Array.from({length: 6}, (_, index) => ({
+  seriesName: `地区${index + 1}`, seriesIndex: index, value: 10 - index, dataIndex: 1,
+  color: "#4777b8", data: 10 - index,
+})));
+for (let index = 1; index <= 5; index++) assert.ok(fiveRegionTooltip.includes(`地区${index}`), `tooltip shows top-five entry ${index}`);
+assert.ok(!fiveRegionTooltip.includes("地区6"), "tooltip limits visible region leaders to five");
 const heightOption = context.regionalTrendOption({days: ["2026-12-03", "2026-12-04"], regions: sampleRegions}, "heights");
 assert.equal(heightOption.series.length, sampleRegions.length, "the regional ladder chart also includes every region");
 assert.deepEqual(Array.from(heightOption.series[0].data), [0, 1]);
@@ -137,6 +153,7 @@ const sortOptions = markup.match(/<select id="date-seal-sort"[^>]*>([\s\S]*?)<\/
 assert.match(sortOptions, /value="first_time">首次涨停时间/);
 assert.match(sortOptions, /value="last_time" selected>最终涨停时间/);
 const styles = fs.readFileSync(path.join(__dirname, "../web/styles.css"), "utf8");
+assert.match(styles, /\.regional-flow-chart\{[^}]*height:clamp\(270px,38vh,480px\)/, "regional chart height follows native window height within usable bounds");
 const sticky = styles.match(/#daily-ladder-results \.daily-ladder-tier-heading\s*\{([^}]+)\}/)?.[1] || "";
 assert.match(sticky, /position:\s*sticky/);
 assert.match(sticky, /align-self:\s*start/);
