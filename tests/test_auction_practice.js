@@ -63,7 +63,7 @@ const state = {tab: "date", dateDetail: "auction-practice", meta: {
   minute_dates: ["2026-12-11"],
 }};
 const selectedDate = {value: "2026-12-14"};
-const requests = [], chartLoads = [], renders = [], mountedCharts = [];
+const requests = [], chartLoads = [], renders = [], mountedCharts = [], cardOptions = [];
 const elements = new Map();
 const element = id => {
   if (id === "trade-date") return selectedDate;
@@ -85,6 +85,7 @@ const context = vm.createContext({
   },
   StockCardCharts: {
     loadAuctionRates: async (day, rows, loader, dates) => {
+      assert.ok(rows.every(row => row.date === day), "row dates must match the selected auction date");
       chartLoads.push({day, codes: rows.map(row => row.code), hasLoader: typeof loader === "function", dates});
       return rates;
     },
@@ -94,7 +95,10 @@ const context = vm.createContext({
   renderDateDetails() {renders.push("render");},
   loadingHTML: () => "loading", emptyHTML: (title, note) => `${title}: ${note}`,
   escapeHTML: value => String(value),
-  renderStockCard: (row, options) => `<li data-code="${row.code}">${options.leaderDetail}</li>`,
+  renderStockCard: (row, options) => {
+    cardOptions.push({row, options});
+    return `<li data-code="${row.code}">${options.leaderDetail}</li>`;
+  },
   numberValue: value => String(value),
 });
 vm.runInContext(appSource.slice(helperStart, helperEnd), context);
@@ -146,15 +150,22 @@ assert.match(practiceStyles, /#date-table-area \.auction-practice-tier>\.daily-l
     "fetches the previous trading day's limit-up details");
   assert.deepEqual([...chartLoads[0].codes], ["600001", "600002", "600003"],
     "auction ranking includes active and suspended limit-up rows");
+  assert.equal(chartLoads[0].day, selectedDate.value,
+    "auction rates use the currently selected query date, not the source limit-up date");
   assert.equal(state.dateAuctionPractice.previousDay, "2026-12-11");
   assert.deepEqual(state.dateAuctionPractice.auctionRates, rates);
   assert.ok(renders.length >= 2, "loading and completed states request a re-render");
+  cardOptions.length = 0;
   context.renderDateAuctionPractice();
   const rendered = element("date-table-area").innerHTML;
   assert.deepEqual([...rendered.matchAll(/data-code="(\d+)"/g)].map(match => match[1]), ["600001", "600002", "600003"],
     "rendered rows are separated by board height descending and ordered by auction change within each group");
   assert.equal(element("date-result-count-auction-practice").textContent, "3");
-  assert.equal(mountedCharts[0][1], "2026-12-11", "charts use the previous session");
+  assert.ok(cardOptions.every(({options}) => options.detailDate === "2026-12-11" && options.chartDate === selectedDate.value),
+    "cards keep D-1 as the limit-up detail date while using D for auction charts");
+  assert.equal(mountedCharts[0][1], selectedDate.value, "auction charts use the currently selected query date");
+  assert.ok(mountedCharts[0][2].every(row => row.date === selectedDate.value),
+    "chart lookup rows use the selected date even when source records are from the previous session");
   assert.equal(mountedCharts[0][6].auctionOnly, true, "practice cards mount in auction-only mode");
   console.log("Auction practice: previous session, ranking, details and auction-only chart passed.");
 })().catch(error => {

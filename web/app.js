@@ -2030,7 +2030,11 @@ function auctionPracticeSourceRows(data) {
   return [...byCode.values()];
 }
 
-function renderAuctionPracticeRows(rows, day, rates) {
+function auctionPracticeChartRows(rows, day) {
+  return (rows || []).map(row => ({...row, date: day}));
+}
+
+function renderAuctionPracticeRows(rows, day, rates, chartDay = day) {
   const sections = groupAuctionPracticeRows(rows, rates).map(({boards, stocks}) => {
     const label = boards > 0 ? auctionPracticeBoardLabel(boards) : "板数待核实";
     const cards = stocks.map(row => {
@@ -2040,7 +2044,7 @@ function renderAuctionPracticeRows(rows, day, rates) {
       const rateLabel = rate == null ? "暂无竞价数据" : `${rate > 0 ? "+" : ""}${rate.toFixed(2)}%`;
       const rateClass = rate == null ? "" : rate > 0 ? "up" : rate < 0 ? "down" : "flat";
       const detail = `<div class="auction-practice-detail"><strong>${escapeHTML(boardLabel)}</strong><span>竞价涨幅 <b class="${rateClass}">${escapeHTML(rateLabel)}</b></span></div>`;
-      return renderStockCard({...row, archived: true}, {detailDate: day, highlightLatest: false, ladder: true,
+      return renderStockCard({...row, archived: true}, {detailDate: day, chartDate: chartDay, highlightLatest: false, ladder: true,
         showLimitUpHistory: true, leaderDetail: detail});
     }).join("");
     return `<section class="daily-ladder-tier auction-practice-tier" data-board-height="${boards}" aria-label="${escapeHTML(label)}，${stocks.length}只"><header class="daily-ladder-tier-heading"><strong>${escapeHTML(label)}</strong><span>${numberValue(stocks.length)} 只 · 组内按竞价涨幅从高到低</span></header><ul class="daily-ladder-stocks">${cards}</ul></section>`;
@@ -2073,7 +2077,7 @@ async function loadDateAuctionPractice() {
     entry.data = data;
     const rows = auctionPracticeSourceRows(data);
     entry.auctionRates = typeof StockCardCharts !== "undefined"
-      ? await StockCardCharts.loadAuctionRates(previousDay, rows, requestMinuteData, state.meta?.minute_dates || [])
+      ? await StockCardCharts.loadAuctionRates(selectedDay, auctionPracticeChartRows(rows, selectedDay), requestMinuteData, state.meta?.minute_dates || [])
       : Object.create(null);
     if (!current()) return;
     entry.loaded = true;
@@ -2104,7 +2108,7 @@ function renderDateAuctionPractice() {
   else if (!previousDay) area.innerHTML = emptyHTML("没有更早的交易日", "当前日期之前没有已收录的交易日可供练习。", "calendar");
   else if (entry?.pending) area.innerHTML = loadingHTML();
   else if (entry?.error && !entry.data) area.innerHTML = emptyHTML("竞价练习数据读取失败", entry.error, "calendar");
-  else if (entry?.data && rows.length) area.innerHTML = renderAuctionPracticeRows(rows, previousDay, entry.auctionRates || {});
+  else if (entry?.data && rows.length) area.innerHTML = renderAuctionPracticeRows(rows, previousDay, entry.auctionRates || {}, selectedDay);
   else if (entry?.data) area.innerHTML = emptyHTML("上一个交易日暂无涨停记录", `${previousDay} 未返回涨停明细。`, "calendar");
   else area.innerHTML = loadingHTML();
   cover.textContent = !selectedDay ? "请选择查询日期" : !previousDay ? "没有更早的已收录交易日" : entry?.error ? `读取失败：${entry.error}`
@@ -2113,7 +2117,7 @@ function renderDateAuctionPractice() {
   cover.classList.toggle("warning", Boolean(entry?.error));
   updateIndustryNavigation();
   if (entry?.data && rows.length && typeof StockCardCharts !== "undefined") {
-    StockCardCharts.mount(area, previousDay, rows, requestMinuteData, state.meta?.minute_dates || [], null, {auctionOnly: true});
+    StockCardCharts.mount(area, selectedDay, auctionPracticeChartRows(rows, selectedDay), requestMinuteData, state.meta?.minute_dates || [], null, {auctionOnly: true});
     void loadDailyLadderIndustries(area);
   } else if (typeof StockCardCharts !== "undefined") {
     StockCardCharts.mount(area, "", [], requestMinuteData, []);
@@ -2714,7 +2718,7 @@ function renderFirstBoardCohorts(row) {
   return badges ? `<div class="daily-first-board-cohorts" aria-label="近期同批首板">${badges}</div>` : "";
 }
 
-function renderStockCard(row, {highlightLatest = true, detailDate = "", leaderRank = null, closingRate = "", showFirstTime = true, showFinalTime = false, leaderDetail = "", ladder = false, showLimitUpHistory = false, pinyinGroups = []} = {}) {
+function renderStockCard(row, {highlightLatest = true, detailDate = "", chartDate = detailDate, leaderRank = null, closingRate = "", showFirstTime = true, showFinalTime = false, leaderDetail = "", ladder = false, showLimitUpHistory = false, pinyinGroups = []} = {}) {
   const location = regionLabel(row);
   const tags = stockTags(row).map(tag => detailDate ? [...tagAncestors(tag).reverse(), tag].join(" / ") : tag);
   const marketCaps = stockCardMarketCapsHTML(row);
@@ -2747,7 +2751,7 @@ function renderStockCard(row, {highlightLatest = true, detailDate = "", leaderRa
     : `<div class="stock-tags">${tagsHTML}${editTags}</div>`;
   const history = (ladder || showLimitUpHistory) && row.limit_up_history;
   const historyHTML = history ? `<div class="daily-ladder-history-stat" title="${history.complete ? "2025-12-01 至所选交易日" : "档案未覆盖完整统计区间，按已收录记录统计"}"><span class="daily-ladder-history-period">2025.12 起${history.complete ? "" : " · 已收录"}</span><span>涨停 <b>${numberValue(history.count)}</b> 次</span><span>最高 <b>${numberValue(history.max_boards)}</b> 连板</span></div>` : "";
-  return `<li class="industry-stock ${marker ? "latest-limit-up" : ""}${blacklisted ? " blacklisted-stock" : ""}${leaderRank !== null ? " date-leader-stock" : ""}${ladder ? " daily-ladder-stock" : ""}"${ladder ? ` data-ladder-cohorts="${escapeHTML(JSON.stringify((row.first_board_cohorts || []).map(cohort => cohort.date)))}" data-ladder-tags="${escapeHTML(JSON.stringify(dailyLadderTags(row)))}" data-ladder-region="${escapeHTML(row.registered_province ? location : "")}" data-ladder-initials="${escapeHTML(initials)}"` : ""} data-card-code="${escapeHTML(row.code)}"${canHighlight ? " data-highlight-latest" : ""}${detailDate ? ` data-card-date="${escapeHTML(detailDate)}"` : ""}><div class="industry-stock-top">${leaderRank !== null ? `<span class="date-leader-rank">${leaderRank}</span>` : ""}${stockName}${detailDate || !archiveEntry ? "" : renderShareholderIcon(row)}${row.has_convertible_bond === true ? '<span class="stock-blacklist-badge stock-bond-badge" aria-label="可转债正股" title="可转债正股">债</span>' : ""}${blacklisted ? '<span class="stock-blacklist-badge">黑名单</span>' : ""}${timeHTML}</div>${marker}<div class="industry-stock-meta"><span class="row-stock-code">${escapeHTML(row.code)}</span><span class="stock-initials" title="股票名称首字母：${escapeHTML(initials || "暂未获取")}">${ladder && initials ? [...initials].map(letter => dailyLadderAttribute("pinyin", letter, "ladder-initial")).join("") : escapeHTML(initials || "—")}</span>${marketCaps}${ladder && row.registered_province ? dailyLadderAttribute("region", location, "stock-location") : ""}</div>${historyHTML}${ladder ? renderFirstBoardCohorts(row) : ""}${leaderDetail ? `<div class="date-leader-detail">${leaderDetail}</div>` : ""}${sealBadge}${row.suspended ? renderSuspensionNote(row) : ""}${tagSection}${archiveEntry ? `<div class="stock-note-row" data-note-code="${escapeHTML(row.code)}">${note}</div>` : ""}</li>`;
+  return `<li class="industry-stock ${marker ? "latest-limit-up" : ""}${blacklisted ? " blacklisted-stock" : ""}${leaderRank !== null ? " date-leader-stock" : ""}${ladder ? " daily-ladder-stock" : ""}"${ladder ? ` data-ladder-cohorts="${escapeHTML(JSON.stringify((row.first_board_cohorts || []).map(cohort => cohort.date)))}" data-ladder-tags="${escapeHTML(JSON.stringify(dailyLadderTags(row)))}" data-ladder-region="${escapeHTML(row.registered_province ? location : "")}" data-ladder-initials="${escapeHTML(initials)}"` : ""} data-card-code="${escapeHTML(row.code)}"${canHighlight ? " data-highlight-latest" : ""}${chartDate ? ` data-card-date="${escapeHTML(chartDate)}"` : ""}><div class="industry-stock-top">${leaderRank !== null ? `<span class="date-leader-rank">${leaderRank}</span>` : ""}${stockName}${detailDate || !archiveEntry ? "" : renderShareholderIcon(row)}${row.has_convertible_bond === true ? '<span class="stock-blacklist-badge stock-bond-badge" aria-label="可转债正股" title="可转债正股">债</span>' : ""}${blacklisted ? '<span class="stock-blacklist-badge">黑名单</span>' : ""}${timeHTML}</div>${marker}<div class="industry-stock-meta"><span class="row-stock-code">${escapeHTML(row.code)}</span><span class="stock-initials" title="股票名称首字母：${escapeHTML(initials || "暂未获取")}">${ladder && initials ? [...initials].map(letter => dailyLadderAttribute("pinyin", letter, "ladder-initial")).join("") : escapeHTML(initials || "—")}</span>${marketCaps}${ladder && row.registered_province ? dailyLadderAttribute("region", location, "stock-location") : ""}</div>${historyHTML}${ladder ? renderFirstBoardCohorts(row) : ""}${leaderDetail ? `<div class="date-leader-detail">${leaderDetail}</div>` : ""}${sealBadge}${row.suspended ? renderSuspensionNote(row) : ""}${tagSection}${archiveEntry ? `<div class="stock-note-row" data-note-code="${escapeHTML(row.code)}">${note}</div>` : ""}</li>`;
 }
 
 function renderSuspensionNote(row) {
