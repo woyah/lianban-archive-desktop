@@ -62,6 +62,18 @@ class AuctionHistoryTests(unittest.TestCase):
         self.assertEqual(result["points"],[])
         self.assertNotIn("raw_path",result)
 
+    def test_practice_match_can_use_previous_list_close_without_same_day_minutes(self):
+        evidence = {"points": [{"time": "09:25", "price": 8.01, "volume": 12000, "amount": 96120}],
+                    "raw": b"validated dated trade"}
+        with patch("intraday._cached", return_value=({}, {})), \
+                patch("tdx_minutes.auction_history", return_value=evidence) as collect:
+            result = self.history.collect_historical_match(
+                self.path, "2026-12-04", "002298", {"status": "unchecked", "points": []},
+                reference_close=7.9)
+        self.assertEqual(collect.call_args.args, ("sz002298", "2026-12-04", 7.9))
+        self.assertEqual(result["status"], "matched_only")
+        self.assertEqual(intraday.auction_view(self.path, "2026-12-04", "002298")["points"], evidence["points"])
+
     def test_collect_upgrades_legacy_cache_without_touching_match_or_personal_data(self):
         with closing(intraday.connect(intraday.store_path(self.path))) as conn,conn:
             conn.execute("INSERT INTO auctions VALUES (?,?,?,?,?,?,?,?)",("2026-12-04","002298","match_only",json.dumps([{"time":"09:25","price":7.94,"volume":241900,"amount":1920686}]),"old","sina","2026-12-04T15:00:00+08:00","private/raw.json"))

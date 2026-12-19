@@ -277,7 +277,8 @@ def read_api(server, path):
         return intraday_comparison.view(server.db_path, valid_day(arg("date")), include_live=editable)
     if parsed.path == "/api/intraday/stock":
         return intraday.stock_view(server.db_path, valid_day(arg("date")), arg("code"), include_live=editable,
-                                   cached_match=arg("cached_match") == "1")
+                                   cached_match=arg("cached_match") == "1",
+                                   auction_only=arg("auction_only") == "1")
     if parsed.path == "/api/seven-boards":
         return seven_boards.view(server.db_path, exclude_st=arg("exclude_st", "1") != "0",
                                  exclude_gem=arg("exclude_gem", "1") != "0",

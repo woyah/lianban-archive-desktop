@@ -236,17 +236,24 @@ def collect_historical_series(archive_path, day, code, previous):
     return view(archive_path, day, code)
 
 
-def collect_historical_match(archive_path, day, code, previous):
+def collect_historical_match(archive_path, day, code, previous, *, reference_close=None):
     import intraday
     source = "通达信历史成交（09:25 撮合）"
     raw_path = ""
     try:
         sessions, _ = intraday._cached(archive_path, day=day, code=code, detail=True)
         session = sessions.get((day, code))
-        if not session:
+        if session:
+            previous_close = session["previous_close"]
+        elif reference_close is not None:
+            # Auction-practice pairs the selected day with the previous
+            # archived day's list. Its closing price is the dated reference
+            # needed to validate the 09:25 trade when no minute session exists.
+            previous_close = intraday.number(reference_close, positive=True)
+        else:
             raise ValueError("请先取得该日分时以核验昨收")
         symbol = ("sh" if code.startswith("6") else "bj" if code.startswith(("4", "8", "92")) else "sz") + code
-        evidence = tdx_minutes.auction_history(symbol, day, session["previous_close"])
+        evidence = tdx_minutes.auction_history(symbol, day, previous_close)
         matches = evidence["points"]
         if not matches:
             raise ValueError("所选日历史成交未包含 09:25 撮合记录")

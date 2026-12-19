@@ -5965,7 +5965,7 @@ async function requestMinuteData(day, code, channel, current = () => true,
   }
   const matchedDetail = state.minuteMatchDetails?.get(code);
   if (matchedDetail?.date === day) return matchedDetail;
-  const matchContext = auctionOnly ? "&cached_match=1" : "";
+  const matchContext = auctionOnly ? "&auction_only=1" : "";
   let data = await request(`/api/intraday/stock?date=${encodeURIComponent(day)}&code=${encodeURIComponent(code)}${matchContext}`, channel);
   if (!current()) return null;
   if (allowCollection && (data?.needs_collection || data?.needs_refresh) && state.meta?.capabilities?.edit_tags === true) {

@@ -399,7 +399,7 @@ def overview(archive_path, day=None, *, include_live=False):
             "pool_status": "provisional" if snapshot else pool["status"] if pool else "missing", "pool_source": snapshot["source"] if snapshot else pool["source"] if pool else None}
 
 
-def stock_view(archive_path, day, code, *, include_live=False, cached_match=False):
+def stock_view(archive_path, day, code, *, include_live=False, cached_match=False, auction_only=False):
     validate_day(day)
     if not isinstance(code, str) or not re.fullmatch(r"[0-9]{6}", code):
         raise ValueError("请输入六位股票代码")
@@ -414,18 +414,30 @@ def stock_view(archive_path, day, code, *, include_live=False, cached_match=Fals
                     if context:
                         member = json.loads(context[0])
     with closing(db.connect(archive_path)) as conn:
-        if day not in trading_dates(conn, include_live=include_live):
+        dates = trading_dates(conn, include_live=include_live)
+        if day not in dates:
             raise ValueError("该日期不在项目已知交易日历中，请选择交易日")
-        row = conn.execute("SELECT date,code,name,boards,close,pct_change,first_time,last_time,industry FROM events WHERE date=? AND code=?", (day, code)).fetchone()
+        row = None
+        if auction_only:
+            # Auction-practice cards pair the selected session's auction with
+            # the previous archived session's limit-up list. Resolve identity
+            # from that list even when this stock has no minute session today.
+            previous_day = next((value for value in dates if value < day), None)
+            if previous_day:
+                row = conn.execute(
+                    "SELECT date,code,name,boards,close,pct_change,first_time,last_time,industry "
+                    "FROM events WHERE date=? AND code=?", (previous_day, code)).fetchone()
         snapshot = live_pool.snapshot(conn, day) if include_live else None
-        if snapshot:
+        if row is None:
+            row = conn.execute("SELECT date,code,name,boards,close,pct_change,first_time,last_time,industry FROM events WHERE date=? AND code=?", (day, code)).fetchone()
+        if snapshot and not auction_only:
             row = next((dict(r) for r in snapshot["records"] if r["code"] == code), None)
         if row is None:
             if member:
                 row = {"date": day, "boards": member.get("boards", 0), "industry": None, **{k: member[k] for k in ("code", "name", "market")}}
         if row is not None:
             row = dict(row)
-            if not cached_match and db.is_st_name(row["name"]):
+            if not cached_match and not auction_only and db.is_st_name(row["name"]):
                 raise ValueError("分时数据已剔除 ST、*ST 股票")
             db.enrich_industries(conn, [row])
             row["initials"] = db.stock_initials(row["name"])
@@ -443,7 +455,10 @@ def stock_view(archive_path, day, code, *, include_live=False, cached_match=Fals
     if cached:
         result.update(status=cached["status"], points=json.loads(cached["points_json"]), note=cached["note"],
                       previous_close=cached["previous_close"], source=cached["source"], fetched_at=cached["fetched_at"])
-    result["reference_basis"] = "当日收盘价和涨幅推算"
+    elif auction_only and row.get("close") is not None:
+        result["previous_close"] = row["close"]
+    result["reference_basis"] = ("前一交易日收盘价" if auction_only and not cached and row.get("close") is not None
+                                  else "当日收盘价和涨幅推算")
     if cached:
         path = store_path(archive_path)
         with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as conn:
@@ -458,9 +473,9 @@ def stock_view(archive_path, day, code, *, include_live=False, cached_match=Fals
     import auction_one_price
     result["auction"]["history"] = auction_history.view(archive_path, day, code)
     result["auction"]["unmatched"] = auction_one_price.unmatched_snapshot(result["auction"]["history"], day, code)
-    result["needs_collection"] = not cached_match and (result["status"] != "ok" or result["auction"]["status"] == "unchecked" or result["auction"]["history"]["needs_collection"])
+    result["needs_collection"] = not (cached_match or auction_only) and (result["status"] != "ok" or result["auction"]["status"] == "unchecked" or result["auction"]["history"]["needs_collection"])
     result["refresh_error"] = errors.get((day, code))
-    result["needs_refresh"] = not cached_match and include_live and live_pool.minute_refresh_due(day, result.get("refresh_checked_at"))
+    result["needs_refresh"] = not (cached_match or auction_only) and include_live and live_pool.minute_refresh_due(day, result.get("refresh_checked_at"))
     result["provisional"] = bool(snapshot)
     if include_live and day == datetime.now(db.TZ).date().isoformat() and live_pool.polling_time() and result["points"]:
         result["note"] = f"盘中分钟数据，当前已缓存 {len(result['points'])} 个交易分钟；尚未收盘。"

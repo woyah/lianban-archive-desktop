@@ -26,6 +26,16 @@ class HistoryCacheTests(unittest.TestCase):
         self.assertEqual([row['code'] for row in cache.events(self.path, '2025-12-01', '2026-12-07')],
                          ['000001', '300001', '688001'])
 
+    def test_auction_practice_pairs_query_day_with_previous_archived_limit_up_list(self):
+        with closing(db.connect(self.path)) as conn:
+            db.save_day(conn, '2025-12-02', [dict(date='2025-12-02', code='600002', name='次日事件',
+                         boards=1, close=12, pct_change=10)], 'test')
+        rows = cache.auction_practice_pairs(self.path, '2025-12-02', '2025-12-02')
+        self.assertEqual([(row['date'], row['list_date'], row['code'], row['name'], row['reference_close'])
+                          for row in rows], [('2025-12-02', '2025-12-01', '300001', '创业样本', 11),
+                                             ('2025-12-02', '2025-12-01', '688001', '科创样本', 11)])
+        self.assertNotIn('000001', {row['code'] for row in rows}, 'ST stocks are excluded from backfill pairs')
+
     def test_broken_resume_rechecks_cache_and_only_supplements_missing_minutes(self):
         day = '2025-12-01'
         directory = self.directory / 'history-cache' / f'{day}_{day}'

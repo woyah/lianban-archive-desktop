@@ -7,6 +7,14 @@ python tools/cache_history.py --db "/绝对路径/archive.sqlite3" --start 2025-
 python tools/cache_history_details.py --db "/绝对路径/archive.sqlite3" --start 2025-12-01 --end 2026-12-07
 ```
 
+竞价练习按两个交易日配对：查询日 `D` 使用前一交易日的涨停名单，竞价数据取 `D`。只补这类配对时使用 `--auction-practice-pairs`；该模式默认只运行竞价过程与 09:25 撮合，不采集分钟分时，并按名单日的收盘价核验撮合昨收。模式会排除简称以 `ST` 或 `*ST` 开头的股票，报告和快照写入独立的 `history-cache/auction-practice_起始日_结束日/` 目录，不覆盖同日期范围的普通历史缓存。
+
+```sh
+python tools/cache_history.py --db "/绝对路径/archive.sqlite3" --start 2025-12-01 --end 2026-12-11 --auction-practice-pairs --workers 4
+```
+
+`--code 600179` 可只补指定股票，便于针对一张空卡排查。范围只覆盖本地 `days.status='ok'` 的查询日及其前一条成功归档的交易日名单；缺少每日涨停名单时不会猜测名单。接口或来源未保存的竞价仍报告为缺失，不生成虚构数据。
+
 数据写入指定档案同目录的 `intraday.sqlite3`、保留型估值查询缓存及 `intraday_raw`。运行前通过 SQLite backup 保存一致性快照；再次运行跳过已成功的数据，重试缺失项，不覆盖成功数据为失败结果。两个工具的请求分别由已有适配器限速或按批次间隔执行。不要同时为同一档案重复启动同一个采集阶段。
 
 `--phases minutes`、`--phases process`、`--phases match` 可单独续跑；实际撮合需要先有同日分时的昨收证据。`--report-only` 只重新汇总。报告写入数据目录下 `history-cache/起始日_结束日/`：

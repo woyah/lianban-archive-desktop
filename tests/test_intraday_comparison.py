@@ -58,6 +58,33 @@ class IntradayComparisonTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "匹配分时已不可用"):
             app.read_api(server, f"/api/intraday/stock?date={day}&code=600003&cached_match=1")
 
+    def test_auction_practice_reads_dated_auction_without_a_minute_session(self):
+        with closing(db.connect(self.path)) as conn:
+            db.save_day(conn, "2026-11-11", [event(name="查询日新简称")], "test")
+        process = {"date": "2026-11-11", "code": "600001", "status": "full_fields",
+                   "precision": "indicative_ticks", "points": [
+                       {"time": "09:20:00", "price": 10.2, "kind": "indicative"},
+                       {"time": "09:25:00", "price": 10.5, "kind": "indicative"}],
+                   "historical_match_checked": True, "historical_series_checked": True}
+        with closing(intraday.connect(intraday.store_path(self.path))) as conn, conn:
+            conn.execute("CREATE TABLE auction_history (date TEXT,code TEXT,payload_json TEXT,checked_at TEXT,raw_path TEXT,error TEXT,PRIMARY KEY(date,code))")
+            conn.execute("INSERT INTO auction_history VALUES (?,?,?,?,?,?)",
+                         ("2026-11-11", "600001", json.dumps(process), db.now_iso(), "", ""))
+            conn.execute("INSERT INTO auctions VALUES (?,?,?,?,?,?,?,?)",
+                         ("2026-11-11", "600001", "match_only", json.dumps([{"time": "09:25", "price": 10.5, "volume": 100}]), "", "test", db.now_iso(), ""))
+        server = SimpleNamespace(db_path=self.path, read_only=True)
+        detail = app.read_api(server, "/api/intraday/stock?date=2026-11-11&code=600001&auction_only=1")
+        self.assertEqual(detail["stock"]["name"], "真实测试", "stock identity comes from the prior-day practice list")
+        self.assertEqual(detail["date"], "2026-11-11")
+        self.assertEqual(detail["points"], [])
+        self.assertEqual(detail["previous_close"], 11)
+        self.assertEqual(detail["reference_basis"], "前一交易日收盘价")
+        self.assertEqual(detail["auction"]["points"][0]["price"], 10.5)
+        self.assertEqual(detail["auction"]["history"]["points"], process["points"])
+        self.assertFalse(detail["needs_collection"])
+        with self.assertRaisesRegex(ValueError, "匹配分时已不可用"):
+            app.read_api(server, "/api/intraday/stock?date=2026-11-11&code=600001&cached_match=1")
+
     def test_read_is_offline_and_does_not_create_a_cache(self):
         with patch("requests.get", side_effect=AssertionError("read must stay offline")):
             result = app.read_api(SimpleNamespace(db_path=self.path, read_only=True), "/api/intraday/comparison?date=2026-11-11")
