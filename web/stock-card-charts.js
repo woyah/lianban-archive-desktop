@@ -358,7 +358,8 @@
 
   async function loadAuctionRates(day, rows, load, dates = []) {
     selectDate(day, load, dates);
-    return auctionRates(day, rows, (code, date) => loader.get(code, false, date, {allowCollection: false}));
+    return auctionRates(day, rows, (code, date) => loader.get(code, false, date,
+      {allowCollection: false, auctionOnly: true}));
   }
 
   async function show(node, retry = false) {
@@ -373,7 +374,8 @@
     const options = chartOptions.get(node) || {};
     if (!node.querySelector("svg")) node.innerHTML = `${heading(row, day, options.auctionOnly)}<span class="card-chart-empty">正在读取${options.auctionOnly ? "竞价" : "竞价与分时"}…</span>`;
     try {
-      const data = await loader.get(code, retry, day, options.auctionOnly ? {allowCollection: false} : {});
+      const data = await loader.get(code, retry, day, options.auctionOnly
+        ? {allowCollection: false, auctionOnly: true} : {});
       if (!current()) return;
       if (!data) throw new Error("读取已中断，请重试");
       loaded.set(node, {data});

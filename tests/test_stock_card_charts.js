@@ -199,6 +199,9 @@ assert.equal(pathCommands(preview, 'average'), 'MMLLL');
   context.state.meta.capabilities.edit_tags = false;
   await context.requestMinuteData('2026-12-04', '002682', 'card', () => true, {force: true});
   assert.equal(network[1].url, '/api/intraday/stock?date=2026-12-04&code=002682', 'read-only clients never POST on manual refresh');
+  await context.requestMinuteData('2026-12-04', '002682', 'card-auction', () => true, {auctionOnly: true});
+  assert.equal(network[2].url, '/api/intraday/stock?date=2026-12-04&code=002682&cached_match=1',
+    'auction-only cards read the cached stock context so D-1 listings can use D data');
 
   const chartLoads = [];
   let observer;

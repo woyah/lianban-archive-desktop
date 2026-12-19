@@ -5957,13 +5957,15 @@ function excludeMinuteStock(code, hide = false) {
   return sectors;
 }
 
-async function requestMinuteData(day, code, channel, current = () => true, {force = false, allowCollection = true} = {}) {
+async function requestMinuteData(day, code, channel, current = () => true,
+  {force = false, allowCollection = true, auctionOnly = false} = {}) {
   if (force && allowCollection && state.meta?.capabilities?.edit_tags === true) {
     return request("/api/intraday/collect", channel, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({date: day, code, force: true})});
   }
   const matchedDetail = state.minuteMatchDetails?.get(code);
   if (matchedDetail?.date === day) return matchedDetail;
-  let data = await request(`/api/intraday/stock?date=${encodeURIComponent(day)}&code=${encodeURIComponent(code)}`, channel);
+  const matchContext = auctionOnly ? "&cached_match=1" : "";
+  let data = await request(`/api/intraday/stock?date=${encodeURIComponent(day)}&code=${encodeURIComponent(code)}${matchContext}`, channel);
   if (!current()) return null;
   if (allowCollection && (data?.needs_collection || data?.needs_refresh) && state.meta?.capabilities?.edit_tags === true) {
     data = await request("/api/intraday/collect", channel, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({date: day, code})});
