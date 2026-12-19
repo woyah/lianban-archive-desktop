@@ -2049,7 +2049,8 @@ function renderAuctionPracticeRows(rows, day, rates, chartDay = day) {
     }).join("");
     return `<section class="daily-ladder-tier auction-practice-tier" data-board-height="${boards}" aria-label="${escapeHTML(label)}，${stocks.length}只"><header class="daily-ladder-tier-heading"><strong>${escapeHTML(label)}</strong><span>${numberValue(stocks.length)} 只 · 组内按竞价涨幅从高到低</span></header><ul class="daily-ladder-stocks">${cards}</ul></section>`;
   }).join("");
-  return `<div class="daily-ladder"><div class="daily-ladder-summary"><span>${escapeHTML(day)} · 上一交易日涨停明细 · <strong>${numberValue(rows.length)}</strong> 只 · 按连板数分组</span><span>各组内按竞价涨幅降序；无数据排在组末</span></div>${sections}</div>`;
+  const auctionSummary = chartDay && chartDay !== day ? ` · ${escapeHTML(chartDay)} · 竞价数据` : "";
+  return `<div class="daily-ladder"><div class="daily-ladder-summary"><span>${escapeHTML(day)} · 上一交易日涨停明细${auctionSummary} · <strong>${numberValue(rows.length)}</strong> 只 · 按连板数分组</span><span>各组内按竞价涨幅降序；无数据排在组末</span></div>${sections}</div>`;
 }
 
 async function loadDateAuctionPractice() {
@@ -2077,7 +2078,7 @@ async function loadDateAuctionPractice() {
     entry.data = data;
     const rows = auctionPracticeSourceRows(data);
     entry.auctionRates = typeof StockCardCharts !== "undefined"
-      ? await StockCardCharts.loadAuctionRates(previousDay, auctionPracticeChartRows(rows, previousDay), requestMinuteData, state.meta?.minute_dates || [])
+      ? await StockCardCharts.loadAuctionRates(selectedDay, auctionPracticeChartRows(rows, selectedDay), requestMinuteData, state.meta?.minute_dates || [])
       : Object.create(null);
     if (!current()) return;
     entry.loaded = true;
@@ -2104,20 +2105,20 @@ function renderDateAuctionPractice() {
   const rows = entry?.data ? auctionPracticeSourceRows(entry.data) : [];
   $("date-result-count-auction-practice").textContent = entry?.data ? String(rows.length) : "—";
   area.setAttribute("aria-busy", String(Boolean(entry?.pending)));
-  if (!selectedDay) area.innerHTML = emptyHTML("请选择查询日期", "选择一个交易日后，这里会展示它的上一个交易日。", "calendar");
+  if (!selectedDay) area.innerHTML = emptyHTML("请选择查询日期", "选择一个交易日后，这里会展示上一交易日的涨停股及查询日的竞价数据。", "calendar");
   else if (!previousDay) area.innerHTML = emptyHTML("没有更早的交易日", "当前日期之前没有已收录的交易日可供练习。", "calendar");
   else if (entry?.pending) area.innerHTML = loadingHTML();
   else if (entry?.error && !entry.data) area.innerHTML = emptyHTML("竞价练习数据读取失败", entry.error, "calendar");
-  else if (entry?.data && rows.length) area.innerHTML = renderAuctionPracticeRows(rows, previousDay, entry.auctionRates || {}, previousDay);
+  else if (entry?.data && rows.length) area.innerHTML = renderAuctionPracticeRows(rows, previousDay, entry.auctionRates || {}, selectedDay);
   else if (entry?.data) area.innerHTML = emptyHTML("上一个交易日暂无涨停记录", `${previousDay} 未返回涨停明细。`, "calendar");
   else area.innerHTML = loadingHTML();
   cover.textContent = !selectedDay ? "请选择查询日期" : !previousDay ? "没有更早的已收录交易日" : entry?.error ? `读取失败：${entry.error}`
-    : entry?.pending ? `正在读取 ${previousDay} 涨停明细及竞价数据…` : `${previousDay} · 连板信息与涨停明细 · 竞价涨幅降序`;
+    : entry?.pending ? `正在读取 ${previousDay} 涨停明细及 ${selectedDay} 竞价数据…` : `${previousDay} · 涨停明细 · ${selectedDay} · 竞价数据 · 竞价涨幅降序`;
   cover.title = "竞价涨幅按 09:25 正式撮合价计算；缺少撮合价时取最后一笔有效虚拟竞价快照。无竞价记录时标记为暂无数据并排在末尾。";
   cover.classList.toggle("warning", Boolean(entry?.error));
   updateIndustryNavigation();
   if (entry?.data && rows.length && typeof StockCardCharts !== "undefined") {
-    StockCardCharts.mount(area, previousDay, auctionPracticeChartRows(rows, previousDay), requestMinuteData, state.meta?.minute_dates || [], null, {auctionOnly: true});
+    StockCardCharts.mount(area, selectedDay, auctionPracticeChartRows(rows, selectedDay), requestMinuteData, state.meta?.minute_dates || [], null, {auctionOnly: true});
     void loadDailyLadderIndustries(area);
   } else if (typeof StockCardCharts !== "undefined") {
     StockCardCharts.mount(area, "", [], requestMinuteData, []);

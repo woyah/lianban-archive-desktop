@@ -80,7 +80,7 @@ const context = vm.createContext({
   getDateQuery: () => new URLSearchParams({date: selectedDate.value, exclude_st: "0", exclude_gem: "0"}),
   requestDateWithNotes: async (url, channel, options) => {
     requests.push({url, channel, options});
-    return {date: "2025-12-26", rows: [{code: "600001", boards: 2}, {code: "600002", boards: 1}],
+    return {date: "2025-12-26", rows: [{code: "600001", date: "2025-12-26", boards: 2}, {code: "600002", date: "2025-12-26", boards: 1}],
       suspended_rows: [{code: "600003", suspended: true}, {code: "600001", suspended: true, boards: 1}]};
   },
   StockCardCharts: {
@@ -115,13 +115,16 @@ assert.deepEqual([...ordered.map(row => row.code)], ["600002", "600001", "600003
 const cards = context.renderAuctionPracticeRows([
   {code: "600001", boards: 2}, {code: "600002", boards: 1}, {code: "600003", boards: 4},
   {code: "600004", boards: 1}, {code: "600005", boards: 0},
-], "2025-12-26", {...rates, "600004": 9.2, "600005": 6.4});
+], "2025-12-26", {...rates, "600004": 9.2, "600005": 6.4}, "2025-12-29");
 assert.deepEqual([...cards.matchAll(/data-code="(\d+)"/g)].map(match => match[1]), ["600003", "600001", "600004", "600002", "600005"],
   "practice cards are grouped by board height descending and ranked by auction rate within each group");
 assert.match(cards, /aria-label="四板，1只"[\s\S]*aria-label="二板，1只"[\s\S]*aria-label="首板，2只"[\s\S]*aria-label="板数待核实，1只"/,
   "practice renders distinct first-board, second-board and unverified-board sections");
 assert.match(cards, /二板/);
 assert.match(cards, /竞价涨幅/);
+assert.match(cards, /2025-12-26 · 上一交易日涨停明细/);
+assert.match(cards, /2025-12-29 · 竞价数据/,
+  "practice summary distinguishes the source list date from the auction date");
 const practiceStyles = fs.readFileSync(path.join(__dirname, "../web/styles.css"), "utf8");
 assert.match(practiceStyles, /#date-table-area \.auction-practice-tier>\.daily-ladder-tier-heading\{position:sticky;align-self:start;top:calc\(var\(--query-sticky-bottom,0px\) \+ var\(--date-heading-height,0px\)\)\}/,
   "every practice tier keeps its own full-height left label instead of sticking over the others");
@@ -140,9 +143,10 @@ assert.match(practiceStyles, /#date-table-area \.auction-practice-tier>\.daily-l
     encodeURIComponent,
   });
   vm.runInContext(appSource.slice(appSource.indexOf("async function requestMinuteData"), appSource.indexOf("async function refreshMinuteBrokenPool")), minuteContext);
-  await minuteContext.requestMinuteData("2025-12-26", "600001", "practice", () => true, {force: true, allowCollection: false});
+  await minuteContext.requestMinuteData("2025-12-29", "600001", "practice", () => true, {force: true, allowCollection: false});
   assert.equal(minuteRequests.length, 1, "practice ranking does not start a collection request for missing cache rows");
   assert.match(minuteRequests[0].url, /^\/api\/intraday\/stock\?/);
+  assert.equal(new URL(minuteRequests[0].url, "http://local").searchParams.get("date"), "2025-12-29");
 
   await context.loadDateAuctionPractice();
   assert.equal(requests.length, 1);
@@ -150,8 +154,8 @@ assert.match(practiceStyles, /#date-table-area \.auction-practice-tier>\.daily-l
     "fetches the previous trading day's limit-up details");
   assert.deepEqual([...chartLoads[0].codes], ["600001", "600002", "600003"],
     "auction ranking includes active and suspended limit-up rows");
-  assert.equal(chartLoads[0].day, "2025-12-26",
-    "a query for 2025-12-29 reads auction rates from the previous trading date, 2025-12-26");
+  assert.equal(chartLoads[0].day, "2025-12-29",
+    "a query for 2025-12-29 ranks the previous session's stocks by the selected date's auction rates");
   assert.equal(state.dateAuctionPractice.selectedDay, selectedDate.value, "request state remains keyed by the selected query date");
   assert.equal(state.dateAuctionPractice.previousDay, "2025-12-26");
   assert.deepEqual(state.dateAuctionPractice.auctionRates, rates);
@@ -162,12 +166,20 @@ assert.match(practiceStyles, /#date-table-area \.auction-practice-tier>\.daily-l
   assert.deepEqual([...rendered.matchAll(/data-code="(\d+)"/g)].map(match => match[1]), ["600001", "600002", "600003"],
     "rendered rows are separated by board height descending and ordered by auction change within each group");
   assert.equal(element("date-result-count-auction-practice").textContent, "3");
-  assert.ok(cardOptions.every(({options}) => options.detailDate === "2025-12-26" && options.chartDate === "2025-12-26"),
-    "cards use the previous trading date for both limit-up details and auction charts");
-  assert.equal(mountedCharts[0][1], "2025-12-26", "auction charts use the previous trading date");
-  assert.ok(mountedCharts[0][2].every(row => row.date === "2025-12-26"),
-    "chart lookup rows use the same previous trading date as their source records");
+  assert.equal(cardOptions.length, 3);
+  assert.ok(cardOptions.every(({options}) => options.detailDate === "2025-12-26" && options.chartDate === "2025-12-29"),
+    "cards keep the previous trading date for details and the selected query date for auction charts");
+  assert.equal(mountedCharts[0][1], "2025-12-29", "auction charts use the selected query date");
+  assert.ok(mountedCharts[0][2].every(row => row.date === "2025-12-29"),
+    "chart lookup rows override source record dates with the selected query date");
   assert.equal(mountedCharts[0][6].auctionOnly, true, "practice cards mount in auction-only mode");
+  assert.match(element("date-coverage-note").textContent, /2025-12-26.*涨停明细.*2025-12-29.*竞价数据/,
+    "coverage note shows both dates rather than labeling the auction as the previous session");
+  state.dateAuctionPractice.pending = true;
+  context.renderDateAuctionPractice();
+  assert.match(element("date-coverage-note").textContent, /2025-12-26.*涨停明细.*2025-12-29.*竞价数据/,
+    "loading note also distinguishes the two dates");
+  state.dateAuctionPractice.pending = false;
 
   const realCardContext = vm.createContext({URLSearchParams, state});
   vm.runInContext(appSource.slice(appSource.indexOf("function escapeHTML"), appSource.indexOf("function debounce")), realCardContext);
@@ -177,14 +189,14 @@ assert.match(practiceStyles, /#date-table-area \.auction-practice-tier>\.daily-l
   context.renderDateAuctionPractice();
   const realRendered = element("date-table-area").innerHTML;
   assert.deepEqual([...realRendered.matchAll(/data-card-date="([^"]+)"/g)].map(match => match[1]),
-    ["2025-12-26", "2025-12-26", "2025-12-26"],
-    "real practice card markup carries the previous trading date for every auction chart");
+    ["2025-12-29", "2025-12-29", "2025-12-29"],
+    "real practice card markup carries the selected query date for every auction chart");
   const detailLinks = [...realRendered.matchAll(/data-stock-detail-link href="([^"]+)"/g)]
     .map(match => new URL(match[1].replaceAll("&amp;", "&"), "http://local"));
   assert.equal(detailLinks.length, 3, "every real practice card has a stock detail link");
   assert.ok(detailLinks.every(url => url.searchParams.get("date") === "2025-12-26"),
     "real stockDetailHref links open details for the previous trading date");
-  console.log("Auction practice: previous session, ranking, details and auction-only chart passed.");
+  console.log("Auction practice: previous-session list and details, query-date ranking and auction-only chart passed.");
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;
