@@ -2077,7 +2077,7 @@ async function loadDateAuctionPractice() {
     entry.data = data;
     const rows = auctionPracticeSourceRows(data);
     entry.auctionRates = typeof StockCardCharts !== "undefined"
-      ? await StockCardCharts.loadAuctionRates(selectedDay, auctionPracticeChartRows(rows, selectedDay), requestMinuteData, state.meta?.minute_dates || [])
+      ? await StockCardCharts.loadAuctionRates(previousDay, auctionPracticeChartRows(rows, previousDay), requestMinuteData, state.meta?.minute_dates || [])
       : Object.create(null);
     if (!current()) return;
     entry.loaded = true;
@@ -2108,7 +2108,7 @@ function renderDateAuctionPractice() {
   else if (!previousDay) area.innerHTML = emptyHTML("没有更早的交易日", "当前日期之前没有已收录的交易日可供练习。", "calendar");
   else if (entry?.pending) area.innerHTML = loadingHTML();
   else if (entry?.error && !entry.data) area.innerHTML = emptyHTML("竞价练习数据读取失败", entry.error, "calendar");
-  else if (entry?.data && rows.length) area.innerHTML = renderAuctionPracticeRows(rows, previousDay, entry.auctionRates || {}, selectedDay);
+  else if (entry?.data && rows.length) area.innerHTML = renderAuctionPracticeRows(rows, previousDay, entry.auctionRates || {}, previousDay);
   else if (entry?.data) area.innerHTML = emptyHTML("上一个交易日暂无涨停记录", `${previousDay} 未返回涨停明细。`, "calendar");
   else area.innerHTML = loadingHTML();
   cover.textContent = !selectedDay ? "请选择查询日期" : !previousDay ? "没有更早的已收录交易日" : entry?.error ? `读取失败：${entry.error}`
@@ -2117,7 +2117,7 @@ function renderDateAuctionPractice() {
   cover.classList.toggle("warning", Boolean(entry?.error));
   updateIndustryNavigation();
   if (entry?.data && rows.length && typeof StockCardCharts !== "undefined") {
-    StockCardCharts.mount(area, selectedDay, auctionPracticeChartRows(rows, selectedDay), requestMinuteData, state.meta?.minute_dates || [], null, {auctionOnly: true});
+    StockCardCharts.mount(area, previousDay, auctionPracticeChartRows(rows, previousDay), requestMinuteData, state.meta?.minute_dates || [], null, {auctionOnly: true});
     void loadDailyLadderIndustries(area);
   } else if (typeof StockCardCharts !== "undefined") {
     StockCardCharts.mount(area, "", [], requestMinuteData, []);

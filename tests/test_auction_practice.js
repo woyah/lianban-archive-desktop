@@ -5,7 +5,7 @@ const vm = require("node:vm");
 const charts = require("../web/stock-card-charts.js");
 
 const detail = {
-  date: "2026-12-11", stock: {code: "600001", name: "测试股票"}, previous_close: 10,
+  date: "2025-12-26", stock: {code: "600001", name: "测试股票"}, previous_close: 10,
   auction: {
     points: [{time: "09:25", price: 10.8, volume: 100}],
     history: {points: [
@@ -59,10 +59,10 @@ const helperEnd = appSource.indexOf("function renderDateDetails", helperStart);
 assert.ok(helperStart >= 0 && helperEnd > helperStart, "date-scoped auction practice functions exist");
 
 const state = {tab: "date", dateDetail: "auction-practice", meta: {
-  query_dates: ["2026-12-10", "2026-12-11", "2026-12-14"],
-  minute_dates: ["2026-12-11"],
+  query_dates: ["2025-12-25", "2025-12-26", "2025-12-29"],
+  minute_dates: ["2025-12-26"],
 }};
-const selectedDate = {value: "2026-12-14"};
+const selectedDate = {value: "2025-12-29"};
 const requests = [], chartLoads = [], renders = [], mountedCharts = [], cardOptions = [];
 const elements = new Map();
 const element = id => {
@@ -80,7 +80,7 @@ const context = vm.createContext({
   getDateQuery: () => new URLSearchParams({date: selectedDate.value, exclude_st: "0", exclude_gem: "0"}),
   requestDateWithNotes: async (url, channel, options) => {
     requests.push({url, channel, options});
-    return {date: "2026-12-11", rows: [{code: "600001", boards: 2}, {code: "600002", boards: 1}],
+    return {date: "2025-12-26", rows: [{code: "600001", boards: 2}, {code: "600002", boards: 1}],
       suspended_rows: [{code: "600003", suspended: true}, {code: "600001", suspended: true, boards: 1}]};
   },
   StockCardCharts: {
@@ -103,9 +103,9 @@ const context = vm.createContext({
 });
 vm.runInContext(appSource.slice(helperStart, helperEnd), context);
 
-assert.equal(context.previousTradingDate(selectedDate.value), "2026-12-11",
+assert.equal(context.previousTradingDate(selectedDate.value), "2025-12-26",
   "the previous session skips the weekend and uses archived trading dates");
-assert.equal(context.previousTradingDate("2026-12-10"), "",
+assert.equal(context.previousTradingDate("2025-12-25"), "",
   "no earlier trading date is reported as unavailable");
 const ordered = context.sortAuctionPracticeRows([
   {code: "600001"}, {code: "600002"}, {code: "600003"}, {code: "600004"},
@@ -115,7 +115,7 @@ assert.deepEqual([...ordered.map(row => row.code)], ["600002", "600001", "600003
 const cards = context.renderAuctionPracticeRows([
   {code: "600001", boards: 2}, {code: "600002", boards: 1}, {code: "600003", boards: 4},
   {code: "600004", boards: 1}, {code: "600005", boards: 0},
-], "2026-12-11", {...rates, "600004": 9.2, "600005": 6.4});
+], "2025-12-26", {...rates, "600004": 9.2, "600005": 6.4});
 assert.deepEqual([...cards.matchAll(/data-code="(\d+)"/g)].map(match => match[1]), ["600003", "600001", "600004", "600002", "600005"],
   "practice cards are grouped by board height descending and ranked by auction rate within each group");
 assert.match(cards, /aria-label="四板，1只"[\s\S]*aria-label="二板，1只"[\s\S]*aria-label="首板，2只"[\s\S]*aria-label="板数待核实，1只"/,
@@ -140,19 +140,20 @@ assert.match(practiceStyles, /#date-table-area \.auction-practice-tier>\.daily-l
     encodeURIComponent,
   });
   vm.runInContext(appSource.slice(appSource.indexOf("async function requestMinuteData"), appSource.indexOf("async function refreshMinuteBrokenPool")), minuteContext);
-  await minuteContext.requestMinuteData("2026-12-11", "600001", "practice", () => true, {force: true, allowCollection: false});
+  await minuteContext.requestMinuteData("2025-12-26", "600001", "practice", () => true, {force: true, allowCollection: false});
   assert.equal(minuteRequests.length, 1, "practice ranking does not start a collection request for missing cache rows");
   assert.match(minuteRequests[0].url, /^\/api\/intraday\/stock\?/);
 
   await context.loadDateAuctionPractice();
   assert.equal(requests.length, 1);
-  assert.equal(new URL(requests[0].url, "http://local").searchParams.get("date"), "2026-12-11",
+  assert.equal(new URL(requests[0].url, "http://local").searchParams.get("date"), "2025-12-26",
     "fetches the previous trading day's limit-up details");
   assert.deepEqual([...chartLoads[0].codes], ["600001", "600002", "600003"],
     "auction ranking includes active and suspended limit-up rows");
-  assert.equal(chartLoads[0].day, selectedDate.value,
-    "auction rates use the currently selected query date, not the source limit-up date");
-  assert.equal(state.dateAuctionPractice.previousDay, "2026-12-11");
+  assert.equal(chartLoads[0].day, "2025-12-26",
+    "a query for 2025-12-29 reads auction rates from the previous trading date, 2025-12-26");
+  assert.equal(state.dateAuctionPractice.selectedDay, selectedDate.value, "request state remains keyed by the selected query date");
+  assert.equal(state.dateAuctionPractice.previousDay, "2025-12-26");
   assert.deepEqual(state.dateAuctionPractice.auctionRates, rates);
   assert.ok(renders.length >= 2, "loading and completed states request a re-render");
   cardOptions.length = 0;
@@ -161,12 +162,28 @@ assert.match(practiceStyles, /#date-table-area \.auction-practice-tier>\.daily-l
   assert.deepEqual([...rendered.matchAll(/data-code="(\d+)"/g)].map(match => match[1]), ["600001", "600002", "600003"],
     "rendered rows are separated by board height descending and ordered by auction change within each group");
   assert.equal(element("date-result-count-auction-practice").textContent, "3");
-  assert.ok(cardOptions.every(({options}) => options.detailDate === "2026-12-11" && options.chartDate === selectedDate.value),
-    "cards keep D-1 as the limit-up detail date while using D for auction charts");
-  assert.equal(mountedCharts[0][1], selectedDate.value, "auction charts use the currently selected query date");
-  assert.ok(mountedCharts[0][2].every(row => row.date === selectedDate.value),
-    "chart lookup rows use the selected date even when source records are from the previous session");
+  assert.ok(cardOptions.every(({options}) => options.detailDate === "2025-12-26" && options.chartDate === "2025-12-26"),
+    "cards use the previous trading date for both limit-up details and auction charts");
+  assert.equal(mountedCharts[0][1], "2025-12-26", "auction charts use the previous trading date");
+  assert.ok(mountedCharts[0][2].every(row => row.date === "2025-12-26"),
+    "chart lookup rows use the same previous trading date as their source records");
   assert.equal(mountedCharts[0][6].auctionOnly, true, "practice cards mount in auction-only mode");
+
+  const realCardContext = vm.createContext({URLSearchParams, state});
+  vm.runInContext(appSource.slice(appSource.indexOf("function escapeHTML"), appSource.indexOf("function debounce")), realCardContext);
+  vm.runInContext(appSource.slice(appSource.indexOf("function stockDetailHref"), appSource.indexOf("function sharedStockFilterEnabled")), realCardContext);
+  vm.runInContext(appSource.slice(appSource.indexOf("function stockTags("), appSource.indexOf("function renderTagEditor(")), realCardContext);
+  context.renderStockCard = realCardContext.renderStockCard;
+  context.renderDateAuctionPractice();
+  const realRendered = element("date-table-area").innerHTML;
+  assert.deepEqual([...realRendered.matchAll(/data-card-date="([^"]+)"/g)].map(match => match[1]),
+    ["2025-12-26", "2025-12-26", "2025-12-26"],
+    "real practice card markup carries the previous trading date for every auction chart");
+  const detailLinks = [...realRendered.matchAll(/data-stock-detail-link href="([^"]+)"/g)]
+    .map(match => new URL(match[1].replaceAll("&amp;", "&"), "http://local"));
+  assert.equal(detailLinks.length, 3, "every real practice card has a stock detail link");
+  assert.ok(detailLinks.every(url => url.searchParams.get("date") === "2025-12-26"),
+    "real stockDetailHref links open details for the previous trading date");
   console.log("Auction practice: previous session, ranking, details and auction-only chart passed.");
 })().catch(error => {
   console.error(error);
