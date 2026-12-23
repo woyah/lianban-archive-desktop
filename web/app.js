@@ -1457,12 +1457,16 @@ async function loadDate({quiet = false} = {}) {
       if (!scans.has(data.date)) {
         scans.set(data.date, request("/api/intraday/closing-speed", "date-closing", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({date: data.date})}));
       }
-      try {
-        const started = await scans.get(data.date);
-        tailCollecting ||= started?.status === "collecting";
-      } catch (error) {
-        if (state.dateData === data) $("tail-leaders-rule").title = error.message;
-      }
+      const current = () => state.tab === "date" && state.dateData === data && query === String(getDateQuery());
+      void scans.get(data.date).then(started => {
+        if (!current()) return;
+        tailCollecting = tailCollecting || started?.status === "collecting";
+        if (!tailCollecting) return;
+        clearTimeout(state.dateClosingTimer);
+        state.dateClosingTimer = setTimeout(() => { if (current()) loadDate({quiet: true}); }, 2500);
+      }).catch(error => {
+        if (current()) $("tail-leaders-rule").title = error.message;
+      });
     }
     if (tailCollecting && state.tab === "date" && state.dateData === data && query === String(getDateQuery())) {
       clearTimeout(state.dateClosingTimer);
@@ -1474,10 +1478,10 @@ async function loadDate({quiet = false} = {}) {
       (!attempted.has(data.date) || Date.now() - attempted.get(data.date) >= retryInterval);
     if (["ok", "provisional"].includes(data.data_status) && state.meta?.capabilities?.edit_tags === true && (data.time_coverage?.missing || needsLeaders) && retryDue) {
       attempted.set(data.date, Date.now());
-      try {
-        await request("/api/intraday/timeline/times", "date-times", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({date: data.date, details: true})});
-        if (state.tab === "date" && state.dateData === data && query === String(getDateQuery())) await loadDate({quiet: true});
-      } catch { /* Keep unknown clocks visible when the source cannot supplement this date. */ }
+      const current = () => state.tab === "date" && state.dateData === data && query === String(getDateQuery());
+      void request("/api/intraday/timeline/times", "date-times", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({date: data.date, details: true})})
+        .then(() => { if (current()) void loadDate({quiet: true}); })
+        .catch(() => { /* Keep unknown clocks visible when the source cannot supplement this date. */ });
     }
   } catch (error) {
     if (backgroundRefresh || state.tab !== "date" || query !== String(getDateQuery())) return;
