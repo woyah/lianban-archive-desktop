@@ -256,7 +256,7 @@ def read_api(server, path):
                                          **broken_filters({key: values[0] for key, values in args.items()}))
     if parsed.path == "/api/regional-leaders":
         day = valid_day(arg("date")) if arg("date") else None
-        key = "/api/regional-leaders" + ("?" + urlencode({"date": day}) if day else "")
+        key = "/api/regional-leaders" + ("?" + urlencode({"date": day, "cache_v": "2"}) if day else "?cache_v=2")
         with closing(db.connect(server.db_path)) as conn:
             return cached_archive_result(server, key, lambda: regional_leaders.view(conn, day, include_live=editable))
     if parsed.path == "/api/intraday":
@@ -511,6 +511,8 @@ class Handler(SimpleHTTPRequestHandler):
         try:
             seven = parsed.path == "/api/seven-boards"
             key = seven_query_key(parsed.query) if seven else self.path
+            if parsed.path == "/api/regional-leaders":
+                key += ("&" if parsed.query else "?") + "cache_v=2"
             etag = query_etag(self.server.db_path, key)
             cache = getattr(self.server, "query_cache", None)
             conditional = etag and etag in [value.strip() for value in self.headers.get("If-None-Match", "").split(",")]

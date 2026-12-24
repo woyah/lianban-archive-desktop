@@ -2293,20 +2293,10 @@ function renderDateEventCards(rows, day, type, heading) {
 }
 
 function regionalLeaderGroups(data) {
-  const groups = new Map();
-  for (const scope of ["history", "current"]) {
-    for (const group of data?.[scope] || []) {
-      const existing = groups.get(group.province) || {province: group.province, history: null, current: null};
-      existing[scope] = group;
-      groups.set(group.province, existing);
-    }
-  }
-  return [...groups.values()].sort((left, right) => {
-    const leftBoards = Math.max(left.history?.boards || 0, left.current?.boards || 0);
-    const rightBoards = Math.max(right.history?.boards || 0, right.current?.boards || 0);
-    return rightBoards - leftBoards || regionLabel({registered_province: left.province})
-      .localeCompare(regionLabel({registered_province: right.province}), "zh-CN");
-  });
+  return [...(data?.current || [])].sort((left, right) =>
+    (right.max_pct_change ?? -Infinity) - (left.max_pct_change ?? -Infinity)
+    || regionLabel({registered_province: left.province})
+      .localeCompare(regionLabel({registered_province: right.province}), "zh-CN"));
 }
 
 function filteredRegionalLeaderGroups(data) {
@@ -2320,19 +2310,18 @@ function renderRegionalLeaderFilter(data) {
   const available = regions.has(selected);
   if (selected) regions.add(selected);
   const options = [...regions].sort((a, b) => a.localeCompare(b, "zh-CN"));
-  return `<div class="daily-ladder-filters regional-leader-filters" role="group" aria-label="地域连板筛选"><label for="regional-leader-filter-region"><span>地域</span><select id="regional-leader-filter-region" data-regional-filter aria-controls="regional-leader-results"><option value="">全部地域</option>${options.map(name => `<option value="${escapeHTML(name)}"${name === selected ? " selected" : ""}>${escapeHTML(name)}${name === selected && !available ? "（当前范围无记录）" : ""}</option>`).join("")}</select></label><button type="button" class="button secondary small" data-regional-reset${selected ? "" : " disabled"}>清空筛选</button><span class="daily-ladder-filter-hint">同时筛选近 30 个交易日与当前连板</span></div>`;
+  const labels = new Map(regionalLeaderGroups(data).map(group => [
+    regionLabel({registered_province: group.province}),
+    `${numberValue(group.max_pct_change, 2)}%`,
+  ]));
+  return `<div class="daily-ladder-filters regional-leader-filters" role="group" aria-label="地域最高涨幅筛选"><label for="regional-leader-filter-region"><span>地域</span><select id="regional-leader-filter-region" data-regional-filter aria-controls="regional-leader-results"><option value="">全部地域</option>${options.map(name => `<option value="${escapeHTML(name)}"${name === selected ? " selected" : ""}>${escapeHTML(name)}${labels.has(name) ? `（${labels.get(name)}）` : name === selected && !available ? "（当前范围无记录）" : ""}</option>`).join("")}</select></label><button type="button" class="button secondary small" data-regional-reset${selected ? "" : " disabled"}>清空筛选</button><span class="daily-ladder-filter-hint">仅显示当天各地域最高涨幅股票</span></div>`;
 }
 
 function regionalLeaderStockHTML(row) {
   const tags = (Array.isArray(row.tags) ? row.tags : []).map(tag => `<span class="stock-tag">${escapeHTML(tag)}</span>`).join("") || '<span class="stock-tag-empty">暂无标签</span>';
   const initials = String(row.initials || "").toUpperCase();
   const location = regionLabel({registered_province: row.province || row.registered_province});
-  return `<li class="industry-stock daily-ladder-stock" data-card-code="${escapeHTML(row.code)}" data-card-date="${escapeHTML(row.date)}" data-ladder-cohorts="[]" data-ladder-tags="${escapeHTML(JSON.stringify(row.tags || []))}" data-ladder-region="${escapeHTML(row.province || row.registered_province ? location : "")}" data-ladder-initials="${escapeHTML(initials)}"><div class="industry-stock-top"><a class="stock-name-button" data-stock-detail-link href="${escapeHTML(stockDetailHref(row.date, row.code))}" title="打开${escapeHTML(row.name)}的${escapeHTML(dateLabel(row.date))}档案">${escapeHTML(row.name)}</a><time class="stock-first-time" datetime="${escapeHTML(row.first_time || "")}" title="首次涨停时间：${escapeHTML(row.first_time || "暂缺")}">${escapeHTML(row.first_time || "—")}</time><strong class="regional-leader-board-count">${numberValue(row.boards)}<small>板</small></strong></div><div class="industry-stock-meta"><span class="row-stock-code">${escapeHTML(row.code)}</span><span class="stock-initials" title="股票名称首字母：${escapeHTML(initials || "暂未获取")}">${escapeHTML(initials || "—")}</span>${row.province || row.registered_province ? `<span class="ladder-attribute stock-location">${escapeHTML(location)}</span>` : ""}</div><div class="daily-ladder-tags"><div class="stock-tags">${tags}</div></div><div class="stock-note-row">暂无备注</div></li>`;
-}
-
-function renderRegionalLeaderScope(scope, group, emptyText) {
-  const rows = group?.rows || [];
-  return `<div class="regional-leader-row ${scope}"><span class="regional-leader-scope ${scope}">${scope === "history" ? "近 30 个交易日" : "当前连板"}</span>${rows.length ? `<ul class="regional-leader-stocks daily-ladder-stocks">${rows.map(regionalLeaderStockHTML).join("")}</ul>` : `<div class="regional-leader-stocks"><span class="regional-leader-empty">${escapeHTML(emptyText)}</span></div>`}</div>`;
+  return `<li class="industry-stock daily-ladder-stock" data-card-code="${escapeHTML(row.code)}" data-card-date="${escapeHTML(row.date)}" data-ladder-cohorts="[]" data-ladder-tags="${escapeHTML(JSON.stringify(row.tags || []))}" data-ladder-region="${escapeHTML(row.province || row.registered_province ? location : "")}" data-ladder-initials="${escapeHTML(initials)}"><div class="industry-stock-top"><a class="stock-name-button" data-stock-detail-link href="${escapeHTML(stockDetailHref(row.date, row.code))}" title="打开${escapeHTML(row.name)}的${escapeHTML(dateLabel(row.date))}档案">${escapeHTML(row.name)}</a><time class="stock-first-time" datetime="${escapeHTML(row.first_time || "")}" title="首次涨停时间：${escapeHTML(row.first_time || "暂缺")}">${escapeHTML(row.first_time || "—")}</time><strong class="regional-leader-board-count">${numberValue(row.pct_change, 2)}<small>%</small></strong></div><div class="industry-stock-meta"><span class="row-stock-code">${escapeHTML(row.code)}</span><span class="stock-initials" title="股票名称首字母：${escapeHTML(initials || "暂未获取")}">${escapeHTML(initials || "—")}</span>${row.province || row.registered_province ? `<span class="ladder-attribute stock-location">${escapeHTML(location)}</span>` : ""}</div><div class="daily-ladder-tags"><div class="stock-tags">${tags}</div></div><div class="stock-note-row">暂无备注</div></li>`;
 }
 
 function renderRegionalLeaders(data) {
@@ -2341,16 +2330,13 @@ function renderRegionalLeaders(data) {
     ? emptyHTML("地域连板暂时无法读取", state.regionalLeadersError)
     : emptyHTML("正在读取地域连板", "正在统计所选日期的档案和注册省份资料。");
   const regions = filteredRegionalLeaderGroups(data);
-  const historyHint = data.trading_days < 30
-    ? `当前档案覆盖 ${data.trading_days} 个交易日`
-    : `统计 ${dateLabel(data.start_date)} 至 ${dateLabel(data.end_date)}`;
-  const currentHint = data.current_date ? `当前连板 ${dateLabel(data.current_date)}${data.provisional ? " · 盘中暂定" : ""}` : "暂无所选交易日";
+  const currentHint = data.current_date ? `当天 ${dateLabel(data.current_date)}${data.provisional ? " · 盘中暂定" : ""}` : "暂无所选交易日";
   const frames = regions.map(region => {
     const label = regionLabel({registered_province: region.province});
-    const codes = new Set([...(region.history?.rows || []), ...(region.current?.rows || [])].map(row => row.code));
-    return `<section class="regional-leader-region" aria-label="${escapeHTML(label)}地域连板"><header><strong>${escapeHTML(label)}</strong><span>${region.history && region.current ? "2" : "1"} 个口径 · ${codes.size} 只股票</span></header><div class="regional-leader-region-body">${renderRegionalLeaderScope("history", region.history, "近 30 个交易日暂无记录")}${renderRegionalLeaderScope("current", region.current, "当前暂无连板记录")}</div></section>`;
+    const rows = region.rows || [];
+    return `<section class="regional-leader-region" aria-label="${escapeHTML(label)}地域最高涨幅"><header><strong>${escapeHTML(label)}</strong><span>最高涨幅 ${numberValue(region.max_pct_change, 2)}% · ${rows.length} 只股票</span></header><div class="regional-leader-region-body"><ul class="regional-leader-stocks daily-ladder-stocks">${rows.map(regionalLeaderStockHTML).join("")}</ul></div></section>`;
   }).join("");
-  return `<div class="regional-leaders daily-ladder"><header class="regional-leaders-heading"><div><h3>地域连板</h3><p>按所选日期展示当天及截至当天近 30 个交易日的最高连板股票，并列时全部显示。近 30 日仅统计已归档记录。</p></div><span>${escapeHTML(historyHint)} · ${escapeHTML(currentHint)}</span></header>${renderRegionalLeaderFilter(data)}<div id="regional-leader-results" class="regional-leader-grid">${frames || `<p class="regional-leader-empty">${state.regionalLeaderRegion ? "所选地域在这个范围内暂无记录，可切换地域或清空筛选。" : "这个范围内暂无可统计的涨停记录。"}</p>`}</div></div>`;
+  return `<div class="regional-leaders daily-ladder"><header class="regional-leaders-heading"><div><h3>地域最高涨幅</h3><p>仅显示所选交易日各地域涨停股票中涨幅最高的股票；并列最高时全部显示。</p></div><span>${escapeHTML(currentHint)}</span></header>${renderRegionalLeaderFilter(data)}<div id="regional-leader-results" class="regional-leader-grid">${frames || `<p class="regional-leader-empty">${state.regionalLeaderRegion ? "所选地域当天暂无记录，可切换地域或清空筛选。" : "当天暂无可统计的涨停记录。"}</p>`}</div></div>`;
 }
 
 async function loadRegionalLeaders() {

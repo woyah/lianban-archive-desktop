@@ -47,12 +47,10 @@ const brokenRows=[{date:'2026-12-04',code:'000007',name:'炸板样本',market:'�
         else if(url.pathname==='/api/regional-leaders') {
           const day=url.searchParams.get('date');
           const groups=[
-            {province:'广西壮族自治区',boards:5,rows:[rows[0]]},
-            {province:'广东省',boards:1,rows:[rows[2]]},
+            {province:'广西壮族自治区',max_pct_change:10,rows:[{...rows[0],date:day,pct_change:10}]},
+            {province:'广东省',max_pct_change:10,rows:[{...rows[2],date:day,pct_change:10}]},
           ].filter(group=>day==='2026-12-04'||group.province==='广东省');
-          payload={start_date:'2026-11-01',end_date:day,current_date:day,trading_days:30,
-            history:groups.map(group=>({...group,rows:group.rows.map(row=>({...row,date:'2026-11-20'}))})),
-            current:groups.map(group=>({...group,rows:group.rows.map(row=>({...row,date:day}))}))};
+          payload={start_date:day,end_date:day,current_date:day,trading_days:1,history:[],current:groups};
         }
         else if(url.pathname==='/api/date/auction-one-price') payload={date:data.date,status:'complete',rows:[{date:data.date,code:'000001',name:'华阳国际',boards:5,match_price:10,match_volume:12000,broken_time:null,source:'通达信历史成交'}],source:'通达信历史成交',note:'核验完成',available_through:data.date,coverage:{checked_count:5,candidate_count:5,accepted_count:1,missing_count:0}};
         else if(url.pathname==='/api/date/limit-down') payload={date:data.date,data_status:'ok',stats:{total:0},rows:[]};
@@ -334,7 +332,7 @@ const brokenRows=[{date:'2026-12-04',code:'000007',name:'炸板样本',market:'�
     assert.equal(await page.locator('.regional-leader-region').count(),2);
     await page.locator('#regional-leader-filter-region').selectOption('广西');
     assert.equal(await page.locator('.regional-leader-region').count(),1);
-    assert.equal(await page.locator('.regional-leader-row').count(),2,'regional view retains both history and current scopes after filtering');
+    assert.equal(await page.locator('.regional-leader-region').count(),1,'regional view keeps one current-day frame after filtering');
     assert.equal(await page.locator('#date-result-count-region').textContent(),'1');
     await page.locator('#date-detail-up').click();
     assert.equal(await page.locator('#daily-ladder-filter-name').inputValue(),'海','regional filters do not change stock filters');
