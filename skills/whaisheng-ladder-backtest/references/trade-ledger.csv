@@ -1,0 +1,54 @@
+post_date,trade_date,name_original,code,position_id,action,state,entry_change_pct,reported_return_pct,source_url,source_note
+2026-10-08,2026-10-08,众泰汽车,000980,,sell,closed,,,https://www.tgb.cn/a/2vIJsm1NFcL,本人自述卖出
+2026-10-08,2026-10-08,时代万恒,600241,,buy,filled,3,,https://www.tgb.cn/a/2vIJsm1NFcL,本人自述约涨3个点买入
+2026-10-08,2026-10-08,深物业A,000011,,buy,filled,,,https://www.tgb.cn/a/2vIJsm1NFcL,本人自述竞价买入
+2026-10-08,2026-10-08,襄阳轴承,000678,,sell,closed,,,https://www.tgb.cn/a/2vIJsm1NFcL,本人自述卖出
+2026-11-13,,大东方,600327,,sell,closed,,,https://www.tgb.cn/a/2wodvy1720I,本人回述从二板持有至五板附近并在约涨5个点时卖出；该数字的收益基准未确认
+2026-11-27,2026-11-27,未指明标的（原帖称“老情人”）, ,,buy,filled,5,,https://www.tgb.cn/a/2wGYs2mQoCC,本人明确说约涨5个点买入；原帖没说标的，不能按其他评论猜成燕东微
+2026-11-29,,天普股份,605255,,position_result,mark_to_market,,,https://www.tgb.cn/a/2wGYs2mQoCC,本人回述买入后停牌并在复牌后跌停；跌停幅度不等于持仓收益，买入日与是否卖出未说明
+2026-11-30,2026-11-30,东山精密,002384,DSJM-20261130,buy,filled,4,,https://www.tgb.cn/a/2wGYs2mQoCC,本人称约涨4个点买入
+2026-11-30,2026-11-30,中电鑫龙,002298,ZDXL-20261130,buy,filled,,,https://www.tgb.cn/a/2wGYs2mQoCC,本人称竞价买入
+2026-11-30,2026-11-30,全筑股份,603030,,hold,holding,,,https://www.tgb.cn/a/2wGYs2mQoCC,本人称继续锁仓；本行不是新买入
+2026-11-30,2026-11-30,天圣制药,002872,TS-20261130,buy,filled,,,https://www.tgb.cn/a/2wGYs2mQoCC,本人称竞价买入
+2026-11-30,2026-11-30,宇树（原帖简称）, ,,sell,closed,,,https://www.tgb.cn/a/2wGYs2mQoCC,本人称竞价卖出；名称/代码不唯一，不猜对应股票
+2026-11-30,2026-11-30,文投控股,600715,,sell,closed,,,https://www.tgb.cn/a/2wGYs2mQoCC,本人称方向反转时卖出
+2026-12-01,2026-12-01,东山精密,002384,DSJM-20261130,sell,closed,,,https://www.tgb.cn/a/2wGYs2mQoCC,本人称约涨3个点时卖出；该数字的收益基准未确认
+2026-12-01,2026-12-01,中电鑫龙,002298,ZDXL-20261130,sell,closed,,0,https://www.tgb.cn/a/2wGYs2mQoCC,本人称接近平出；记0为近似值
+2026-12-01,2026-12-01,全筑股份,603030,,hold,holding,,,https://www.tgb.cn/a/2wGYs2mQoCC,本人称继续锁仓；本行不是新买入
+2026-12-01,2026-12-01,天圣制药,002872,TS-20261130,sell,closed,,,https://www.tgb.cn/a/2wGYs2mQoCC,本人称约涨3个点时卖出；该数字的收益基准未确认
+2026-12-01,2026-12-01,生益科技,600183,SY-20261201,buy,filled,,,https://www.tgb.cn/a/2wGYs2mQoCC,本人称收盘后排单；次日自述持有，作为后续确认成交
+2026-12-02,2026-12-02,未指明标的, ,,order_pending,pending,,,https://www.tgb.cn/a/2wGYs2mQoCC,本人提到挂单后价格下探且没有继续加；未说明是否成交
+2026-12-02,2026-12-02,未指明标的, ,,sell,closed,,,https://www.tgb.cn/a/2wGYs2mQoCC,本人称先止盈；标的和收益幅度未说明
+2026-12-02,2026-12-02,生益科技,600183,SY-20261201,hold,holding,,,https://www.tgb.cn/a/2wGYs2mQoCC,本人称继续持有
+2026-12-02,2026-12-02,直真科技,003007,,watch_only,watch,,,https://www.tgb.cn/a/2wGYs2mQoCC,本人称新增观察；没有买入表述
+2026-12-02,2026-12-02,西昌电力,600505,XC-20261202,buy,filled,,,https://www.tgb.cn/a/2wGYs2mQoCC,本人称收盘后挂单；次日自述止盈，作为后续确认成交
+2026-12-02,2026-12-02,顺灏股份,002565,SH-20261202,buy,filled,,,https://www.tgb.cn/a/2wGYs2mQoCC,本人称收盘后挂单；次日自述竞价止盈，作为后续确认成交
+2026-12-03,2026-12-03,五洲（原帖简称）, ,,hold,holding,,,https://www.tgb.cn/a/2wGYs2mQoCC,本人称继续持有；代码与完整简称未核
+2026-12-03,2026-12-03,华映科技,000536,,order_unfilled,unfilled,,,https://www.tgb.cn/a/2wGYs2mQoCC,本人明确称挂单未打进去
+2026-12-03,2026-12-03,西昌电力,600505,XC-20261202,sell,closed,,,https://www.tgb.cn/a/2wGYs2mQoCC,本人称止盈约3个点；该数字的收益基准未确认
+2026-12-03,2026-12-03,金牛化工,600722,,buy,filled,3,,https://www.tgb.cn/a/2wGYs2mQoCC,本人自述约涨3个点买入
+2026-12-03,2026-12-03,顺灏股份,002565,SH-20261202,sell,closed,,,https://www.tgb.cn/a/2wGYs2mQoCC,本人称竞价止盈；幅度未说明
+2026-12-03,2026-12-04,未指明标的, ,,sell,closed,,-3,https://www.tgb.cn/a/2wGYs2mQoCC,次日回述前一交易日尾盘卖出亏约3个点；没有给出标的
+2026-12-04,2026-12-04,华映科技,000536,,buy,filled,,,https://www.tgb.cn/a/2wGYs2mQoCC,本人称补票上车并明确说做了
+2026-12-04,2026-12-04,獐子岛,002069,,no_trade,declined,,,https://www.tgb.cn/a/2wGYs2mQoCC,本人明确称不做
+2026-12-07,2026-12-07,黑芝麻,000716,,buy,filled,,,https://www.tgb.cn/a/2xiNz3nWI8g,本人于次日回述前一交易日竞价买入
+2026-12-08,2026-12-08,利欧股份,002131,,order_pending,pending,,,https://www.tgb.cn/a/2xiNz3nWI8g,本人称竞价挂单；是否成交未交代
+2026-12-08,2026-12-08,博菲电气,001255,,sell,closed,,,https://www.tgb.cn/a/2xiNz3nWI8g,本人称竞价卖出
+2026-12-08,2026-12-08,未指明新股, ,,order_pending,pending,,,https://www.tgb.cn/a/2xiNz3nWI8g,本人称另挂新股；标的和是否成交未交代
+2026-12-08,2026-12-08,闽发（原帖简称）, ,,sell,closed,,,https://www.tgb.cn/a/2xiNz3nWI8g,本人称“六个点卖的”；未把这句话擅自换算为收益率
+2026-12-23,2026-12-18,全筑股份,603030,,sell,closed,,,https://www.tgb.cn/a/2xiNz3nWI8g,本人回述周五卖出；按2026年12月日历对应12月18日
+2026-12-23,2026-12-18,迪生力,603335,DSL-20261218,buy,filled,,,https://www.tgb.cn/a/2xiNz3nWI8g,本人回述周五买入；按2026年12月日历对应12月18日
+2026-12-23,2026-12-21,迪生力,603335,DSL-20261218,buy,filled,,,https://www.tgb.cn/a/2xiNz3nWI8g,本人回述周一继续买入；按2026年12月日历对应12月21日
+,,中京电子,002579,,hold,holding,,,https://www.tgb.cn/a/2wGYs2mQoCC,本人自述持有后约赚8个点卖出；买入日未明确
+,,中京电子,002579,,sell,closed,,,https://www.tgb.cn/a/2wGYs2mQoCC,本人自述约8个点卖出；该数字的收益基准未确认
+,,全筑股份,603030,,buy,filled,,,https://www.tgb.cn/a/2wGYs2mQoCC,本人自述买入；精确日期未明确
+,,宇树（原帖简称）, ,,sell,closed,,,https://www.tgb.cn/a/2wGYs2mQoCC,本人自述卖出；名称/代码不唯一，不猜对应股票
+,,山鹰国际,600567,,buy,filled,,,https://www.tgb.cn/a/2wGYs2mQoCC,本人自述从前一笔切换至山鹰国际；日期未明确
+,,山鹰国际,600567,,sell,closed,,,https://www.tgb.cn/a/2wGYs2mQoCC,本人自述卖出；日期未明确
+,,杭州解百,600814,,buy,filled,,,https://www.tgb.cn/a/2wGYs2mQoCC,本人自述买入；随后在竞价卖出
+,,杭州解百,600814,,sell,closed,,,https://www.tgb.cn/a/2wGYs2mQoCC,本人自述竞价卖出；精确日期未明确
+,,汇洲智能,002122,,buy,filled,,,https://www.tgb.cn/a/2wGYs2mQoCC,本人自述卖出后回落再买回；精确日期未明确
+,,汇洲智能,002122,,sell,closed,,,https://www.tgb.cn/a/2wGYs2mQoCC,本人自述先卖出后回落再买回；此行记首次卖出
+,,燕东微,688172,,sell,closed,,,https://www.tgb.cn/a/2wGYs2mQoCC,本人自述约1个点卖出；操作日落在11月17日至20日的跟帖区间，收益基准未确认
+,,真视通,002771,,hold,holding,,,https://www.tgb.cn/a/2wGYs2mQoCC,随后自述炸板卖出；买入日未明确
+,,真视通,002771,,sell,closed,,,https://www.tgb.cn/a/2wGYs2mQoCC,本人自述炸板时卖出；操作日未明确

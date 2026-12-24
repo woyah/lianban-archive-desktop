@@ -1,0 +1,4 @@
+interface:
+  display_name: "whaisheng 梯队回测"
+  short_description: "将本人公开交易与梯队判断按原话记账并做同源回测"
+  default_prompt: "按原帖顺序把本人明说的买卖、持仓和委托逐条记为真实操作，分开记发帖日与操作日，再用同源日线档案做无前视晋级回测。"
