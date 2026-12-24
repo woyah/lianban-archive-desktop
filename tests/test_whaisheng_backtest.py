@@ -1,4 +1,5 @@
 from contextlib import closing
+import csv
 from pathlib import Path
 import sqlite3
 import sys
@@ -132,6 +133,16 @@ class WhaishengBacktestTests(unittest.TestCase):
         self.assertIsNone(features[0]["established_core"])
         self.assertFalse(features[0]["newly_topped"])
         self.assertEqual(features[0]["framework_score"], 0.5)
+
+    def test_indexed_operation_inventory_preserves_all_excerpt_rows(self):
+        path = Path(__file__).resolve().parents[1] / "skills/whaisheng-ladder-backtest/references/indexed-trade-ledger.csv"
+        with path.open(encoding="utf-8-sig", newline="") as stream:
+            rows = list(csv.DictReader(stream))
+        self.assertGreaterEqual(len({row["id"] for row in rows}), 250)
+        self.assertGreaterEqual(len(rows), 500)
+        self.assertGreaterEqual(len(rows), 500)
+        self.assertTrue(any(row["name_original"] == "未指明标的" for row in rows))
+        self.assertTrue(all(row["record_basis"] == "indexed_excerpt" for row in rows))
 
 
 if __name__ == "__main__":

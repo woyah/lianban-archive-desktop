@@ -73,7 +73,7 @@ python3 -B tools/whaisheng_backtest.py \
   --json-out /private/tmp/whaisheng-backtest.json
 ```
 
-本次部分台账保存在 `skills/whaisheng-ladder-backtest/references/trade-ledger.csv`。完整台账运行时追加 `--trades path/to/trade-ledger.csv`。CSV 至少包含 `post_date,trade_date,name_original,code,position_id,action,state,entry_change_pct,reported_return_pct,source_url,source_note`；`trade_date`、`code` 和 `position_id` 可留空，`entry_change_pct`/`reported_return_pct` 仅填作者明说的数值。若原帖清楚说明后续仍是同一笔持仓，用相同 `position_id` 连接买入、持有和退出；不能因标的相同就自动把隔了多次往返的买卖合成一笔。`action`/`state` 依照本文件上面的映射填写。
+本次人工规范台账保存在 `skills/whaisheng-ladder-backtest/references/trade-ledger.csv`；从项目内获准的 298 条原帖定位索引展开的完整操作库存保存在 `references/indexed-trade-ledger.csv`，共 519 行候选动作。库存把作者明确说出的买、卖、持有、挂单、未成交和放弃都保留，缺代码/日期的行只留空，不删掉。完整台账运行时追加 `--trades path/to/trade-ledger.csv`。CSV 至少包含 `post_date,trade_date,name_original,code,position_id,action,state,entry_change_pct,reported_return_pct,source_url,source_note`；`trade_date`、`code` 和 `position_id` 可留空，`entry_change_pct`/`reported_return_pct` 仅填作者明说的数值。若原帖清楚说明后续仍是同一笔持仓，用相同 `position_id` 连接买入、持有和退出；不能因标的相同就自动把隔了多次往返的买卖合成一笔。`action`/`state` 依照本文件上面的映射填写。
 
 ## 交付的回测表
 
