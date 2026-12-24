@@ -144,6 +144,19 @@ class WhaishengBacktestTests(unittest.TestCase):
         self.assertTrue(any(row["name_original"] == "未指明标的" for row in rows))
         self.assertTrue(all(row["record_basis"] == "indexed_excerpt" for row in rows))
 
+    def test_indexed_buy_followups_score_only_complete_same_source_pairs(self):
+        self.add_day("2026-01-05", [("000001", "甲", 2, "09:40:00", 1)])
+        self.add_day("2026-01-06", [("000001", "甲", 3, "09:30:00", 0)])
+        days, all_dates = backtest.load_market_days(self.archive, "fixture")
+        rows = [
+            {"id": "a", "trade_date": "2026-01-05", "code": "000001", "name_original": "甲", "action": "buy", "state": "filled"},
+            {"id": "b", "trade_date": "2026-01-05", "code": "", "name_original": "未指明标的", "action": "buy", "state": "filled"},
+        ]
+        result = backtest.score_indexed_buy_followups(rows, days, all_dates, set())
+        self.assertEqual(result["inventory_buy_rows"], 1)
+        self.assertEqual(result["scored"], 1)
+        self.assertEqual(result["promoted"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

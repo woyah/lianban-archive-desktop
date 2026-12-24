@@ -58,6 +58,8 @@ metadata:
 
 对于台账里明确买入、且有日期与代码的行，工具另列逐笔“下一交易日是否继续晋级”。这只回答公开涨停池能否确认买入日板位及次日晋级；不推导买价、成交价、账户收益，也不把开板没进场的委托算成买入。
 
+若需要把索引库存中的全部明确买入候选一并纳入，使用 `--indexed-inventory skills/whaisheng-ladder-backtest/references/indexed-trade-ledger.csv`。该报告与严格台账报告分开，保留未指明标的、无日期或行情缺档行的不可评分状态，不把索引关键词匹配升级成券商成交证明。
+
 先查 `days` 的来源、抓取时间、状态、计数和备注。资料显示 2026-11-27 与 2026-11-30 的选股宝事件池分别有 422 与 228 条，远高于周边日期；这两天在本次基准试跑中作为异常日排除，并须在报告中披露。不得把它们当全市场涨停数或正常训练样本。
 
 ## 运行
@@ -70,10 +72,12 @@ python3 -B tools/whaisheng_backtest.py \
   --start-date 2025-12-01 --end-date 2026-12-09 \
   --windows 5,10,20 --pick-count 3 \
   --exclude-date 2026-11-27 --exclude-date 2026-11-30 \
+  --trades skills/whaisheng-ladder-backtest/references/trade-ledger.csv \
+  --indexed-inventory skills/whaisheng-ladder-backtest/references/indexed-trade-ledger.csv \
   --json-out /private/tmp/whaisheng-backtest.json
 ```
 
-本次人工规范台账保存在 `skills/whaisheng-ladder-backtest/references/trade-ledger.csv`；从项目内获准的 298 条原帖定位索引展开的完整操作库存保存在 `references/indexed-trade-ledger.csv`，共 519 行候选动作。库存把作者明确说出的买、卖、持有、挂单、未成交和放弃都保留，缺代码/日期的行只留空，不删掉。完整台账运行时追加 `--trades path/to/trade-ledger.csv`。CSV 至少包含 `post_date,trade_date,name_original,code,position_id,action,state,entry_change_pct,reported_return_pct,source_url,source_note`；`trade_date`、`code` 和 `position_id` 可留空，`entry_change_pct`/`reported_return_pct` 仅填作者明说的数值。若原帖清楚说明后续仍是同一笔持仓，用相同 `position_id` 连接买入、持有和退出；不能因标的相同就自动把隔了多次往返的买卖合成一笔。`action`/`state` 依照本文件上面的映射填写。
+本次人工规范台账保存在 `skills/whaisheng-ladder-backtest/references/trade-ledger.csv`；从项目内获准的 298 条原帖定位索引展开的完整操作库存保存在 `references/indexed-trade-ledger.csv`，共 515 行候选动作。库存把作者明确说出的买、卖、持有、挂单、未成交和放弃都保留，缺代码/日期的行只留空，不删掉。完整台账运行时追加 `--trades path/to/trade-ledger.csv`。CSV 至少包含 `post_date,trade_date,name_original,code,position_id,action,state,entry_change_pct,reported_return_pct,source_url,source_note`；`trade_date`、`code` 和 `position_id` 可留空，`entry_change_pct`/`reported_return_pct` 仅填作者明说的数值。若原帖清楚说明后续仍是同一笔持仓，用相同 `position_id` 连接买入、持有和退出；不能因标的相同就自动把隔了多次往返的买卖合成一笔。`action`/`state` 依照本文件上面的映射填写。
 
 ## 交付的回测表
 

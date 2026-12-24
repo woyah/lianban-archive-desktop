@@ -103,6 +103,16 @@ def load_trade_ledger(path: Path) -> list[dict[str, str | float | None]]:
     return rows
 
 
+def load_indexed_inventory(path: Path) -> list[dict[str, str]]:
+    """Load the expanded public-post inventory without treating matches as fills."""
+    with path.open("r", encoding="utf-8-sig", newline="") as stream:
+        reader = csv.DictReader(stream)
+        required = {"id", "trade_date", "name_original", "code", "action", "state", "sourceUrl", "excerpt"}
+        if not reader.fieldnames or not required <= set(reader.fieldnames):
+            raise ValueError("索引交易库存缺少必需字段")
+        return [{key: (value or "").strip() for key, value in row.items()} for row in reader]
+
+
 def summarize_trade_ledger(rows: list[dict[str, str | float | None]]) -> dict:
     actions = Counter(str(row["action"]) for row in rows)
     states = Counter(str(row["state"]) for row in rows if row["state"])
@@ -205,6 +215,51 @@ def score_reported_buys(rows: list[dict[str, str | float | None]], days: list[Da
         "outcome_definition": "next same-source complete day has boards >= entry-day boards + 1",
         "account_return": None,
     }
+
+
+def score_indexed_buy_followups(rows: list[dict[str, str]], days: list[Day], all_dates: list[str],
+                                excluded: set[str]) -> dict:
+    """Score the broader indexed inventory's dated/code-matched buy rows.
+
+    Each locator row is kept as an independent public statement. Duplicate
+    post/stock/date rows are de-duplicated only when they are literally the same
+    inventory id, stock code and trade date. Unnamed, undated, or incomplete
+    source days remain unscorable.
+    """
+    day_by_date = {day.date: day for day in days}
+    following = _successor_dates(all_dates)
+    events_by_day = {day.date: {event.code: event for event in day.events} for day in days}
+    seen = set(); scored = []; unscorable = []
+    for row in rows:
+        if row.get("action") != "buy" or not row.get("code") or not row.get("trade_date"):
+            continue
+        key = (row.get("id", ""), row["code"], row["trade_date"])
+        if key in seen:
+            continue
+        seen.add(key)
+        day = day_by_date.get(row["trade_date"]); next_date = following.get(row["trade_date"]); next_day = day_by_date.get(next_date or "")
+        reason = None
+        if not _is_usable(day, excluded) or not _is_usable(next_day, excluded):
+            reason = "买入日或次日缺少同源成功且完整的涨停池"
+        else:
+            entry = events_by_day[day.date].get(row["code"])
+            if entry is None:
+                reason = "股票不在买入日同源涨停池"
+        if reason:
+            unscorable.append({"id": row.get("id"), "trade_date": row.get("trade_date"), "code": row.get("code"), "name": row.get("name_original"), "reason": reason})
+            continue
+        next_event = events_by_day[next_day.date].get(row["code"])
+        item = {"id": row.get("id"), "trade_date": day.date, "verification_date": next_day.date,
+                "code": row["code"], "name": row.get("name_original"), "entry_boards": entry.boards,
+                "next_boards": next_event.boards if next_event else None,
+                "promoted": bool(next_event and next_event.boards >= entry.boards + 1)}
+        scored.append(item)
+    return {"inventory_buy_rows": len(scored) + len(unscorable), "scored": len(scored),
+            "promoted": sum(item["promoted"] for item in scored),
+            "not_promoted": sum(not item["promoted"] for item in scored),
+            "promotion_rate": round(sum(item["promoted"] for item in scored) / len(scored), 6) if scored else None,
+            "unscorable": len(unscorable), "rows": scored, "unscorable_rows": unscorable,
+            "outcome_definition": "next same-source complete day has boards >= entry-day boards + 1"}
 
 
 def _read_connection(path: Path) -> sqlite3.Connection:
@@ -648,6 +703,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--archive", help="既有 archive.sqlite3；省略时使用 database.local_db_path()")
     parser.add_argument("--trades", type=Path, help="可选的作者自述操作 CSV 台账")
+    parser.add_argument("--indexed-inventory", type=Path, help="可选的扩展原帖操作库存 CSV")
     parser.add_argument("--source", default=DEFAULT_SOURCE, help=f"单一行情来源；默认 {DEFAULT_SOURCE}")
     parser.add_argument("--start-date", default=DEFAULT_START)
     parser.add_argument("--end-date", default=DEFAULT_END)
@@ -675,6 +731,10 @@ def main(argv: list[str] | None = None) -> int:
         result["self_reported_trade_ledger"] = summarize_trade_ledger(trade_rows)
         result["self_reported_buy_ladder_followups"] = score_reported_buys(
             trade_rows, days, all_dates, args.source, excluded)
+    if args.indexed_inventory:
+        inventory_rows = load_indexed_inventory(args.indexed_inventory)
+        result["indexed_inventory_buy_ladder_followups"] = score_indexed_buy_followups(
+            inventory_rows, days, all_dates, excluded)
     rendered = json.dumps(result, ensure_ascii=False, indent=2)
     if args.json_out:
         args.json_out.parent.mkdir(parents=True, exist_ok=True)
