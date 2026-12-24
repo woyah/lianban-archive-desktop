@@ -13,6 +13,11 @@ class AuctionOnePriceTests(unittest.TestCase):
         self.assertTrue(auction_one_price.is_auction_one_price(stock, Decimal("10.00"), Decimal("11.00")))
         self.assertFalse(auction_one_price.is_auction_one_price(stock, Decimal("10.00"), Decimal("10.99")))
 
+    def test_new_302_growth_board_code_uses_twenty_percent_limit(self):
+        stock = {"code": "302132", "name": "中航成飞", "date": "2026-12-24"}
+        self.assertEqual(auction_one_price.limit_rate(stock), Decimal("0.20"))
+        self.assertTrue(auction_one_price.is_auction_one_price(stock, Decimal("50.00"), Decimal("60.00")))
+
     def test_classify_match_rejects_invalid_and_pre_window_days(self):
         stock = {"code": "600000", "name": "浦发银行", "date": "2025-11-30"}
         self.assertIsNone(auction_one_price.classify_match("2025-11-30", stock, 10, 11))

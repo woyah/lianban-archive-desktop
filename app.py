@@ -74,7 +74,7 @@ def query_etag(db_path, request_path):
         if not day or day >= today:
             return None  # Today's minute refresh decisions depend on the clock, not just stored rows.
     return data_etag(db_path, request_path, today,
-                     minute=route in minute_routes + ("/api/date", "/api/seven-boards", "/api/date/limit-up-insights"),
+                     minute=route in minute_routes + ("/api/date", "/api/regional-leaders", "/api/seven-boards", "/api/date/limit-up-insights"),
                      seal=route == "/api/date")
 
 
@@ -256,9 +256,10 @@ def read_api(server, path):
                                          **broken_filters({key: values[0] for key, values in args.items()}))
     if parsed.path == "/api/regional-leaders":
         day = valid_day(arg("date")) if arg("date") else None
-        key = "/api/regional-leaders" + ("?" + urlencode({"date": day, "cache_v": "2"}) if day else "?cache_v=2")
+        key = "/api/regional-leaders" + ("?" + urlencode({"date": day, "cache_v": "3"}) if day else "?cache_v=3")
         with closing(db.connect(server.db_path)) as conn:
-            return cached_archive_result(server, key, lambda: regional_leaders.view(conn, day, include_live=editable))
+            return cached_archive_result(server, key, lambda: regional_leaders.view(
+                conn, day, include_live=editable, archive_path=server.db_path))
     if parsed.path == "/api/intraday":
         return intraday.overview(server.db_path, arg("date") or None, include_live=editable)
     if parsed.path == "/api/intraday/sectors":
@@ -512,7 +513,7 @@ class Handler(SimpleHTTPRequestHandler):
             seven = parsed.path == "/api/seven-boards"
             key = seven_query_key(parsed.query) if seven else self.path
             if parsed.path == "/api/regional-leaders":
-                key += ("&" if parsed.query else "?") + "cache_v=2"
+                key += ("&" if parsed.query else "?") + "cache_v=3"
             etag = query_etag(self.server.db_path, key)
             cache = getattr(self.server, "query_cache", None)
             conditional = etag and etag in [value.strip() for value in self.headers.get("If-None-Match", "").split(",")]

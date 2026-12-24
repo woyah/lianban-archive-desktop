@@ -45,6 +45,10 @@ def connect(path):
         );
         CREATE TABLE IF NOT EXISTS universe_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS sector_cache (key TEXT PRIMARY KEY, payload TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS regional_market_days (
+            date TEXT PRIMARY KEY, records_json TEXT NOT NULL,
+            source TEXT NOT NULL, fetched_at TEXT NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS session_context (
             date TEXT NOT NULL, code TEXT NOT NULL, stock_json TEXT NOT NULL,
             reference_basis TEXT NOT NULL, PRIMARY KEY(date,code)

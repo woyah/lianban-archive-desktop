@@ -138,6 +138,7 @@ class SevenBoardTests(unittest.TestCase):
         stocks = [("600001", "普通一", "09:25:03", 0), ("600002", "普通二", "09:30:00", 1),
                   ("600003", "普通三", "10:00:00", 2), ("600004", "普通四", None, None),
                   ("600005", "*ST示例", "09:25:00", 0), ("301001", "创业板示例", "09:25:00", 1),
+                  ("302132", "新创业板示例", "09:25:00", 0),
                   ("920871", "北交所示例", "09:25:00", 0), ("836871", "历史代码示例", "09:30:00", 1)]
         with closing(db.connect(path)) as archive:
             db.save_day(archive, "2026-10-21",
@@ -151,8 +152,9 @@ class SevenBoardTests(unittest.TestCase):
         self.assertEqual(app.read_api(server, "/api/seven-boards?exclude_st=0")["board_types"][6]["one_price"], 2)
         self.assertEqual(app.read_api(server, "/api/seven-boards?exclude_gem=0")["board_types"][6]["t_shape"], 2)
         all_rows = app.read_api(server, "/api/seven-boards?exclude_st=0&exclude_gem=0")
-        self.assertEqual(len(all_rows["rows"]), 6)
-        self.assertTrue(all(sum(counts.values()) - counts["opened"] == 6 for counts in all_rows["board_types"]))
+        self.assertEqual(len(all_rows["rows"]), 7)
+        self.assertIn("302132", {row["code"] for row in all_rows["rows"]})
+        self.assertTrue(all(sum(counts.values()) - counts["opened"] == 7 for counts in all_rows["board_types"]))
         with_bse = app.read_api(server, "/api/seven-boards?exclude_bse=0")
         self.assertEqual({row["code"] for row in with_bse["rows"]} - {row["code"] for row in data["rows"]}, {"920871", "836871"})
         self.assertEqual(with_bse["yearly_sealed"], {"2026": 6})

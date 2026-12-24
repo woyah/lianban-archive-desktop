@@ -9,7 +9,7 @@ seed=json.loads((ROOT/'resources/archive-seed.sqlite3.json').read_text(encoding=
 dependencies=dict(line.strip().split('==') for line in (ROOT/'requirements.txt').read_text().splitlines() if line.strip())
 names=set(baseline['identity_sha256'])
 names.update(str(p.relative_to(ROOT)).replace('\\','/') for p in (ROOT/'web').rglob('*')
-             if p.is_file() and p.name not in {'updates.js', 'updates.css'})
+             if p.is_file() and p.name not in {'updates.js', 'updates.css', '.DS_Store'})
 names.update(str(p.relative_to(ROOT)).replace('\\','/') for directory in ('vendor','resources') for p in (ROOT/directory).rglob('*') if p.is_file())
 names.update(['desktop.py','published_tags.py','shareholder_seed.py','realtime.py','VERSION.json','setup_shared.py','launcher.ps1','install.cmd','start_demo.cmd','stop_demo.cmd','verify.cmd','SOURCE_BASELINE.json','requirements.txt'])
 names.update(['personal_data.py', 'launcher_macos.py', 'launcher-macos.command', 'macos_upgrade.py', 'macos-runtimes.json', 'install-online-macos.sh'])

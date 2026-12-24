@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 import public_market as market
 import tdx_minutes
+import database
 
 
 DAY = "2026-11-27"
@@ -125,6 +126,19 @@ class PublicMarketTests(unittest.TestCase):
             rows[0] = directory_row("000001.SZ", "后来名称", "2026-12-01")
             with self.assertRaisesRegex(ValueError, "目录日期"):
                 market.stock_directory(DAY)
+
+    def test_daily_market_directory_includes_gains_and_new_302_growth_board_codes(self):
+        row = {**directory_row("302132.SZ", "中航成飞"), "CLOSE_PRICE": 50.35, "CHANGE_RATE": -5.6409}
+        payload = {"success": True, "result": {"count": 1, "pages": 1, "data": [row]}}
+        response = SimpleNamespace(raise_for_status=lambda: None, json=lambda: payload)
+        with patch.object(market.requests, "Session") as factory:
+            client = factory.return_value.__enter__.return_value
+            client.get.return_value = response
+            result = market.stock_directory(DAY, include_change=True)
+        self.assertEqual(market.a_share_symbol("302132"), "sz302132")
+        self.assertEqual(database.market_for("302132"), "创业板")
+        self.assertEqual(result["302132"]["pct_change"], -5.6409)
+        self.assertEqual(result["302132"]["date"], DAY)
 
     def test_order_book_decoder_checks_day_identity_stock_type_and_liquidity(self):
         raw = "\n".join((

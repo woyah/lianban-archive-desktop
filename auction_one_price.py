@@ -37,7 +37,7 @@ def limit_rate(stock):
         return None
     if code.startswith(("4", "8", "92")):
         return Decimal("0.30")
-    if code.startswith(("300", "301", "688", "689")):
+    if code.startswith(("30", "688", "689")):
         return Decimal("0.20")
     name = "".join(str(stock.get("name", "")).upper().split())
     is_risk = name.startswith(("ST", "*ST"))

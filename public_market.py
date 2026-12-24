@@ -5,6 +5,7 @@ from datetime import datetime
 from functools import lru_cache
 from threading import Lock, local
 from time import monotonic, sleep
+import math
 import re
 
 import requests
@@ -35,20 +36,23 @@ def a_share_symbol(code):
         return None
     if code.startswith(("60", "688", "689")):
         return "sh" + code
-    if code.startswith(("00", "300", "301")):
+    if code.startswith(("00", "30")):
         return "sz" + code
     if code.startswith(("43", "83", "87", "92")):
         return "bj" + code
     return None
 
 
-def stock_directory(day):
+def stock_directory(day, *, include_change=False):
     """Use the provider's published stock identity on the requested session."""
     count, pages, page = None, 1, 1
     members = {}
+    columns = "SECUCODE,SECURITY_NAME_ABBR,TRADE_DATE,CLOSE_PRICE"
+    if include_change:
+        columns += ",CHANGE_RATE"
     params = {
         "reportName": "RPT_VALUEANALYSIS_DET",
-        "columns": "SECUCODE,SECURITY_NAME_ABBR,TRADE_DATE,CLOSE_PRICE", "source": "WEB", "client": "WEB",
+        "columns": columns, "source": "WEB", "client": "WEB",
         "filter": f"(TRADE_DATE='{day}')", "pageSize": 500, "sortColumns": "SECUCODE", "sortTypes": "1",
     }
     with requests.Session() as session:
@@ -79,6 +83,21 @@ def stock_directory(day):
                 members[code] = {"code": code, "name": name, "symbol": symbol}
                 if (close := row.get("CLOSE_PRICE")) and isinstance(close, (int, float)) and 0 < close:
                     members[code]["reference_close"] = close
+                if include_change:
+                    if "CHANGE_RATE" not in row:
+                        raise ValueError("东方财富股票目录缺少当日涨幅")
+                    change = row["CHANGE_RATE"]
+                    if change is not None:
+                        if isinstance(change, bool):
+                            raise ValueError("东方财富股票目录涨幅无效")
+                        try:
+                            change = float(change)
+                        except (TypeError, ValueError):
+                            raise ValueError("东方财富股票目录涨幅无效") from None
+                        if not math.isfinite(change):
+                            raise ValueError("东方财富股票目录涨幅无效")
+                    members[code]["date"] = day
+                    members[code]["pct_change"] = change
             page += 1
     if not members:
         raise ValueError("来源未提供该日沪深北 A 股目录")

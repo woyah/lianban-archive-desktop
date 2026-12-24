@@ -161,7 +161,7 @@ def view(archive_path, *, exclude_st=True, exclude_gem=True, exclude_bse=True, i
         yearly_sealed = {run["date"][:4]: set() for run in runs}
         runs = [run for run in runs
                 if (not exclude_st or not db.is_st_name(run["name"]))
-                and (not exclude_gem or not run["code"].startswith(("300", "301")))
+                and (not exclude_gem or not run["code"].startswith("30"))
                 and (not exclude_bse or db.market_for(run["code"]) != "北交所")]
         db.enrich_industries(archive, runs)
         board_types = [dict.fromkeys(("one_price", "t_shape", "intraday", "broken", "unknown", "opened"), 0) for _ in range(7)]
