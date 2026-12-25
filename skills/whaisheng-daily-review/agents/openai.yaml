@@ -1,0 +1,4 @@
+interface:
+  display_name: "whaisheng 连板日复盘"
+  short_description: "按市场高度、梯队地位、题材助攻与竞价验证复盘连板机会"
+  default_prompt: "Use $whaisheng-daily-review to review today's A-share limit-up ladder and write conditional next-session plans."
