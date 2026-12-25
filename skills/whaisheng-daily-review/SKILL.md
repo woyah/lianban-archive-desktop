@@ -43,6 +43,8 @@ Freeze the closing candidate set from one source. For promotion candidates, star
 - a follower/sector helper; or
 - a name with only a thematic association and no demonstrated ladder role.
 
+**Give every named stock its own role entry.** Use one table row per ticker, even when several names share a board or theme. Never write a grouped row such as “二板股：恒宝、德豪、爱丽” with one role for the group. For each name, state its board count, specific role, the evidence that distinguishes it from same-tier peers, and whether it is a core, rival/card-in, follower, independent branch, or failed prior high. If the evidence is too thin to assign a stronger role, label it “角色未确立” and say what is missing; do not let a shared theme stand in for a demonstrated ladder role.
+
 Do not infer established-core status from one strong close. Look back across preceding sessions and include counterevidence, such as weak peer feedback or failed follow-through.
 
 ### 4. Compare peers and verify sector cooperation
@@ -76,7 +78,7 @@ At the close, verify the ladder event from the same-source successful pool. Prom
 
 ## Keep the daily output useful
 
-Start with the market-height conclusion. Use one concise comparison table and conditional plans for the names the user asked about; add more market detail only when it changes their relative ranking.
+Start with the market-height conclusion. Use one concise comparison table and conditional plans for the names the user asked about; add more market detail only when it changes their relative ranking. The table must have one row per named ticker, with no merged same-theme or same-board rows.
 
 | Candidate | Board / role | Relative peer evidence | Sector support / competition | Strength and weakness | Next-session confirmation and invalidation |
 |---|---|---|---|---|---|
