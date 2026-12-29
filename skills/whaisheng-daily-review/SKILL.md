@@ -53,12 +53,12 @@ For the review session `D`, the 30-day window is the **30 actual exchange sessio
 
 For every prior first-board pool, intersect its distinct stock codes with the review session's closing limit-up set. **A pool is an anomaly only when at least two different members are limit-up on `D`.** Do not use activity between the first-board date and `D` to decide whether the cohort is an anomaly; those intervening sessions are checked only to describe each hit stock's path. Track verified daily board counts to distinguish continuous promotion from a break followed by a later limit-up. If a path includes a suspension, missing day, or incompatible ladder definition, label that path unverified rather than guessing.
 
-For each anomalous pool, explain its first-board-day context using that date's board/industry/concept evidence and the full pool's regional composition. Regional composition comes from the first-board members' registration/location data, not the regions of the review-day hit stocks. For the review day, separately report the main registered regions among all limit-up stocks and among first-board stocks, with source, data vintage, and `covered / total` counts. These are sample distributions, not evidence that a regional theme led the market; name a regional leader only when contemporaneous sector and ladder evidence supports it.
+For each anomalous pool, summarize the first-board-day industry/concept composition and registered-province distribution of the full pool; do not substitute the hit stocks' regions for the pool distribution. Static industry and registration snapshots may be joined by stock code when the source pool membership is verified; state each snapshot source, vintage, and `covered / total` coverage, and do not join mixed-source daily event rows. Distinguish static industry composition from a contemporaneous leading theme: only call a sector/concept a leader when that date's market performance supports it. For the review day, separately report the main registered provinces among all limit-up stocks and among first-board stocks, with source, vintage, and coverage. Regional concentration is sample distribution, not proof of a regional market theme.
 
 Do not dump all 30 raw pools into the daily output. When anomalies exist, list only those pools, ordered by review-day hit count descending and then by first-board date newest first. Use one row per anomalous pool and the following fields:
 
-| 首板日期 | 复盘日池内涨停成员数 | 复盘日命中成员（代码、名称） | 首板日至复盘日路径 | 首板日主要行业/领涨概念及计数依据 | 首板池主要注册地区及计数依据 |
-|---|---:|---|---|---|---|
+| 首板日 | 复盘日池内涨停数 | 复盘日命中成员（代码、名称） | 首板日主要行业；主要注册省份 | 连续晋级／断板状态 |
+|---|---:|---|---|---|
 
 When full coverage finds no anomalous pool, state the exact 30-session range, review date, and “未发现”. When any date or the review-day limit-up pool is incomplete, state the verifiable range and missing dates; list confirmed anomalies as usual, but do not treat unobserved pools as no-hit or claim the scan is complete. Keep each current `boards >= 2` candidate's own prior appearance dates and outcomes in its role entry; repeated appearances indicate renewed attention, not proof of core status or causal capital flow.
 
