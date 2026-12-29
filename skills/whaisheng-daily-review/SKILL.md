@@ -47,17 +47,29 @@ Freeze the closing candidate set from one source. For promotion candidates, star
 
 Do not infer established-core status from one strong close. Look back across preceding sessions and include counterevidence, such as weak peer feedback or failed follow-through.
 
-### 4. Compare peers and verify sector cooperation
+### 4. Reconstruct the previous 30 trading days of first-board pools
+
+The prior-first-board history is a required input to every daily review, not an optional check. For review session `D`, use the **30 actual exchange sessions immediately before `D`**, excluding `D` itself. For each session, collect the full closing first-board pool (`boards = 1`) from one consistent source. Use closing pools, not intraday/live pools, and never infer first-board status from labels such as “N天M板”.
+
+- Prefer the active local archive resolved with `database.local_db_path()` and read it through SQLite `mode=ro`. Confirm `days.status`, `source`, `count`, `note`, and `fetched_at` for every date before using its events.
+- If the archive does not cover all 30 sessions, use a consistent source that does cover the same dates, or state the exact dates and names that are missing. Do not silently extend the window to older dates, mix providers within one pool window, or treat a missing/failed archive day as an empty pool.
+- List the **complete pool for each of the 30 dates** in a compact appendix, one dated line per session with each stock's code and name. Do not replace the lists with a top-N sample or a count-only summary. State the source, coverage (`covered / 30`), and update cutoff next to the appendix.
+- Cross-reference every current `boards >= 2` candidate against these pools. Show its prior first-board appearance date(s), count of distinct appearances, intervening outcomes (next-session promotion or failure when verifiable), and whether the current run is a first attempt, repeated selection, or rebound after a break. Keep the current session's first-board pool separate from the 30-session lookback.
+- Use the dated pools to identify repeated first-board names and theme recurrence only when the membership supports it. Repeated appearance is evidence of renewed attention, not proof of core status or a causal “capital flow”; compare it with board progression, failed attempts, sector breadth, and counterevidence.
+
+If fewer than 30 complete same-source pools are available, still deliver the available dated pools and candidate cross-reference, then clearly mark the window incomplete. Do not fabricate missing members or calculate a complete-window recurrence rate from partial coverage.
+
+### 5. Compare peers and verify sector cooperation
 
 Compare candidates with same-board or genuinely similar competitive roles. Use only available facts: promotion/failed attempts, first seal time, opens, turnover, support after reopening, and relative strength. Missing fields remain unknown, not zero.
 
 For each sector or theme that changes the candidate's case, record its leader, same-theme board members, first-board breadth, and notable laggards. Identify a competing direction only when its relative strength and ladder/sector evidence show actual competition for attention. A weak stock or down sector alone does not prove an opposing theme or a flow of funds.
 
-When a candidate depends on a prior first-board pool or a rebound, identify the exact pool date and member set, then distinguish one-off rebound, repeated selection, and sustained continuation. This is an optional focused check, not a required chapter when it does not affect the candidate.
+The 30-session first-board cross-reference is required for every current `boards >= 2` candidate. When a candidate's case also depends on a broader sector rotation or rebound, use the dated pool memberships to show that specific path; do not infer a sustained theme from a single day's first-board breadth.
 
 Separate source facts from interpretation. A possible sector or regional connection is a hypothesis; never claim to know the identity or route of actual capital from limit-up outcomes alone.
 
-### 5. Freeze a next-session plan for each named candidate
+### 6. Freeze a next-session plan for each named candidate
 
 Write the case as **strength / weakness / what would confirm it / what would invalidate it / conditional action**. The plan should answer:
 
@@ -78,7 +90,7 @@ At the close, verify the ladder event from the same-source successful pool. Prom
 
 ## Keep the daily output useful
 
-Start with the market-height conclusion. Use one concise comparison table and conditional plans for the names the user asked about; add more market detail only when it changes their relative ranking. The table must have one row per named ticker, with no merged same-theme or same-board rows.
+Start with the market-height conclusion. Use one concise comparison table and conditional plans for the names the user asked about; add more market detail only when it changes their relative ranking. The table must have one row per named ticker, with no merged same-theme or same-board rows. Follow it with the complete 30-session first-board-pool appendix and the candidate-by-candidate first-board history described above; keep those lists compact by putting one full date's stock codes and names on each line.
 
 | Candidate | Board / role | Relative peer evidence | Sector support / competition | Strength and weakness | Next-session confirmation and invalidation |
 |---|---|---|---|---|---|
