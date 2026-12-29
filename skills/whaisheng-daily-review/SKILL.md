@@ -1,6 +1,6 @@
 ---
 name: whaisheng-daily-review
-description: Produce an A-share short-term daily review using market height, same-tier promotion rates, established-core versus new-high status, sector support, and auction/open confirmation; do not rank a stock first merely because it is the highest board.
+description: Produce an A-share short-term daily review using market height, same-tier promotion rates, established-core versus new-high status, sector support, auction/open confirmation, and a 30-session first-board cohort scan; do not rank a stock first merely because it is the highest board.
 metadata:
   short-description: whaisheng 连板梯队日复盘
 ---
@@ -47,17 +47,20 @@ Freeze the closing candidate set from one source. For promotion candidates, star
 
 Do not infer established-core status from one strong close. Look back across preceding sessions and include counterevidence, such as weak peer feedback or failed follow-through.
 
-### 4. Reconstruct the previous 30 trading days of first-board pools
+### 4. Report regional composition and scan the previous 30 first-board pools
 
-The prior-first-board history is a required input to every daily review, not an optional check. For review session `D`, use the **30 actual exchange sessions immediately before `D`**, excluding `D` itself. For each session, collect the full closing first-board pool (`boards = 1`) from one consistent source. Use closing pools, not intraday/live pools, and never infer first-board status from labels such as “N天M板”.
+For the review session `D`, the 30-day window is the **30 actual exchange sessions immediately before `D`**, excluding `D`. Use each session's complete closing first-board pool (`boards = 1`), never an intraday pool or a “N天M板” label. Resolve the local archive with `database.local_db_path()` and read it in SQLite `mode=ro`; verify `days.status`, `source`, declared count, actual rows, `note`, and `fetched_at`. If coverage or source definitions differ, report the dates and use only comparable, successful pools; a missing pool is not an empty pool.
 
-- Prefer the active local archive resolved with `database.local_db_path()` and read it through SQLite `mode=ro`. Confirm `days.status`, `source`, `count`, `note`, and `fetched_at` for every date before using its events.
-- If the archive does not cover all 30 sessions, use a consistent source that does cover the same dates, or state the exact dates and names that are missing. Do not silently extend the window to older dates, mix providers within one pool window, or treat a missing/failed archive day as an empty pool.
-- List the **complete pool for each of the 30 dates** in a compact appendix, one dated line per session with each stock's code and name. Do not replace the lists with a top-N sample or a count-only summary. State the source, coverage (`covered / 30`), and update cutoff next to the appendix.
-- Cross-reference every current `boards >= 2` candidate against these pools. Show its prior first-board appearance date(s), count of distinct appearances, intervening outcomes (next-session promotion or failure when verifiable), and whether the current run is a first attempt, repeated selection, or rebound after a break. Keep the current session's first-board pool separate from the 30-session lookback.
-- Use the dated pools to identify repeated first-board names and theme recurrence only when the membership supports it. Repeated appearance is evidence of renewed attention, not proof of core status or a causal “capital flow”; compare it with board progression, failed attempts, sector breadth, and counterevidence.
+For every prior first-board pool, intersect its distinct stock codes with the review session's closing limit-up set. **A pool is an anomaly only when at least two different members are limit-up on `D`.** Do not use activity between the first-board date and `D` to decide whether the cohort is an anomaly; those intervening sessions are checked only to describe each hit stock's path. Track verified daily board counts to distinguish continuous promotion from a break followed by a later limit-up. If a path includes a suspension, missing day, or incompatible ladder definition, label that path unverified rather than guessing.
 
-If fewer than 30 complete same-source pools are available, still deliver the available dated pools and candidate cross-reference, then clearly mark the window incomplete. Do not fabricate missing members or calculate a complete-window recurrence rate from partial coverage.
+For each anomalous pool, explain its first-board-day context using that date's board/industry/concept evidence and the full pool's regional composition. Regional composition comes from the first-board members' registration/location data, not the regions of the review-day hit stocks. For the review day, separately report the main registered regions among all limit-up stocks and among first-board stocks, with source, data vintage, and `covered / total` counts. These are sample distributions, not evidence that a regional theme led the market; name a regional leader only when contemporaneous sector and ladder evidence supports it.
+
+Do not dump all 30 raw pools into the daily output. When anomalies exist, list only those pools, ordered by review-day hit count descending and then by first-board date newest first. Use one row per anomalous pool and the following fields:
+
+| 首板日期 | 复盘日池内涨停成员数 | 复盘日命中成员（代码、名称） | 首板日至复盘日路径 | 首板日主要行业/领涨概念及计数依据 | 首板池主要注册地区及计数依据 |
+|---|---:|---|---|---|---|
+
+When full coverage finds no anomalous pool, state the exact 30-session range, review date, and “未发现”. When any date or the review-day limit-up pool is incomplete, state the verifiable range and missing dates; list confirmed anomalies as usual, but do not treat unobserved pools as no-hit or claim the scan is complete. Keep each current `boards >= 2` candidate's own prior appearance dates and outcomes in its role entry; repeated appearances indicate renewed attention, not proof of core status or causal capital flow.
 
 ### 5. Compare peers and verify sector cooperation
 
@@ -90,7 +93,7 @@ At the close, verify the ladder event from the same-source successful pool. Prom
 
 ## Keep the daily output useful
 
-Start with the market-height conclusion. Use one concise comparison table and conditional plans for the names the user asked about; add more market detail only when it changes their relative ranking. The table must have one row per named ticker, with no merged same-theme or same-board rows. Follow it with the complete 30-session first-board-pool appendix and the candidate-by-candidate first-board history described above; keep those lists compact by putting one full date's stock codes and names on each line.
+Start with the market-height conclusion. Use one concise comparison table and conditional plans for the names the user asked about; add more market detail only when it changes their relative ranking. The table must have one row per named ticker, with no merged same-theme or same-board rows. Follow it with a short review-day regional composition summary and the 30-session first-board-pool anomaly table above; do not append every historical pool's full member list. State source and coverage next to the scan, and retain candidate-specific first-board history in each candidate's own row.
 
 | Candidate | Board / role | Relative peer evidence | Sector support / competition | Strength and weakness | Next-session confirmation and invalidation |
 |---|---|---|---|---|---|
